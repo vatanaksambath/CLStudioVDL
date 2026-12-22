@@ -3,6 +3,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Settings } from "../../shared/types";
+import { projectFormats } from "../../shared/music";
+import { heightFor } from "../music/service";
 import type { MusicProject } from "../../shared/music";
 import { canvasSize, type EditProject, type ExportOptions, type MediaItem } from "../../shared/editor";
 import { applyOp, type EditOp } from "./ops";
@@ -245,20 +247,35 @@ export class EditorService {
 
   // ------------------------------------------------------------ from a music video project
   /** Opens a Music Video project in the editor: scene clips cut on the beat, the song, and the lyrics as captions. */
-  async fromMusic(mp: MusicProject): Promise<EditProject> {
+  /** A music project as an editor project: one shape (0 = main, 1 = second shape), clips on the beat, lip-synced singing in time. */
+  async fromMusic(mp: MusicProject, variant: 0 | 1 = 0): Promise<EditProject> {
     if (!mp.audio || !mp.analysis) throw new Error("This music project has no song yet.");
-    const p = this.create(mp.song?.title ?? "Music video", mp.render.aspect);
-    p.canvas.height = mp.render.height; p.canvas.fps = [24, 25, 30, 48, 50, 60].includes(mp.render.fps) ? mp.render.fps : 30;
-    const byScene = new Map<number, MediaItem>();
+    const formats = projectFormats(mp);
+    if (variant === 1 && formats.length < 2) throw new Error("This music project makes only one video shape.");
+    const aspect = formats[variant];
+    const p = this.create(`${mp.song?.title ?? "Music video"}${formats.length > 1 ? ` ${aspect}` : ""}`, aspect);
+    p.canvas.height = variant === 0 ? mp.render.height : heightFor(aspect, mp.render);
+    p.canvas.fps = [24, 25, 30, 48, 50, 60].includes(mp.render.fps) ? mp.render.fps : 30;
+    const byScene = new Map<number, { m: MediaItem; lip: boolean }>();
     for (const sc of mp.scenes) {
-      const f = sc.clip ?? sc.image;
-      if (f && fs.existsSync(f)) { const m = await probe(f); p.media.push(m); byScene.set(sc.id, m); await this.thumb(p, m).catch(() => undefined); }
+      const alt = variant === 1 ? sc.alt : undefined;
+      const lip = sc.sing ? (alt?.lipsync ?? (alt?.clip ? undefined : sc.lipsync)) : undefined;
+      const f = lip ?? (alt?.clip ?? (alt?.image ? undefined : sc.clip)) ?? alt?.image ?? sc.image;
+      if (f && fs.existsSync(f)) { const m = await probe(f); p.media.push(m); byScene.set(sc.id, { m, lip: !!lip && f === lip }); await this.thumb(p, m).catch(() => undefined); }
     }
     for (const sh of mp.shots) {
-      const m = byScene.get(sh.scene);
+      const got = byScene.get(sh.scene);
       const len = sh.end - sh.start;
-      if (!m) continue;
+      if (!got) continue;
+      const { m } = got;
       if (m.kind === "image") { T.addClip(p, m.id, undefined, { in: 0, out: len, zoom: "in", fit: "fill" }); continue; }
+      if (got.lip) {
+        // lip-synced singing plays at real speed, from the time since the scene started, so the mouth matches the song
+        const sc = mp.scenes[sh.scene];
+        const start = Math.min(Math.max(0, sh.start - sc.start), Math.max(0, m.duration - 0.1));
+        T.addClip(p, m.id, undefined, { in: start, out: Math.min(m.duration, start + len), fit: "fill", muted: true });
+        continue;
+      }
       const avail = Math.max(0.1, m.duration - (sh.offset % Math.max(0.1, m.duration)));
       const start = sh.offset % Math.max(0.1, m.duration);
       const use = Math.min(avail, len);

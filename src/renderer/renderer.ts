@@ -14,6 +14,7 @@ const num = (id: string) => Number(val(id));
 document.querySelectorAll<HTMLButtonElement>(".tab").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === b));
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === `tab-${b.dataset.tab}`));
+  if (b.dataset.tab === "settings") void loadSettings();   // always show what is saved now
 }));
 
 // ---------- log ----------
@@ -139,21 +140,40 @@ async function loadSettings() {
   set("outDir", s.outputDir); set("conc", s.queue.concurrency); set("att", s.queue.maxAttempts);
   set("dMin", s.queue.delayMinMs / 1000); set("dMax", s.queue.delayMaxMs / 1000); set("clipS", s.clipSeconds); set("lic", s.licenseKey);
   const m = s.music;
-  set("mvImgModel", m.imageModel); set("mvProv", m.videoProvider); set("mvClip", m.clipSeconds); set("mvMax", m.maxScenes); set("mvConc", m.concurrency);
+  set("mvImgModel", m.imageModel); set("mvProv", m.videoProvider); set("mvFormats", (m.formats ?? ["9:16"]).join(","));
+  set("mvLipProv", m.lipSyncProvider ?? "auto"); set("mvFal", m.falModel ?? "");
+  $("falSt").textContent = m.hasFalKey ? "✅ saved" : "not set"; set("mvClip", m.clipSeconds); set("mvMax", m.maxScenes); set("mvConc", m.concurrency);
   ($<HTMLInputElement>("mvLip")).checked = m.lipSync;
   set("mvKModel", m.klingModel); set("mvKMode", m.klingMode); set("mvKUrl", m.klingBaseUrl); set("mvVeo", m.veoModel);
   $("kaSt").textContent = $("ksSt").textContent = m.hasKlingKeys ? "✅ saved" : "not set";
   set("fbPage", s.facebook.pageId); set("fbVer", s.facebook.graphVersion);
   ($<HTMLInputElement>("fbAi")).checked = s.facebook.discloseAi;
   $("fbSt").textContent = s.facebook.hasToken ? "✅ saved" : "not set";
+  $("fbSt2").textContent = s.facebook.pageId && s.facebook.hasToken ? `Page ${s.facebook.pageId} · token ✅` : "Page ID / token not set";
 }
+// Connections: Test buttons (save first, so a key just pasted is tested)
+document.querySelector(".conns")!.addEventListener("click", async e => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
+  if (!b) return;
+  if (b.hasAttribute("data-goflow")) { document.querySelector<HTMLButtonElement>('.tab[data-tab="flow"]')!.click(); return; }
+  const which = b.dataset.test as Parameters<typeof api.testConnection>[0] | undefined;
+  if (!which) return;
+  const row = b.closest<HTMLElement>(".conn")!, st = row.querySelector<HTMLElement>(".cst")!;
+  if (row.querySelector<HTMLInputElement>("input[type=password]")?.value || (which === "kling" && (val("kAccess") || val("kSecret")))) await saveSettings();
+  b.disabled = true; st.className = "cst"; st.textContent = "Checking…";
+  try { const r = await api.testConnection(which); st.className = `cst ${r.ok ? "ok" : "bad"}`; st.textContent = `${r.ok ? "✅" : "⚠"} ${r.message}`; }
+  catch (err) { st.className = "cst bad"; st.textContent = "❌ " + (err as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ""); }
+  finally { b.disabled = false; }
+});
 $("outPick").onclick = async () => { const d = await api.pickFolder(); if (d) ($<HTMLInputElement>("outDir")).value = d; };
-$("saveSet").onclick = async () => {
+$("saveSet").onclick = () => saveSettings();
+async function saveSettings() {
   const patch: Partial<Settings> = {
     outputDir: val("outDir"), clipSeconds: num("clipS"), licenseKey: val("lic"),
     queue: { concurrency: num("conc"), maxAttempts: num("att"), delayMinMs: num("dMin") * 1000, delayMaxMs: Math.max(num("dMin"), num("dMax")) * 1000 },
     ai: { provider: val("aiProv") as Settings["ai"]["provider"], geminiModel: val("aiGModel"), claudeModel: val("aiCModel"), hasGeminiKey: false, hasClaudeKey: false },
-    music: { imageModel: val("mvImgModel") || "auto", videoProvider: val("mvProv") as Settings["music"]["videoProvider"], clipSeconds: num("mvClip"),
+    music: { imageModel: val("mvImgModel") || "gemini-3-pro-image-preview", formats: val("mvFormats").split(",") as Settings["music"]["formats"],
+      lipSyncProvider: val("mvLipProv") as Settings["music"]["lipSyncProvider"], falModel: val("mvFal").trim() || "fal-ai/sync-lipsync/v2", hasFalKey: false, videoProvider: val("mvProv") as Settings["music"]["videoProvider"], clipSeconds: num("mvClip"),
       maxScenes: num("mvMax"), concurrency: num("mvConc"), klingModel: val("mvKModel"), klingMode: val("mvKMode") as "std" | "pro",
       klingBaseUrl: val("mvKUrl"), veoModel: val("mvVeo"), lipSync: ($<HTMLInputElement>("mvLip")).checked, hasKlingKeys: false },
     facebook: { pageId: val("fbPage").trim(), graphVersion: val("fbVer").trim() || "v24.0", discloseAi: ($<HTMLInputElement>("fbAi")).checked, hasToken: false },
@@ -164,11 +184,12 @@ $("saveSet").onclick = async () => {
   if (val("kAccess")) await api.setKey("klingAccess", val("kAccess"));
   if (val("kSecret")) await api.setKey("klingSecret", val("kSecret"));
   if (val("fbToken")) await api.setKey("facebook", val("fbToken"));
-  for (const id of ["gKey", "cKey", "kAccess", "kSecret", "fbToken"]) ($<HTMLInputElement>(id)).value = "";
+  if (val("falKey")) await api.setKey("fal", val("falKey"));
+  for (const id of ["gKey", "cKey", "kAccess", "kSecret", "fbToken", "falKey"]) ($<HTMLInputElement>(id)).value = "";
   await loadSettings();
   window.dispatchEvent(new Event("settings-saved"));
   $("setMsg").textContent = "✅ Saved"; setTimeout(() => ($("setMsg").textContent = ""), 2000);
-};
+}
 
 $("fbTest").onclick = async () => {
   $("fbMsg").textContent = "Checking…";

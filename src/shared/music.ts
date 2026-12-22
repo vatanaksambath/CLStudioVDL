@@ -2,6 +2,8 @@
 
 export type Aspect = "9:16" | "16:9" | "1:1";
 export type VideoProviderId = "kling" | "veo" | "flow" | "kenburns";
+/** Who moves the mouth to the song: Kling (only clips Kling made), fal.ai Sync lipsync (any clip: Flow, Veo, your own). */
+export type LipSyncProviderId = "auto" | "kling" | "fal";
 export type LyricStyle = "karaoke" | "bold-center" | "minimal" | "lyric-card";
 export type LyricPosition = "lower" | "center" | "upper";
 export type SongSection = "intro" | "verse" | "pre-chorus" | "chorus" | "bridge" | "outro" | "instrumental";
@@ -35,6 +37,14 @@ export interface LyricLine { start: number; end: number; text: string; section: 
 
 export type AssetStatus = "todo" | "working" | "done" | "failed";
 
+/** Picture, clip and lip-sync of one scene for one video shape. */
+export interface SceneMedia {
+  image?: string; imageStatus: AssetStatus; imageError?: string;
+  clip?: string; clipStatus: AssetStatus; clipError?: string;
+  klingVideoId?: string;
+  lipsync?: string; lipsyncStatus?: AssetStatus; lipsyncError?: string;
+}
+
 export interface Scene {
   id: number;
   section: SongSection;
@@ -49,6 +59,7 @@ export interface Scene {
   imageOf?: number;            // re-uses the picture of this scene (long singing parts split into clip-sized pieces)
   klingVideoId?: string;       // id of the clip at Kling (needed for lip-sync)
   lipsync?: string; lipsyncStatus?: AssetStatus; lipsyncError?: string;
+  alt?: SceneMedia;            // the same scene re-made for the second video shape (e.g. 16:9 for YouTube)
 }
 
 export interface Shot { start: number; end: number; scene: number; offset: number; punch: boolean }
@@ -84,15 +95,25 @@ export interface MusicGenSettings {
   clipSeconds: number;         // 5 or 10 for Kling, 4-8 for Veo
   maxScenes: number;           // unique pictures/clips (cost control)
   concurrency: number;
-  lipSync: boolean;            // singing close-ups: AI marks them, Kling lip-syncs them to the song
+  lipSync: boolean;            // singing close-ups: AI marks them, then they are lip-synced to the song
+  lipSyncProvider: LipSyncProviderId;
+  falModel: string;            // fal.ai lip-sync model (any clip)
+  formats: Aspect[];           // shapes made for new projects: first = main video; a second = extra video, same song
 }
+
+export const NANO_BANANA_PRO = "gemini-3-pro-image-preview";
+export const IMAGE_MODELS: [string, string][] = [
+  [NANO_BANANA_PRO, "Nano Banana Pro (Gemini 3 Pro Image), best"],
+  ["gemini-2.5-flash-image", "Nano Banana (Gemini 2.5 Flash Image), cheaper"],
+  ["auto", "Newest available (auto)"],
+];
 
 export interface PostItem {
   id: string;
   project: string;
   kind: "full" | "hook" | "edit";
   video: string;
-  aspect?: string;             // edits from the Video Editor carry their own shape/length
+  aspect?: string;             // shape of this video (edits and second-shape music videos carry their own)
   duration?: number;
   title: string;
   caption: string;
@@ -116,9 +137,18 @@ export interface MusicProject {
   scenes: Scene[];
   shots: Shot[];
   characterRefs: string[];     // reference pictures for the same character
-  outputs: { full?: string; hook?: string };
+  outputs: { full?: string; hook?: string; alt?: string };
   render: MusicRenderSettings;
+  formats?: Aspect[];          // [main] or [main, second]; missing = [render.aspect]
 }
+
+/** The shapes of a project: index 0 = main video (render.aspect), index 1 = optional second video. */
+export function projectFormats(p: Pick<MusicProject, "formats" | "render">): Aspect[] {
+  const f = (p.formats?.length ? p.formats : [p.render.aspect]).filter((a, i, all) => all.indexOf(a) === i).slice(0, 2);
+  return f[0] === p.render.aspect ? f : [p.render.aspect, ...f.filter(a => a !== p.render.aspect)].slice(0, 2);
+}
+
+export const FORMAT_LABEL: Record<Aspect, string> = { "9:16": "Portrait 9:16 (TikTok, Reels, Shorts)", "16:9": "Landscape 16:9 (YouTube)", "1:1": "Square 1:1" };
 
 export const DEFAULT_RENDER: MusicRenderSettings = {
   aspect: "9:16", height: 1920, fps: 30,
@@ -129,7 +159,8 @@ export const DEFAULT_RENDER: MusicRenderSettings = {
 };
 
 export const DEFAULT_GEN: MusicGenSettings = {
-  imageModel: "auto", videoProvider: "kling", klingModel: "kling-v2-1", klingMode: "std",
+  imageModel: NANO_BANANA_PRO, videoProvider: "flow", klingModel: "kling-v2-1", klingMode: "std",
   klingBaseUrl: "https://api-singapore.klingai.com", veoModel: "veo-3.1-fast-generate-preview",
-  clipSeconds: 5, maxScenes: 24, concurrency: 2, lipSync: true,
+  clipSeconds: 8, maxScenes: 24, concurrency: 2, lipSync: true,
+  lipSyncProvider: "auto", falModel: "fal-ai/sync-lipsync/v2", formats: ["9:16", "16:9"],
 };

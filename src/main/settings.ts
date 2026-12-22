@@ -8,7 +8,7 @@ import { DEFAULT_GEN, DEFAULT_RENDER } from "../shared/music";
 
 type Stored = Omit<Settings, "ai" | "music" | "facebook"> & {
   ai: Omit<Settings["ai"], "hasGeminiKey" | "hasClaudeKey">;
-  music: Omit<Settings["music"], "hasKlingKeys">;
+  music: Omit<Settings["music"], "hasKlingKeys" | "hasFalKey">;
   facebook: Omit<Settings["facebook"], "hasToken">;
   secrets: Partial<Record<SecretName, string>>;  // base64 of encrypted bytes
 };
@@ -66,7 +66,7 @@ export function getSettings(): Settings {
   return {
     ...rest,
     ai: { ...s.ai, hasGeminiKey: !!secrets.gemini, hasClaudeKey: !!secrets.claude },
-    music: { ...s.music, hasKlingKeys: !!(secrets.klingAccess && secrets.klingSecret) },
+    music: { ...s.music, hasKlingKeys: !!(secrets.klingAccess && secrets.klingSecret), hasFalKey: !!(secrets.fal || process.env.FAL_KEY) },
     facebook: { ...s.facebook, hasToken: !!secrets.facebook },
   };
 }
@@ -77,13 +77,15 @@ export function updateSettings(patch: Partial<Settings>): Settings {
     ...s, ...patch,
     queue: { ...s.queue, ...patch.queue },
     ai: { ...s.ai, ...(patch.ai ? { provider: patch.ai.provider, geminiModel: patch.ai.geminiModel, claudeModel: patch.ai.claudeModel } : {}) },
-    music: { ...s.music, ...(patch.music ? stripFlag(patch.music, "hasKlingKeys") : {}) },
+    music: { ...s.music, ...(patch.music ? stripFlag(stripFlag(patch.music, "hasKlingKeys"), "hasFalKey") : {}) },
     musicRender: { ...s.musicRender, ...patch.musicRender },
     facebook: { ...s.facebook, ...(patch.facebook ? stripFlag(patch.facebook, "hasToken") : {}) },
     secrets: s.secrets,
   };
   next.music.concurrency = Math.min(4, Math.max(1, Math.round(next.music.concurrency)));
   next.music.maxScenes = Math.min(80, Math.max(1, Math.round(next.music.maxScenes)));
+  next.music.formats = (next.music.formats ?? []).filter((a, i, all) => ["9:16", "16:9", "1:1"].includes(a) && all.indexOf(a) === i).slice(0, 2);
+  if (!next.music.formats.length) next.music.formats = ["9:16"];
   next.queue.concurrency = Math.min(4, Math.max(1, Math.round(next.queue.concurrency)));
   next.queue.maxAttempts = Math.min(5, Math.max(1, Math.round(next.queue.maxAttempts)));
   write(next);
@@ -109,7 +111,7 @@ export function getApiKeys(): { geminiKey?: string; claudeKey?: string } {
 export function getSecret(which: SecretName): string | undefined {
   const env: Partial<Record<SecretName, string | undefined>> = {
     klingAccess: process.env.KLING_ACCESS_KEY, klingSecret: process.env.KLING_SECRET_KEY, facebook: process.env.FB_PAGE_TOKEN,
-    gemini: process.env.GEMINI_API_KEY, claude: process.env.ANTHROPIC_API_KEY,
+    gemini: process.env.GEMINI_API_KEY, claude: process.env.ANTHROPIC_API_KEY, fal: process.env.FAL_KEY,
   };
   return dec(read().secrets[which]) || env[which];
 }

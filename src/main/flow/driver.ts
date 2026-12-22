@@ -19,6 +19,8 @@ export class FlowDriver {
   private submitLock: Promise<void> = Promise.resolve();
   private seq = 0;                          // submission order, to match results FIFO
   private waiting: number[] = [];
+  private shape: string | null = null;      // video shape last chosen in Flow
+  private shapeWarned = new Set<string>();
 
   constructor(public sel: FlowSelectors, private flowUrl: string, private log: (m: string, lvl?: "info" | "warn" | "error") => void) {}
 
@@ -131,7 +133,30 @@ export class FlowDriver {
    * Submissions are serialised; with several running at once, results are matched in
    * submission order (first new video -> oldest waiting job).
    */
-  async generate(prompt: string, opts: { imagePath?: string; signal: AbortSignal }): Promise<string> {
+  /**
+   * Best effort: choose Landscape 16:9 or Portrait 9:16 in Flow's settings before a generation.
+   * Uses the remote Flow map (aspectButton / aspectLandscape / aspectPortrait); returns false if it could not.
+   */
+  async setAspect(aspect: string): Promise<boolean> {
+    if (this.shape === aspect) return true;
+    const opt = aspect === "16:9" ? this.sel.aspectLandscape : aspect === "9:16" ? this.sel.aspectPortrait : undefined;
+    if (!opt || !this.sel.aspectButton) return false;
+    try {
+      await this.js(INSTALL_SCRIPT);
+      const btn = await this.rect(this.sel.aspectButton);
+      if (!btn) return false;
+      await this.clickAt(btn);
+      await sleep(700);
+      const r = await this.rect(opt);
+      if (!r) { await this.key("Escape", "Escape", 27); return false; }
+      await this.clickAt(r);
+      await sleep(500);
+      this.shape = aspect;
+      return true;
+    } catch { return false; }
+  }
+
+  async generate(prompt: string, opts: { imagePath?: string; aspect?: string; signal: AbortSignal }): Promise<string> {
     const { signal } = opts;
     let release!: () => void;
     const prev = this.submitLock;
@@ -144,6 +169,10 @@ export class FlowDriver {
       await this.waitReady(signal);
       for (const v of await this.videos()) this.claimed.add(v);   // everything on screen now is old
       errorsBefore = await this.js<number>(call("count", this.sel.errorMarker));
+      if (opts.aspect && !(await this.setAspect(opts.aspect)) && !this.shapeWarned.has(opts.aspect)) {
+        this.shapeWarned.add(opts.aspect);
+        this.log(`Could not choose the ${opts.aspect} shape in Flow automatically. Set it in Flow's settings (${opts.aspect === "16:9" ? "Landscape" : "Portrait"}) so the clips have the right shape.`, "warn");
+      }
       if (opts.imagePath) await this.attachImage(opts.imagePath);
       await this.typePrompt(prompt);
       await sleep(400 + Math.random() * 600, signal);

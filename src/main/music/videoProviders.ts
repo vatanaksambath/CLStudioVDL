@@ -53,6 +53,12 @@ export class KlingProvider implements VideoProvider {
     return j.data ?? {};
   }
 
+  /** Key check: lists one recent image-to-video task. */
+  async check(): Promise<void> {
+    if (!this.o.accessKey || !this.o.secretKey) throw new Error("Kling keys are not set.");
+    await this.call("GET", "/v1/videos/image2video?pageNum=1&pageSize=1");
+  }
+
   async animate(job: AnimateJob): Promise<string> {
     if (!this.o.accessKey || !this.o.secretKey) throw new Error("Add your Kling Access Key and Secret Key in Settings.");
     const created = await this.call("POST", "/v1/videos/image2video", {
@@ -145,14 +151,14 @@ export class VeoProvider implements VideoProvider {
 
 // ---------------- Flow (the user's own Google account, through the Flow window) ----------------
 export interface FlowLike {
-  generate(prompt: string, opts: { imagePath?: string; signal: AbortSignal }): Promise<string>;
+  generate(prompt: string, opts: { imagePath?: string; aspect?: string; signal: AbortSignal }): Promise<string>;
   download(url: string, dest: string): Promise<string>;
 }
 export class FlowProvider implements VideoProvider {
   id = "flow" as const;
   constructor(private driver: FlowLike) {}
   async animate(job: AnimateJob): Promise<string> {
-    const url = await this.driver.generate(job.prompt, { imagePath: job.image, signal: job.signal ?? new AbortController().signal });
+    const url = await this.driver.generate(job.prompt, { imagePath: job.image, aspect: job.aspect, signal: job.signal ?? new AbortController().signal });
     return this.driver.download(url, job.out);
   }
 }

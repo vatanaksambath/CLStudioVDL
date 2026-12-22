@@ -3,7 +3,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import type { MusicProject, PostItem, Scene, LyricLine, MusicRenderSettings } from "../../shared/music";
+import type { Aspect, MusicProject, PostItem, Scene, SceneMedia, LyricLine, MusicRenderSettings } from "../../shared/music";
+import { projectFormats } from "../../shared/music";
 import type { Settings } from "../../shared/types";
 import { writeSong, lyricStats, type SongRequest } from "./songwriter";
 import { analyzePcm, retempo } from "./beats";
@@ -12,19 +13,36 @@ import { parseLyrics, spreadLyrics, alignWithGemini, fromLrc, toLrc } from "./ly
 import { planCuts, buildStoryboard, writeScenePrompts, splitSingScenes } from "./storyboard";
 import { generateImage } from "./images";
 import { KlingProvider, VeoProvider, FlowProvider, KenBurnsProvider, estimateCost, type FlowLike, type VideoProvider } from "./videoProviders";
-import { renderMusicVideo } from "./render";
+import { renderMusicVideo, frameSize } from "./render";
+import { FalLipSync, smallClip } from "./lipsync";
 import { FacebookClient, buildCaption } from "./facebook";
 
 export interface MusicDeps {
   settings(): Settings;
   keys(): { geminiKey?: string; claudeKey?: string };
-  secret(name: "klingAccess" | "klingSecret" | "facebook"): string | undefined;
+  secret(name: "klingAccess" | "klingSecret" | "facebook" | "fal"): string | undefined;
   flow?: () => FlowLike;
   fontsDir: string;
   dataDir: string;                       // where posts.json lives (app userData)
   log(msg: string, level?: "info" | "warn" | "error"): void;
   emit(channel: string, data: unknown): void;
   fbFetch?: typeof fetch;                // tests
+  falFetch?: typeof fetch;               // tests
+  falBaseUrl?: string;                   // tests
+}
+
+/** Which video shape: 0 = main video (render.aspect), 1 = second video (e.g. 16:9 for YouTube). */
+export type Variant = 0 | 1;
+const EMPTY_MEDIA: SceneMedia = { imageStatus: "todo", clipStatus: "todo" };
+export function mediaOf(s: Scene, v: Variant): SceneMedia {
+  if (v === 0) return s;
+  return s.alt ?? EMPTY_MEDIA;
+}
+/** Output height for a shape, keeping the short side of the main video (1080p stays 1080p). */
+export function heightFor(aspect: Aspect, main: Pick<MusicRenderSettings, "aspect" | "height">): number {
+  const [w, h] = frameSize(main);
+  const short = Math.min(w, h);
+  return aspect === "9:16" ? Math.round((short * 16) / 9 / 2) * 2 : short;
 }
 
 export interface Progress { id: string; stage: string; done: number; total: number; message?: string }
@@ -67,12 +85,34 @@ export class MusicService {
     let id = `${stamp}_${slug(idea)}`;
     for (let i = 2; fs.existsSync(path.join(this.root(), id)); i++) id = `${stamp}_${slug(idea)}-${i}`;
     const s = this.d.settings();
-    return this.save({ id, dir: path.join(this.root(), id), createdAt: Date.now(), idea, scenes: [], shots: [], characterRefs: [], outputs: {}, render: { ...s.musicRender } });
+    const formats = (s.music.formats?.length ? s.music.formats : [s.musicRender.aspect]).slice(0, 2);
+    const render = { ...s.musicRender, aspect: formats[0] };
+    if (render.aspect !== s.musicRender.aspect) render.height = heightFor(render.aspect, s.musicRender);
+    return this.save({ id, dir: path.join(this.root(), id), createdAt: Date.now(), idea, scenes: [], shots: [], characterRefs: [], outputs: {}, render, formats });
   }
 
   /** Edits from the UI (song text, render settings, scene prompts). Analysis/outputs are not editable here. */
-  patch(id: string, patch: Partial<Pick<MusicProject, "idea" | "song" | "render" | "scenes" | "lyrics">>): MusicProject {
+  patch(id: string, patch: Partial<Pick<MusicProject, "idea" | "song" | "render" | "scenes" | "lyrics" | "formats">>): MusicProject {
     const p = this.get(id);
+    if (patch.formats) {
+      const f = patch.formats.filter((a, i, all) => ["9:16", "16:9", "1:1"].includes(a) && all.indexOf(a) === i).slice(0, 2);
+      if (!f.length) throw new Error("Choose at least one video shape.");
+      if (f[0] !== p.render.aspect) {
+        // the main shape changed: swap the media if the old second shape becomes the main one
+        const swap = projectFormats(p)[1] === f[0];
+        p.scenes = p.scenes.map(s => {
+          const main: SceneMedia = { image: s.image, imageStatus: s.imageStatus, imageError: s.imageError, clip: s.clip, clipStatus: s.clipStatus, clipError: s.clipError,
+            klingVideoId: s.klingVideoId, lipsync: s.lipsync, lipsyncStatus: s.lipsyncStatus, lipsyncError: s.lipsyncError };
+          const next = swap ? (s.alt ?? EMPTY_MEDIA) : EMPTY_MEDIA;
+          return { ...s, ...EMPTY_MEDIA, image: undefined, clip: undefined, klingVideoId: undefined, lipsync: undefined, ...next,
+            lipsyncStatus: s.sing ? (next.lipsyncStatus ?? "todo") : undefined, alt: swap ? main : undefined };
+        });
+        p.render = { ...p.render, aspect: f[0], height: heightFor(f[0], p.render) };
+        p.outputs = {};
+      }
+      if (f[1] !== projectFormats(p)[1]) { p.scenes = p.scenes.map(s => ({ ...s, alt: undefined })); p.outputs = { ...p.outputs, alt: undefined }; }
+      p.formats = f;
+    }
     if (patch.idea !== undefined) p.idea = patch.idea;
     if (patch.song) p.song = { ...p.song!, ...patch.song };
     if (patch.render) p.render = { ...p.render, ...patch.render } as MusicRenderSettings;
@@ -86,7 +126,8 @@ export class MusicService {
         // singing can be switched on only for scenes that fit in one clip (re-plan splits longer ones)
         const sing = n.sing === undefined ? s.sing : n.sing && s.end - s.start <= maxSing;
         return { ...s, imagePrompt: n.imagePrompt, motionPrompt: n.motionPrompt, camera: n.camera, sing,
-          ...(sing !== s.sing ? { lipsyncStatus: sing ? "todo" as const : undefined, lipsync: sing ? s.lipsync : undefined } : {}) };
+          ...(sing !== s.sing ? { lipsyncStatus: sing ? "todo" as const : undefined, lipsync: sing ? s.lipsync : undefined,
+            alt: s.alt ? { ...s.alt, lipsyncStatus: sing ? "todo" as const : undefined, lipsync: sing ? s.alt.lipsync : undefined } : undefined } : {}) };
       });
     }
     return this.save(p);
@@ -228,7 +269,8 @@ export class MusicService {
       let filled: Scene[] = scenes.map(s => ({ ...s,
         imagePrompt: `${s.section === "chorus" ? "Wide cinematic shot" : "Medium shot"}. ${dna}. ${p.song?.visualConcept ?? ""}. Moment: ${s.lyric || "instrumental mood"}.`,
         motionPrompt: "Slow cinematic camera push-in, gentle natural movement, soft light changes." }));
-      const singing = g.lipSync && g.videoProvider === "kling";
+      const singing = g.lipSync && this.canLipSync();
+      if (g.lipSync && !singing) this.d.log("🎤 Singing close-ups are off: lip-sync needs a fal.ai key (any clip) or Kling keys with Kling as the video maker. Add one in Settings → Connections.", "warn");
       if (useAi && p.song) {
         this.d.log(`Writing prompts for ${scenes.length} scenes…`);
         filled = await writeScenePrompts(p.song, filled, p.render.aspect, g.clipSeconds, dna, this.d.settings().ai, this.d.keys(), singing);
@@ -244,7 +286,7 @@ export class MusicService {
       p.scenes = filled.map(s => {
         const o = old.get(s.id);
         return o && o.imagePrompt === s.imagePrompt && !s.imageOf && !!o.sing === !!s.sing && o.start === s.start
-          ? { ...s, image: o.image, imageStatus: o.imageStatus, clip: o.clip, clipStatus: o.clipStatus, klingVideoId: o.klingVideoId, lipsync: o.lipsync, lipsyncStatus: o.lipsyncStatus } : s;
+          ? { ...s, image: o.image, imageStatus: o.imageStatus, clip: o.clip, clipStatus: o.clipStatus, klingVideoId: o.klingVideoId, lipsync: o.lipsync, lipsyncStatus: o.lipsyncStatus, alt: o.alt } : s;
       });
       p.shots = finalShots;
       this.d.log(`${finalShots.length} cuts on the beat, ${p.scenes.length} scenes.`);
@@ -261,12 +303,21 @@ export class MusicService {
     if (signal.aborted) throw new Error("Stopped.");
   }
 
-  async generateImages(id: string, sceneIds?: number[], force = false): Promise<MusicProject> {
+  /** Variants (shapes) to work on: one given, or all shapes of the project, main first. */
+  private variants(p: MusicProject, v?: Variant): Variant[] {
+    const n = projectFormats(p).length;
+    return v === undefined ? (n > 1 ? [0, 1] : [0]) as Variant[] : v < n ? [v] : [];
+  }
+
+  async generateImages(id: string, sceneIds?: number[], force = false, variant?: Variant): Promise<MusicProject> {
     return this.task(id, "Making pictures", async signal => {
       const key = this.d.keys().geminiKey;
-      if (!key) throw new Error("Pictures are made with Gemini: add your Gemini API key in Settings.");
+      if (!key) throw new Error("Pictures are made with Gemini (Nano Banana Pro): add your Gemini API key in Settings → Connections.");
       const p0 = this.get(id);
-      const todo = p0.scenes.filter(s => s.imageOf === undefined && (sceneIds ? sceneIds.includes(s.id) : true) && (force || sceneIds || s.imageStatus !== "done"));
+      const formats = projectFormats(p0);
+      const jobs = this.variants(p0, variant).flatMap(v => p0.scenes
+        .filter(s => s.imageOf === undefined && (sceneIds ? sceneIds.includes(s.id) : true) && (force || sceneIds || mediaOf(s, v).imageStatus !== "done"))
+        .map(s => ({ s, v })));
       let done = 0;
       const shareImages = () => {
         const p = this.get(id);
@@ -274,26 +325,40 @@ export class MusicService {
         p.scenes = p.scenes.map(s => {
           if (s.imageOf === undefined) return s;
           const src = p.scenes[s.imageOf];
-          if (!src?.image || s.image === src.image) return s;
-          changed = true;
-          return { ...s, image: src.image, imageStatus: src.imageStatus, clip: undefined, clipStatus: "todo", klingVideoId: undefined, lipsync: undefined, lipsyncStatus: undefined };
+          if (!src) return s;
+          let next = s;
+          for (const v of this.variants(p)) {
+            const a = mediaOf(src, v), b = mediaOf(next, v);
+            if (!a.image || a.image === b.image) continue;
+            changed = true;
+            const m: SceneMedia = { ...b, image: a.image, imageStatus: a.imageStatus, clip: undefined, clipStatus: "todo", klingVideoId: undefined, lipsync: undefined, lipsyncStatus: s.sing ? "todo" : undefined };
+            next = v === 0 ? { ...next, ...m } : { ...next, alt: m };
+          }
+          return next;
         });
         if (changed) this.save(p);
       };
-      await this.pool(todo, this.d.settings().music.concurrency, signal, async sc => {
-        this.mark(id, sc.id, { imageStatus: "working", imageError: undefined });
-        try {
-          const p = this.get(id);
-          const out = path.join(p.dir, "images", `scene_${String(sc.id + 1).padStart(2, "0")}_${Date.now() % 100000}.png`);
-          await generateImage({ apiKey: key, model: this.d.settings().music.imageModel, prompt: p.scenes[sc.id].imagePrompt, refs: p.characterRefs, aspect: p.render.aspect, out, signal });
-          // a new picture means the old clip no longer matches
-          this.mark(id, sc.id, { image: out, imageStatus: "done", clip: undefined, clipStatus: "todo" });
-        } catch (e) {
-          this.mark(id, sc.id, { imageStatus: "failed", imageError: (e as Error).message });
-          this.d.log(`Scene ${sc.id + 1} picture: ${(e as Error).message}`, "warn");
-        }
-        this.progress({ id, stage: "Making pictures", done: ++done, total: todo.length });
-      });
+      // main shape first, so the second shape can use the main picture as its reference
+      for (const v of [0, 1] as Variant[]) {
+        const todo = jobs.filter(j => j.v === v);
+        if (!todo.length) continue;
+        const tag = v === 1 ? `_${formats[1].replace(":", "x")}` : "";
+        await this.pool(todo, this.d.settings().music.concurrency, signal, async ({ s: sc }) => {
+          this.markMedia(id, sc.id, v, { imageStatus: "working", imageError: undefined });
+          try {
+            const p = this.get(id);
+            const out = path.join(p.dir, "images", `scene_${String(sc.id + 1).padStart(2, "0")}${tag}_${Date.now() % 100000}.png`);
+            await generateImage({ apiKey: key, model: this.d.settings().music.imageModel, prompt: p.scenes[sc.id].imagePrompt, refs: p.characterRefs, aspect: formats[v], out, signal,
+              sceneRef: v === 1 ? p.scenes[sc.id].image : undefined });
+            // a new picture means the old clip no longer matches
+            this.markMedia(id, sc.id, v, { image: out, imageStatus: "done", clip: undefined, clipStatus: "todo", klingVideoId: undefined, lipsync: undefined, lipsyncStatus: sc.sing ? "todo" : undefined });
+          } catch (e) {
+            this.markMedia(id, sc.id, v, { imageStatus: "failed", imageError: (e as Error).message });
+            this.d.log(`Scene ${sc.id + 1}${v ? ` (${formats[1]})` : ""} picture: ${(e as Error).message}`, "warn");
+          }
+          this.progress({ id, stage: `Making pictures${v ? ` (${formats[1]})` : ""}`, done: ++done, total: jobs.length });
+        });
+      }
       shareImages();
       return this.get(id);
     });
@@ -309,34 +374,43 @@ export class MusicService {
     }
   }
 
-  async animate(id: string, sceneIds?: number[], force = false): Promise<MusicProject> {
+  async animate(id: string, sceneIds?: number[], force = false, variant?: Variant): Promise<MusicProject> {
     return this.task(id, "Animating scenes", async signal => {
       const g = this.d.settings().music;
       const prov = this.provider();
       const p0 = this.get(id);
-      const todo = p0.scenes.filter(s => s.image && (sceneIds ? sceneIds.includes(s.id) : true) && (force || sceneIds || s.clipStatus !== "done"));
-      if (!todo.length) throw new Error("Make the pictures first (scenes without a picture are skipped).");
+      const formats = projectFormats(p0);
+      const jobs = this.variants(p0, variant).flatMap(v => p0.scenes
+        .filter(s => mediaOf(s, v).image && (sceneIds ? sceneIds.includes(s.id) : true) && (force || sceneIds || mediaOf(s, v).clipStatus !== "done"))
+        .map(s => ({ s, v })));
+      if (!jobs.length) throw new Error("Make the pictures first (scenes without a picture are skipped).");
       let done = 0;
-      // Flow runs one at a time through the single Flow window
-      await this.pool(todo, prov.id === "flow" ? 1 : g.concurrency, signal, async sc => {
-        this.mark(id, sc.id, { clipStatus: "working", clipError: undefined });
-        try {
-          const p = this.get(id);
-          const s = p.scenes[sc.id];
-          const out = path.join(p.dir, "clips", `scene_${String(sc.id + 1).padStart(2, "0")}_${prov.id}_${Date.now() % 100000}.mp4`);
-          let videoId: string | undefined;
-          await prov.animate({ image: s.image!, prompt: s.motionPrompt || s.imagePrompt, seconds: g.clipSeconds, aspect: p.render.aspect, out, signal, log: m => this.d.log(m),
-            sing: !!s.sing, onMeta: m => { videoId = m.videoId; } });
-          this.mark(id, sc.id, { clip: out, clipStatus: "done", klingVideoId: videoId, lipsync: undefined, lipsyncStatus: s.sing ? "todo" : undefined });
-        } catch (e) {
-          this.mark(id, sc.id, { clipStatus: "failed", clipError: (e as Error).message });
-          this.d.log(`Scene ${sc.id + 1} clip: ${(e as Error).message}`, "warn");
-        }
-        this.progress({ id, stage: `Animating (${prov.id})`, done: ++done, total: todo.length });
-      });
-      if (g.lipSync && prov.id === "kling" && this.get(id).scenes.some(s => s.sing && s.klingVideoId && s.lipsyncStatus !== "done")) {
+      // Flow runs one at a time through the single Flow window; one shape after the other (fewer shape switches in Flow)
+      for (const v of [0, 1] as Variant[]) {
+        const todo = jobs.filter(j => j.v === v);
+        if (!todo.length) continue;
+        const tag = v === 1 ? `_${formats[1].replace(":", "x")}` : "";
+        await this.pool(todo, prov.id === "flow" ? 1 : g.concurrency, signal, async ({ s: sc }) => {
+          this.markMedia(id, sc.id, v, { clipStatus: "working", clipError: undefined });
+          try {
+            const p = this.get(id);
+            const s = p.scenes[sc.id], m = mediaOf(s, v);
+            const out = path.join(p.dir, "clips", `scene_${String(sc.id + 1).padStart(2, "0")}${tag}_${prov.id}_${Date.now() % 100000}.mp4`);
+            let videoId: string | undefined;
+            await prov.animate({ image: m.image!, prompt: s.motionPrompt || s.imagePrompt, seconds: g.clipSeconds, aspect: formats[v], out, signal, log: msg => this.d.log(msg),
+              sing: !!s.sing, onMeta: meta => { videoId = meta.videoId; } });
+            this.markMedia(id, sc.id, v, { clip: out, clipStatus: "done", klingVideoId: videoId, lipsync: undefined, lipsyncStatus: s.sing ? "todo" : undefined });
+          } catch (e) {
+            this.markMedia(id, sc.id, v, { clipStatus: "failed", clipError: (e as Error).message });
+            this.d.log(`Scene ${sc.id + 1}${v ? ` (${formats[1]})` : ""} clip: ${(e as Error).message}`, "warn");
+          }
+          this.progress({ id, stage: `Animating (${prov.id}${v ? `, ${formats[1]}` : ""})`, done: ++done, total: jobs.length });
+        });
+      }
+      const p1 = this.get(id);
+      if (g.lipSync && this.canLipSync() && this.variants(p1, variant).some(v => p1.scenes.some(s => s.sing && mediaOf(s, v).clip && mediaOf(s, v).lipsyncStatus !== "done"))) {
         this.d.log("🎤 Lip-syncing the singing close-ups…");
-        await this.doLipSync(id, undefined, signal);
+        await this.doLipSync(id, undefined, signal, variant);
       }
       return this.get(id);
     });
@@ -356,41 +430,81 @@ export class MusicService {
     return this.save(p);
   }
 
-  async lipSync(id: string, sceneIds?: number[]): Promise<MusicProject> {
-    return this.task(id, "Lip-syncing", signal => this.doLipSync(id, sceneIds, signal));
+  async lipSync(id: string, sceneIds?: number[], variant?: Variant): Promise<MusicProject> {
+    return this.task(id, "Lip-syncing", signal => this.doLipSync(id, sceneIds, signal, variant));
   }
 
-  private async doLipSync(id: string, sceneIds: number[] | undefined, signal: AbortSignal): Promise<MusicProject> {
+  private kling(): KlingProvider | null {
     const g = this.d.settings().music;
-    const prov = this.provider();
-    if (!(prov instanceof KlingProvider)) throw new Error("Lip-sync works with Kling clips. Choose Kling as the video maker in Settings.");
+    const a = this.d.secret("klingAccess"), b = this.d.secret("klingSecret");
+    return a && b ? new KlingProvider({ accessKey: a, secretKey: b, baseUrl: g.klingBaseUrl, model: g.klingModel, mode: g.klingMode }) : null;
+  }
+  private fal(): FalLipSync | null {
+    const k = this.d.secret("fal");
+    return k ? new FalLipSync({ apiKey: k, model: this.d.settings().music.falModel || "fal-ai/sync-lipsync/v2", fetchImpl: this.d.falFetch, baseUrl: this.d.falBaseUrl, pollMs: this.d.falFetch ? 5 : undefined }) : null;
+  }
+  /** Is there a way to lip-sync the clips this project will get? */
+  canLipSync(): boolean {
+    const g = this.d.settings().music;
+    if (g.lipSyncProvider === "kling") return g.videoProvider === "kling" && !!this.kling();
+    if (g.lipSyncProvider === "fal") return !!this.fal();
+    return !!this.fal() || (g.videoProvider === "kling" && !!this.kling());
+  }
+
+  private async doLipSync(id: string, sceneIds: number[] | undefined, signal: AbortSignal, variant?: Variant): Promise<MusicProject> {
+    const g = this.d.settings().music;
     const p0 = this.get(id);
     if (!p0.audio) throw new Error("Load the song first.");
-    const todo = p0.scenes.filter(s => s.sing && (sceneIds ? sceneIds.includes(s.id) : s.lipsyncStatus !== "done"));
-    const noId = todo.filter(s => !s.klingVideoId);
-    if (noId.length) this.d.log(`${noId.length} singing scene(s) have no Kling clip yet (or the clip was made elsewhere): animate them with Kling first.`, "warn");
-    const ready = todo.filter(s => s.klingVideoId);
+    const formats = projectFormats(p0);
+    const kling = g.lipSyncProvider === "fal" ? null : this.kling();
+    const fal = g.lipSyncProvider === "kling" ? null : this.fal();
+    if (!kling && !fal) throw new Error(g.lipSyncProvider === "kling"
+      ? "Lip-sync with Kling needs your Kling Access Key and Secret Key (Settings → Connections)."
+      : "Lip-sync needs a fal.ai API key (works with Flow, Veo and your own clips) or Kling keys for Kling clips. Add one in Settings → Connections.");
+    const jobs = this.variants(p0, variant).flatMap(v => p0.scenes
+      .filter(s => s.sing && mediaOf(s, v).clip && (sceneIds ? sceneIds.includes(s.id) : mediaOf(s, v).lipsyncStatus !== "done"))
+      .map(s => ({ s, v })));
+    const noClip = p0.scenes.filter(s => s.sing && !mediaOf(s, 0).clip).length;
+    if (noClip) this.d.log(`${noClip} singing scene(s) have no clip yet: animate them first.`, "warn");
     let done = 0;
-    await this.pool(ready, g.concurrency, signal, async sc => {
-      this.mark(id, sc.id, { lipsyncStatus: "working", lipsyncError: undefined });
+    await this.pool(jobs, g.concurrency, signal, async ({ s: sc, v }) => {
+      this.markMedia(id, sc.id, v, { lipsyncStatus: "working", lipsyncError: undefined });
       try {
         const p = this.get(id);
+        const m = mediaOf(p.scenes[sc.id], v);
         const dir = path.join(p.dir, "lipsync"); fs.mkdirSync(dir, { recursive: true });
-        const tag = `scene_${String(sc.id + 1).padStart(2, "0")}`;
-        const audio = path.join(dir, `${tag}.mp3`);
-        const len = Math.min(sc.end - sc.start, g.clipSeconds - 0.05);
+        const tag = `scene_${String(sc.id + 1).padStart(2, "0")}${v ? `_${formats[1].replace(":", "x")}` : ""}`;
+        const clipLen = await mediaDuration(m.clip!).catch(() => g.clipSeconds);
+        const useKling = !!kling && !!m.klingVideoId && (g.lipSyncProvider === "kling" || !fal || g.videoProvider === "kling");
+        const maxLen = (useKling ? Math.min(clipLen, g.clipSeconds) : clipLen) - 0.05;
+        const len = Math.max(0.5, Math.min(sc.end - sc.start, maxLen));
         // the part of the song sung in this scene (vocals stem if there is one), from the scene start
+        const audio = path.join(dir, `${tag}.mp3`);
         await ffmpeg(["-ss", sc.start.toFixed(3), "-t", len.toFixed(3), "-i", p.vocals ?? p.audio!, "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "128k", audio], { signal });
         const out = path.join(dir, `${tag}_${Date.now() % 100000}.mp4`);
-        await prov.lipSync({ videoId: sc.klingVideoId!, audio, out, signal, log: m => this.d.log(m) });
-        this.mark(id, sc.id, { lipsync: out, lipsyncStatus: "done" });
+        if (useKling) {
+          await kling!.lipSync({ videoId: m.klingVideoId!, audio, out, signal, log: msg => this.d.log(msg) });
+        } else if (fal) {
+          const small = await smallClip(m.clip!, path.join(dir, `${tag}_upload.mp4`), len, signal);
+          await fal.lipSync({ video: small, audio, out, signal, log: msg => this.d.log(msg) });
+        } else {
+          throw new Error("This clip was not made by Kling, so Kling cannot lip-sync it. Add a fal.ai key (Settings → Connections) to lip-sync Flow / Veo clips.");
+        }
+        this.markMedia(id, sc.id, v, { lipsync: out, lipsyncStatus: "done" });
       } catch (e) {
-        this.mark(id, sc.id, { lipsyncStatus: "failed", lipsyncError: (e as Error).message });
-        this.d.log(`Scene ${sc.id + 1} lip-sync: ${(e as Error).message}`, "warn");
+        this.markMedia(id, sc.id, v, { lipsyncStatus: "failed", lipsyncError: (e as Error).message });
+        this.d.log(`Scene ${sc.id + 1}${v ? ` (${formats[1]})` : ""} lip-sync: ${(e as Error).message}`, "warn");
       }
-      this.progress({ id, stage: "Lip-syncing", done: ++done, total: ready.length });
+      this.progress({ id, stage: "Lip-syncing", done: ++done, total: jobs.length });
     });
     return this.get(id);
+  }
+
+  private markMedia(id: string, sceneId: number, v: Variant, patch: Partial<SceneMedia>) {
+    if (v === 0) return this.mark(id, sceneId, patch);
+    const p = this.get(id);
+    p.scenes = p.scenes.map(s => (s.id === sceneId ? { ...s, alt: { ...(s.alt ?? EMPTY_MEDIA), ...patch } } : s));
+    this.save(p);
   }
 
   private mark(id: string, sceneId: number, patch: Partial<Scene>) {
@@ -400,40 +514,68 @@ export class MusicService {
   }
 
   /** Use a picture/clip the user made elsewhere (e.g. in Flow by hand). */
-  setSceneMedia(id: string, sceneId: number, kind: "image" | "clip", file: string): MusicProject {
+  setSceneMedia(id: string, sceneId: number, kind: "image" | "clip", file: string, v: Variant = 0): MusicProject {
     const p = this.get(id);
+    if (v === 1 && projectFormats(p).length < 2) throw new Error("This project makes only one video shape.");
     const dir = path.join(p.dir, kind === "image" ? "images" : "clips"); fs.mkdirSync(dir, { recursive: true });
-    const dest = path.join(dir, `scene_${String(sceneId + 1).padStart(2, "0")}_own_${Date.now() % 100000}${path.extname(file)}`);
+    const dest = path.join(dir, `scene_${String(sceneId + 1).padStart(2, "0")}${v ? "_alt" : ""}_own_${Date.now() % 100000}${path.extname(file)}`);
     fs.copyFileSync(file, dest);
-    p.scenes = p.scenes.map(s => (s.id !== sceneId ? s : kind === "image"
-      ? { ...s, image: dest, imageStatus: "done", imageError: undefined }
-      : { ...s, clip: dest, clipStatus: "done", clipError: undefined, klingVideoId: undefined, lipsync: undefined, lipsyncStatus: s.sing ? "todo" : undefined }));
-    return this.save(p);
+    const sc = p.scenes.find(s => s.id === sceneId);
+    if (!sc) throw new Error("Scene not found.");
+    this.markMedia(id, sceneId, v, kind === "image"
+      ? { image: dest, imageStatus: "done", imageError: undefined }
+      : { clip: dest, clipStatus: "done", clipError: undefined, klingVideoId: undefined, lipsync: undefined, lipsyncStatus: sc.sing ? "todo" : undefined });
+    return this.get(id);
   }
 
   estimate(id: string): string {
     const p = this.get(id), g = this.d.settings().music;
-    const need = p.scenes.filter(s => s.clipStatus !== "done").length || p.scenes.length || g.maxScenes;
-    return `${p.scenes.filter(s => s.imageStatus !== "done").length || 0} pictures (Gemini) · ${estimateCost(g.videoProvider, need, g.clipSeconds, g.klingMode)}`;
+    const vs = this.variants(p);
+    const per = (v: Variant) => p.scenes.filter(s => mediaOf(s, v).clipStatus !== "done").length;
+    const need = vs.reduce((a: number, v) => a + per(v), 0) || p.scenes.length * vs.length || g.maxScenes * vs.length;
+    const pics = vs.reduce((a: number, v) => a + p.scenes.filter(s => s.imageOf === undefined && mediaOf(s, v).imageStatus !== "done").length, 0);
+    const sing = p.scenes.filter(s => s.sing).length * vs.length;
+    return `${pics} pictures (Gemini) · ${estimateCost(g.videoProvider, need, g.clipSeconds, g.klingMode)}${sing ? ` · ${sing} lip-sync clips` : ""}${vs.length > 1 ? " · 2 shapes" : ""}`;
   }
 
   // ------------------------------------------------------------ 6. render
-  async render(id: string, quality: "draft" | "final" = "final"): Promise<MusicProject> {
+  /** Renders the main video (+ hook clip) and, if the project has a second shape, that video too (same song, same cuts). */
+  async render(id: string, quality: "draft" | "final" = "final", which: "all" | "main" | "alt" = "all"): Promise<MusicProject> {
     return this.task(id, "Rendering", async signal => {
       let p = this.get(id);
       if (!p.audio || !p.analysis) throw new Error("Load the song first.");
       const audio = p.audio, analysis = p.analysis;
       if (!p.shots.length) p = await this.doPlan(id, false);
-      const out = await renderMusicVideo({
-        dir: p.dir, audio, analysis, lyrics: p.lyrics ?? [], scenes: p.scenes, shots: p.shots,
-        title: p.song?.title ?? "Music video", settings: p.render, fontsDir: this.d.fontsDir, quality, signal,
-        onProgress: (stage, done, total) => this.progress({ id, stage, done, total }),
-      });
-      p = this.get(id);
-      p.outputs = { full: out.full, hook: out.hook };
+      const formats = projectFormats(p);
+      const doMain = which !== "alt", doAlt = which !== "main" && formats.length > 1;
+      if (which === "alt" && formats.length < 2) throw new Error("This project makes only one video shape.");
+      const base = { dir: p.dir, audio, analysis, lyrics: p.lyrics ?? [], shots: p.shots, title: p.song?.title ?? "Music video", fontsDir: this.d.fontsDir, quality, signal };
+      if (doMain) {
+        const out = await renderMusicVideo({ ...base, scenes: p.scenes, settings: p.render,
+          onProgress: (stage, done, total) => this.progress({ id, stage: `${stage}${doAlt ? ` (${formats[0]})` : ""}`, done, total }) });
+        p = this.get(id);
+        p.outputs = { ...p.outputs, full: out.full, hook: out.hook };
+        this.d.log(`✔ Video ready: ${out.full}${out.hook ? ` (+ hook clip)` : ""}`);
+        p = this.save(p);
+      }
+      if (doAlt) {
+        const a = formats[1];
+        // the second shape uses its own pictures/clips; scenes not made yet fall back to the main ones (cropped to fit)
+        const scenes = p.scenes.map(s => {
+          const m = s.alt;
+          if (!m?.image && !m?.clip) return s;
+          return { ...s, image: m.image ?? s.image, clip: m.clip, lipsync: m.lipsync };
+        });
+        const settings: MusicRenderSettings = { ...p.render, aspect: a, height: heightFor(a, p.render), hookClip: false };
+        const out = await renderMusicVideo({ ...base, scenes, settings,
+          onProgress: (stage, done, total) => this.progress({ id, stage: `${stage} (${a})`, done, total }) });
+        p = this.get(id);
+        p.outputs = { ...p.outputs, alt: out.full };
+        this.d.log(`✔ ${a} video ready: ${out.full}`);
+        p = this.save(p);
+      }
       fs.writeFileSync(path.join(p.dir, "render", "post.txt"), this.caption(p));
-      this.d.log(`✔ Video ready: ${out.full}${out.hook ? ` (+ hook clip)` : ""}`);
-      return this.save(p);
+      return p;
     });
   }
 
@@ -452,11 +594,12 @@ export class MusicService {
   }
 
   /** Puts a finished video in the Review list. It is NOT posted until the user approves it. */
-  queuePost(id: string, kind: "full" | "hook"): PostItem {
+  queuePost(id: string, kind: "full" | "hook" | "alt"): PostItem {
     const p = this.get(id);
-    const video = kind === "hook" ? p.outputs.hook : p.outputs.full;
+    const video = kind === "hook" ? p.outputs.hook : kind === "alt" ? p.outputs.alt : p.outputs.full;
     if (!video || !fs.existsSync(video)) throw new Error("Render the video first.");
-    const item: PostItem = { id: randomUUID(), project: id, kind, video, title: p.song?.youtubeTitle ?? p.song?.title ?? id, caption: this.caption(p), status: "pending", createdAt: Date.now() };
+    const aspect = kind === "alt" ? projectFormats(p)[1] : p.render.aspect;
+    const item: PostItem = { id: randomUUID(), project: id, kind: kind === "alt" ? "full" : kind, video, aspect, title: p.song?.youtubeTitle ?? p.song?.title ?? id, caption: this.caption(p), status: "pending", createdAt: Date.now() };
     this.savePosts([item, ...this.posts()]);
     this.d.log(`Added to Review: ${path.basename(video)}. It will be posted only after you approve it.`);
     return item;
@@ -503,7 +646,7 @@ export class MusicService {
       const p = (() => { try { return this.get(item.project); } catch { return null; } })();
       const short = item.kind === "edit"
         ? item.aspect === "9:16" && (item.duration ?? 999) <= 90
-        : (p?.render.aspect ?? "9:16") === "9:16" && (item.kind === "hook" || (p?.analysis?.duration ?? 999) <= 90);
+        : (item.aspect ?? p?.render.aspect ?? "9:16") === "9:16" && (item.kind === "hook" || (p?.analysis?.duration ?? 999) <= 90);
       const r = await this.fb().publish({ file: item.video, caption: item.caption, title: item.title, asReel: short,
         scheduledAt: item.scheduledAt ? new Date(item.scheduledAt) : undefined });
       this.d.log(`✔ ${r.scheduled ? "Scheduled" : "Posted"} on Facebook as a ${r.kind} (id ${r.id}).`);

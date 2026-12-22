@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
-import { MusicService } from "./music/service";
+import { MusicService, type Variant } from "./music/service";
+import { testConnection, type ConnectionId } from "./connections";
 import Anthropic from "@anthropic-ai/sdk";
 import { EditorService } from "./editor/service";
 import { EditAssistant } from "./editor/assistant";
@@ -110,7 +111,7 @@ function registerIpc(): void {
   ipcMain.handle("editor:captions", (_e, id: string, style?: "bold-pop" | "clean" | "boxed" | "karaoke-yellow", words?: number, lang?: string) => editor.autoCaptions(id, style, words, lang));
   ipcMain.handle("editor:export", (_e, id: string, o: ExportOptions) => editor.export(id, o));
   ipcMain.handle("editor:cancel", (_e, id: string) => { editor.cancel(id); assistant.stop(id); });
-  ipcMain.handle("editor:fromMusic", (_e, musicId: string) => editor.fromMusic(music.get(musicId)));
+  ipcMain.handle("editor:fromMusic", (_e, musicId: string, v?: 0 | 1) => editor.fromMusic(music.get(musicId), v ?? 0));
   ipcMain.handle("editor:queuePost", (_e, id: string, title: string, caption: string) => {
     const p = editor.get(id);
     if (!p.lastExport) throw new Error("Export the video first.");
@@ -171,14 +172,15 @@ function registerIpc(): void {
   ipcMain.handle("music:addRefs", (_e, id: string, files: string[]) => music.addRefs(id, files));
   ipcMain.handle("music:removeRef", (_e, id: string, file: string) => music.removeRef(id, file));
   ipcMain.handle("music:plan", (_e, id: string, ai: boolean) => music.planStoryboard(id, ai));
-  ipcMain.handle("music:images", (_e, id: string, ids?: number[], force?: boolean) => music.generateImages(id, ids, force));
-  ipcMain.handle("music:animate", (_e, id: string, ids?: number[], force?: boolean) => music.animate(id, ids, force));
-  ipcMain.handle("music:lipSync", (_e, id: string, ids?: number[]) => music.lipSync(id, ids));
+  ipcMain.handle("music:images", (_e, id: string, ids?: number[], force?: boolean, v?: Variant) => music.generateImages(id, ids, force, v));
+  ipcMain.handle("music:animate", (_e, id: string, ids?: number[], force?: boolean, v?: Variant) => music.animate(id, ids, force, v));
+  ipcMain.handle("music:lipSync", (_e, id: string, ids?: number[], v?: Variant) => music.lipSync(id, ids, v));
   ipcMain.handle("music:importVocals", (_e, id: string, file: string) => music.importVocals(id, file));
-  ipcMain.handle("music:sceneMedia", (_e, id: string, scene: number, kind: "image" | "clip", file: string) => music.setSceneMedia(id, scene, kind, file));
+  ipcMain.handle("music:sceneMedia", (_e, id: string, scene: number, kind: "image" | "clip", file: string, v?: Variant) => music.setSceneMedia(id, scene, kind, file, v ?? 0));
   ipcMain.handle("music:estimate", (_e, id: string) => music.estimate(id));
-  ipcMain.handle("music:render", (_e, id: string, q: "draft" | "final") => music.render(id, q));
-  ipcMain.handle("music:queuePost", (_e, id: string, kind: "full" | "hook") => music.queuePost(id, kind));
+  ipcMain.handle("music:render", (_e, id: string, q: "draft" | "final", which?: "all" | "main" | "alt") => music.render(id, q, which));
+  ipcMain.handle("music:queuePost", (_e, id: string, kind: "full" | "hook" | "alt") => music.queuePost(id, kind));
+  ipcMain.handle("conn:test", (_e, which: ConnectionId) => testConnection(which, { music, flow: () => driver.status() }));
   ipcMain.handle("posts:list", () => music.posts());
   ipcMain.handle("posts:update", (_e, id: string, patch: Partial<PostItem>) => music.updatePost(id, patch));
   ipcMain.handle("posts:approve", (_e, id: string) => music.approvePost(id));

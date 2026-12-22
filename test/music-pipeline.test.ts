@@ -11,6 +11,7 @@ import { ffmpeg, mediaDuration, decodeAudio, ffmpegPath } from "../src/main/musi
 import { execFileSync } from "node:child_process";
 import { DEFAULT_GEN, DEFAULT_RENDER } from "../src/shared/music.ts";
 import type { Settings } from "../src/shared/types.ts";
+import { probe } from "../src/main/editor/media.ts";
 
 const RATE = 22050;
 
@@ -42,7 +43,7 @@ test("full pipeline renders a music video with lyrics and posts only after appro
     outputDir: root, flowUrl: "", selectorsUrl: "", clipSeconds: 8, licenseKey: "",
     queue: { concurrency: 1, maxAttempts: 1, delayMinMs: 0, delayMaxMs: 0 },
     ai: { provider: "gemini", geminiModel: "x", claudeModel: "y", hasGeminiKey: false, hasClaudeKey: false },
-    music: { ...DEFAULT_GEN, videoProvider: "kenburns", maxScenes: 6, clipSeconds: 5, concurrency: 2, hasKlingKeys: false },
+    music: { ...DEFAULT_GEN, videoProvider: "kenburns", maxScenes: 6, clipSeconds: 5, concurrency: 2, hasKlingKeys: false, hasFalKey: true },
     musicRender: { ...DEFAULT_RENDER, height: 640, handle: "@BambooZara" },
     facebook: { pageId: "123", graphVersion: "v24.0", discloseAi: true, hasToken: true },
   };
@@ -55,14 +56,29 @@ test("full pipeline renders a music video with lyrics and posts only after appro
     if (params.upload_phase === "start") return new Response('{"video_id":"R9"}');
     return new Response('{"success":true}');
   }) as typeof fetch;
+  // fake fal.ai queue: accepts the job, reports IN_PROGRESS once, then COMPLETED with a video URL
+  const falCalls: { url: string; auth?: string; body?: Record<string, string> }[] = [];
+  let falPolls = 0;
+  const falVideo = path.join(root, "fal_out.mp4");
+  const falFetch = (async (url: string, init?: RequestInit) => {
+    const auth = (init?.headers as Record<string, string> | undefined)?.authorization;
+    falCalls.push({ url, auth, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    if (url === "https://fal.test/fal-ai/sync-lipsync/v2" && init?.method === "POST")
+      return Response.json({ request_id: "REQ1", status_url: "https://fal.test/fal-ai/sync-lipsync/requests/REQ1/status", response_url: "https://fal.test/fal-ai/sync-lipsync/requests/REQ1" });
+    if (url.endsWith("/status")) return Response.json({ status: falPolls++ ? "COMPLETED" : "IN_PROGRESS" });
+    if (url.endsWith("/REQ1")) return Response.json({ video: { url: "https://cdn.fal.test/out.mp4" } });
+    if (url === "https://cdn.fal.test/out.mp4") return new Response(fs.readFileSync(falVideo));
+    return new Response("{}", { status: 404 });
+  }) as typeof fetch;
   const svc = new MusicService({
-    settings: () => settings, keys: () => ({}), secret: n => (n === "facebook" ? "TOKEN" : undefined),
+    settings: () => settings, keys: () => ({}), secret: n => (n === "facebook" ? "TOKEN" : n === "fal" ? "FALKEY" : undefined),
     fontsDir: path.resolve("assets/fonts"), dataDir: path.join(root, "_data"),
-    log: () => {}, emit: ch => events.push(ch), fbFetch,
+    log: () => {}, emit: ch => events.push(ch), fbFetch, falFetch, falBaseUrl: "https://fal.test",
   });
 
   // 1. project + song text (as if written by the AI)
   let p = svc.create("A bamboo builder sings about her jungle home");
+  assert.deepEqual(p.formats, ["9:16", "16:9"], "new projects make a portrait and a landscape video");
   p = svc.patch(p.id, { song: {
     title: "Never Alone", concept: "c", genre: "folk pop", sunoStyle: "folk pop, 120 bpm", sunoExclude: "rap", targetMinutes: 3,
     lyrics: "[Verse 1]\nBamboo in my hands at the break of day\nRiver singing softly on my way\n[Chorus]\nI build my home where the wild things grow\nUnder jungle stars I'm never alone\n[Verse 2]\nRain on the roof that I made myself\n[Chorus]\nI build my home where the wild things grow\nUnder jungle stars I'm never alone\n[Outro]\nNever alone\n[End]",
@@ -102,12 +118,44 @@ test("full pipeline renders a music video with lyrics and posts only after appro
     p = svc.save(q);
   }
 
-  // 5. render
+  // 4c. the 16:9 video: one scene gets its own landscape picture + clip; it sings, and fal.ai lip-syncs that clip
+  {
+    const sc = p.scenes.find(s => s.end - s.start <= 5.05 && !s.sing) ?? p.scenes[1];
+    const wide = path.join(root, "wide.png");
+    await ffmpeg(["-f", "lavfi", "-i", "testsrc2=s=1280x720:d=1", "-frames:v", "1", wide]);
+    p = svc.setSceneMedia(p.id, sc.id, "image", wide, 1);
+    { const q = svc.get(p.id); q.scenes = q.scenes.map(s => (s.id === sc.id ? { ...s, sing: true } : s)); p = svc.save(q); }
+    p = await svc.animate(p.id, [sc.id], true, 1);
+    const alt = p.scenes[sc.id].alt!;
+    assert.equal(alt.clipStatus, "done", JSON.stringify(p.scenes[sc.id]));
+    const ap = await probe(alt.clip!);
+    assert.ok(ap.width > ap.height, `16:9 clip is landscape (${ap.width}x${ap.height})`);
+    await ffmpeg(["-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=5", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", falVideo]);
+    p = await svc.lipSync(p.id, [sc.id], 1);
+    const lip = p.scenes[sc.id].alt!;
+    assert.equal(lip.lipsyncStatus, "done", lip.lipsyncError);
+    assert.ok(lip.lipsync && fs.existsSync(lip.lipsync));
+    const post = falCalls.find(c => c.body)!;
+    assert.equal(post.auth, "Key FALKEY");
+    assert.match(post.body!.video_url, /^data:video\/mp4;base64,/);
+    assert.match(post.body!.audio_url, /^data:audio\/mpeg;base64,/);
+    assert.equal(post.body!.sync_mode, "cut_off");
+    assert.ok(Buffer.from(post.body!.video_url.split(",")[1], "base64").length < 3_000_000, "upload copy is small");
+  }
+
+  // 5. render (both shapes)
   p = await svc.render(p.id, "draft");
   const full = p.outputs.full!, hook = p.outputs.hook!;
   assert.ok(fs.existsSync(full) && fs.existsSync(hook));
   const d = await mediaDuration(full);
   assert.ok(Math.abs(d - 48) < 0.25, `video is ${d}s, song is 48s`);
+  const alt = p.outputs.alt!;
+  assert.ok(alt && fs.existsSync(alt), "second (16:9) video rendered");
+  const ai = await probe(alt), mi = await probe(full);
+  assert.equal(`${mi.width}x${mi.height}`, "360x640");
+  assert.equal(`${ai.width}x${ai.height}`, "640x360", "16:9 keeps the short side of the main video");
+  assert.ok(Math.abs(ai.duration - 48) < 0.25, `16:9 video is ${ai.duration}s`);
+  assert.ok(ai.hasAudio, "16:9 video has the song");
   const hd = await mediaDuration(hook);
   assert.ok(hd >= 29 && hd <= 61, `hook ${hd}s`);
   const audio = await decodeAudio(full, 8000);
@@ -124,7 +172,8 @@ test("full pipeline renders a music video with lyrics and posts only after appro
   const lower = [Math.floor(before.length * 0.6), Math.floor(before.length * 0.85)] as const;   // lyric band (above Reels buttons)
   assert.ok(diff(before, withLyr, ...lower) > 4, `lyric band changed by ${diff(before, withLyr, ...lower).toFixed(1)}`);
 
-  // 6. review + approval
+  // 6. review + approval (the 16:9 video goes to Review with its own shape)
+  assert.equal(svc.queuePost(p.id, "alt").aspect, "16:9");
   const item = svc.queuePost(p.id, "hook");
   assert.equal(item.status, "pending");
   assert.equal(fbCalls.length, 0, "nothing posted before approval");

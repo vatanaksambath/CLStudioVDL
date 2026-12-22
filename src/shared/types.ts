@@ -45,12 +45,12 @@ export interface Settings {
     hasClaudeKey: boolean;
   };
   licenseKey: string;
-  music: MusicGenSettings & { hasKlingKeys: boolean };
+  music: MusicGenSettings & { hasKlingKeys: boolean; hasFalKey: boolean };
   musicRender: MusicRenderSettings;      // defaults for new music projects
   facebook: { pageId: string; graphVersion: string; discloseAi: boolean; hasToken: boolean };
 }
 
-export type SecretName = "gemini" | "claude" | "klingAccess" | "klingSecret" | "facebook";
+export type SecretName = "gemini" | "claude" | "klingAccess" | "klingSecret" | "facebook" | "fal";
 
 export interface FlowStatus {
   open: boolean;

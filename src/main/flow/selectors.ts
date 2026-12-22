@@ -24,6 +24,9 @@ export interface FlowSelectors {
   loggedOutMarker: ElementSpec;
   errorMarker: ElementSpec;
   video: ElementSpec;
+  aspectButton?: ElementSpec;     // opens Flow's shape choice (optional: best effort)
+  aspectLandscape?: ElementSpec;
+  aspectPortrait?: ElementSpec;
   timeouts: { readyMs: number; generationMs: number; pollMs: number };
 }
 

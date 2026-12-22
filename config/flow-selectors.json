@@ -13,5 +13,8 @@
   "loggedOutMarker": { "text": ["sign in", "log in"], "urlIncludes": ["accounts.google.com", "ServiceLogin"] },
   "errorMarker": { "text": ["failed to generate", "something went wrong", "couldn't generate", "could not generate", "violates", "try again later"] },
   "video": { "css": ["video"] },
+  "aspectButton": { "ariaLabel": ["aspect ratio", "aspect"], "text": ["aspect ratio", "crop_landscape", "crop_portrait", "crop_9_16", "crop_16_9"] },
+  "aspectLandscape": { "text": ["landscape (16:9)", "16:9", "landscape"] },
+  "aspectPortrait": { "text": ["portrait (9:16)", "9:16", "portrait"] },
   "timeouts": { "readyMs": 60000, "generationMs": 600000, "pollMs": 3000 }
 }

@@ -26,10 +26,18 @@ export async function resolveImageModel(g: GoogleGenAI, wanted: string): Promise
 }
 const ver = (n: string) => Number((/gemini-(\d+(?:\.\d+)?)/.exec(n) ?? [])[1] ?? 0);
 
+/** Composition per screen shape, so each video looks made for its screen (not just cropped). */
+export const FRAMING: Record<Aspect, string> = {
+  "9:16": "Vertical 9:16 phone composition: the character large and centred, head and shoulders well inside the frame, space above the head, background stacked vertically.",
+  "16:9": "Wide 16:9 landscape composition: cinematic rule-of-thirds, the character off-centre with the scenery and environment visible around her.",
+  "1:1": "Square composition: the character centred, balanced space on all sides.",
+};
+
 const mime = (f: string) => (/\.png$/i.test(f) ? "image/png" : /\.webp$/i.test(f) ? "image/webp" : "image/jpeg");
 
 export async function generateImage(opts: {
   apiKey: string; model: string; prompt: string; refs: string[]; aspect: Aspect; out: string; signal?: AbortSignal;
+  sceneRef?: string;            // the same scene already made in the other shape: re-frame it, keep the look
 }): Promise<string> {
   const g = new GoogleGenAI({ apiKey: opts.apiKey });
   const model = await resolveImageModel(g, opts.model);
@@ -39,7 +47,12 @@ export async function generateImage(opts: {
   const refNote = parts.length
     ? "Use the attached reference picture(s) for the main character: keep exactly the same face, hair, skin tone, body and outfit. "
     : "";
-  parts.push({ text: `${refNote}${opts.prompt}\nPhotorealistic, cinematic music-video still, ${opts.aspect} frame, no text, no watermark, no logos.` });
+  let sceneNote = "";
+  if (opts.sceneRef && fs.existsSync(opts.sceneRef)) {
+    parts.push({ inlineData: { data: fs.readFileSync(opts.sceneRef).toString("base64"), mimeType: mime(opts.sceneRef) } });
+    sceneNote = "The last attached picture is this same scene made for another screen shape: keep the same place, light, outfit and moment, but compose it fresh for the new shape. ";
+  }
+  parts.push({ text: `${refNote}${sceneNote}${opts.prompt}\n${FRAMING[opts.aspect]}\nPhotorealistic, cinematic music-video still, ${opts.aspect} frame, no text, no watermark, no logos.` });
   const res = await g.models.generateContent({
     model,
     contents: [{ role: "user", parts }],

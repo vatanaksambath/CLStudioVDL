@@ -38,6 +38,10 @@ const fake = http.createServer((req, res) => {
   let body = "";
   req.on("data", d => (body += d));
   req.on("end", () => {
+    if (req.method === "GET" && req.url.startsWith("/v1/models/")) {
+      res.setHeader("content-type", "application/json");
+      return res.end(JSON.stringify({ type: "model", id: decodeURIComponent(req.url.slice(11)), display_name: "Claude (scripted test server)", created_at: "2026-01-01T00:00:00Z" }));
+    }
     const b = JSON.parse(body || "{}");
     const last = b.messages?.at(-1);
     const reply = content => res.end(JSON.stringify({ id: `msg_${++turn}`, type: "message", role: "assistant", model: b.model, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 }, ...content }));
@@ -157,14 +161,29 @@ await step("04 Music Video: song, audio, lyrics, scenes with lip-sync, export", 
   await win.evaluate(() => document.querySelector("#st4").scrollIntoView({ block: "start" }));
   await win.waitForTimeout(300);
   await shot("04d-music-scenes-lipsync");
+  // the 16:9 (YouTube) version of the same scenes: own landscape pictures, then animate
+  const wide = [];
+  for (let i = 0; i < 3; i++) { const f = path.join(tmp, `wide${i}.png`); run("-f", "lavfi", "-i", `gradients=s=1280x720:d=1:seed=${i + 11}`, "-frames:v", "1", f); wide.push(f); }
+  await win.evaluate(async ([id, files]) => { const p = await window.api.music.get(id); for (const s of p.scenes) await window.api.music.sceneMedia(id, s.id, "image", files[s.id % files.length], 1); }, [musicId, wide]);
+  await win.evaluate(async id => window.api.music.animate(id, undefined, false, 1), musicId);
+  await win.click("#mView1");
+  await win.waitForFunction(() => document.querySelectorAll("#mScenes .scene.wide video").length > 0);
+  await win.evaluate(() => document.querySelector("#st4").scrollIntoView({ block: "start" }));
+  await win.waitForTimeout(400);
+  await shot("04d2-music-scenes-16x9");
+  await win.click("#mView0");
   await win.click("#st4 > summary");
   await win.click("#st5 > summary");
   await win.fill("#rHandle", "@BambooZara");
   await win.click("#rDraft");
-  await win.waitForSelector("#mOut video", { timeout: 240_000 });
+  await win.waitForFunction(() => document.querySelectorAll("#mOut video").length === 3, null, { timeout: 300_000 });
   await win.waitForTimeout(800);
-  await shot("04e-music-export", "#st5");
+  await win.evaluate(async () => { for (const v of document.querySelectorAll("#mOut video")) { v.currentTime = 12; await new Promise(r => v.addEventListener("seeked", r, { once: true })); } });
+  await win.evaluate(() => document.querySelectorAll("#mOut > div")[1].scrollIntoView({ block: "center" }));
+  await win.waitForTimeout(500);
+  await shot("04e-music-export");
   await win.click('#mOut button[data-review="hook"]');
+  await win.click('#mOut button[data-review="alt"]');
 });
 
 await step("05 Music project opened in the Video Editor (clips on the beat + song + lyric captions)", async () => {
@@ -243,12 +262,26 @@ await step("08 Export the edit and send it to Review", async () => {
 
 await step("09 Review & Post (nothing posts without approval)", async () => {
   await tab("review");
-  await win.waitForFunction(() => document.querySelectorAll(".post .st.pending").length >= 2);
+  await win.waitForFunction(() => document.querySelectorAll(".post .st.pending").length >= 3);
   await win.waitForTimeout(400);
   await shot("09-review-and-post");
 });
 
-await step("10 Settings", async () => { await tab("settings"); await win.waitForTimeout(300); await shot("10-settings"); });
+await step("10 Settings: Connections with Test buttons", async () => {
+  await tab("settings");
+  await win.click('.conn[data-conn="flow"] button[data-test]');
+  await win.waitForFunction(() => /Flow window is closed|ready|signed/i.test(document.querySelector('.conn[data-conn="flow"] .cst')?.textContent ?? ""));
+  await win.click('.conn[data-conn="gemini"] button[data-test]');
+  await win.waitForFunction(() => /No Gemini API key/.test(document.querySelector('.conn[data-conn="gemini"] .cst')?.textContent ?? ""));
+  await win.click('.conn[data-conn="fal"] button[data-test]');
+  await win.waitForFunction(() => /No fal.ai key/.test(document.querySelector('.conn[data-conn="fal"] .cst')?.textContent ?? ""));
+  await win.click('.conn[data-conn="claude"] button[data-test]');
+  await win.waitForFunction(() => (document.querySelector('.conn[data-conn="claude"] .cst')?.textContent ?? "").length > 3);
+  const defaults = await win.evaluate(() => ({ prov: document.querySelector("#mvProv").value, img: document.querySelector("#mvImgModel").value, f: document.querySelector("#mvFormats").value }));
+  if (defaults.prov !== "kenburns" || defaults.img !== "gemini-3-pro-image-preview" || defaults.f !== "9:16,16:9") throw new Error("defaults: " + JSON.stringify(defaults));
+  await win.waitForTimeout(300);
+  await shot("10-settings");
+});
 await step("11 Log", async () => { await tab("log"); await win.waitForTimeout(300); await shot("11-log"); });
 
 const real = errors.filter(e => !/Autofill|devtools|Electron Security Warning/i.test(e));

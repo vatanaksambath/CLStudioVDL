@@ -187,11 +187,16 @@
           <div id="mRefs" class="refs"></div><button id="mAddRef">＋ Add picture</button>
         </div>
         <div class="row wrap">
+          <label class="inline">Videos to make <select id="mFormats"><option value="9:16,16:9">Portrait 9:16 + Landscape 16:9 (2 videos)</option><option value="9:16">Portrait 9:16 only (TikTok, Reels, Shorts)</option><option value="16:9">Landscape 16:9 only (YouTube)</option><option value="16:9,9:16">Landscape 16:9 + Portrait 9:16 (2 videos)</option><option value="1:1">Square 1:1 only</option></select></label>
+          <span id="mViewBox" class="seg" hidden>Show scenes for: <button id="mView0" class="on">📱 9:16</button><button id="mView1">🖥 16:9</button></span>
+          <span class="muted small">Same full song, same cuts. Each shape gets its own pictures and clips, framed for that screen.</span>
+        </div>
+        <div class="row wrap">
           <button id="mPlanAi" class="primary">🎬 Plan scenes (AI prompts)</button>
           <button id="mPlanQuick">Plan (quick, no AI)</button>
           <button id="mImgAll">🖼 Make all pictures</button>
           <button id="mAnimAll">🎞 Animate all</button>
-          <button id="mLipAll" title="Kling matches the mouth of the singing close-ups to the song">🎤 Lip-sync singing scenes</button>
+          <button id="mLipAll" title="Matches the mouth of the singing close-ups to the song (fal.ai for Flow/Veo clips, or Kling)">🎤 Lip-sync singing scenes</button>
           <button id="mVocals" title="Suno: ⋯ → Get Stems → Vocals. Cleaner mouth match.">＋ Vocals stem (optional)</button>
           <span id="mCost" class="muted small"></span>
         </div>
@@ -201,11 +206,11 @@
       <!-- 5 EDIT -->
       <details class="step" id="st5">
         <summary><b>⑤ Edit &amp; export</b> <span id="st5s" class="muted small"></span></summary>
-        <div class="row"><button id="mToEditor" title="Fine-tune every cut, text and sound in the Video Editor (with Claude)">✂ Open in Video Editor</button>
+        <div class="row"><button id="mToEditor" title="Fine-tune every cut, text and sound in the Video Editor (with Claude)">✂ Open in Video Editor</button><button id="mToEditor1" hidden title="Open the second video shape in the Video Editor">✂ Open 16:9 in Video Editor</button>
           <span class="muted small">Scene clips are placed on the beat, with the song and the lyrics as captions.</span></div>
         <div class="grid3">
           <fieldset><legend>Format</legend>
-            <label>Shape <select id="rAspect"><option value="9:16">9:16 Reels / Shorts</option><option value="16:9">16:9 YouTube</option><option value="1:1">1:1 Square</option></select></label>
+            <label>Videos <select id="rFormats"><option value="9:16,16:9">Portrait 9:16 + Landscape 16:9 (2 videos)</option><option value="9:16">Portrait 9:16 only (TikTok, Reels, Shorts)</option><option value="16:9">Landscape 16:9 only (YouTube)</option><option value="16:9,9:16">Landscape 16:9 + Portrait 9:16 (2 videos)</option><option value="1:1">Square 1:1 only</option></select></label>
             <label>Quality <select id="rHeight"><option value="1920">1080p</option><option value="1280">720p</option></select></label>
             <label>FPS <select id="rFps"><option>30</option><option>24</option><option>60</option></select></label>
             <label>Color look <select id="rGrade"><option value="cinematic">Cinematic</option><option value="warm">Warm</option><option value="vivid">Vivid</option><option value="none">None</option></select></label>
@@ -346,14 +351,29 @@
     <!-- SETTINGS -->
     <section id="tab-settings" class="panel">
       <h1>Settings</h1>
+      <fieldset class="conns"><legend>🔌 Connections: your own accounts and keys</legend>
+        <p class="muted small">Connect each service with your own account. Keys are encrypted on this computer and sent only to that service. Press <b>Test</b> to check one, then <b>Save</b> at the bottom.</p>
+        <div class="conn" data-conn="flow"><div><b>Google Flow (Veo)</b><span class="muted small">Animates the pictures with your Google AI Pro/Ultra account. No key: sign in once in the Flow window.</span></div>
+          <div class="cin"><button data-goflow>Open Flow account tab</button></div><span class="cst"></span><button data-test="flow">Test</button></div>
+        <div class="conn" data-conn="gemini"><div><b>Gemini API (Nano Banana Pro, Veo)</b><span class="muted small">Pictures with Nano Banana Pro, Veo clips (if chosen), lyric timing and captions. aistudio.google.com → Get API key.</span></div>
+          <div class="cin"><span id="gKeySt" class="muted small"></span><input id="gKey" type="password" placeholder="paste to set / replace" /></div><span class="cst"></span><button data-test="gemini">Test</button></div>
+        <div class="conn" data-conn="claude"><div><b>Claude API</b><span class="muted small">Claude in the Video Editor, best stories and songs. platform.claude.com → API keys.</span></div>
+          <div class="cin"><span id="cKeySt" class="muted small"></span><input id="cKey" type="password" placeholder="paste to set / replace" /></div><span class="cst"></span><button data-test="claude">Test</button></div>
+        <div class="conn" data-conn="fal"><div><b>fal.ai (lip-sync)</b><span class="muted small">Makes the singer's mouth match the song on Flow / Veo / your own clips. fal.ai → Dashboard → Keys.</span></div>
+          <div class="cin"><span id="falSt" class="muted small"></span><input id="falKey" type="password" placeholder="paste to set / replace" /></div><span class="cst"></span><button data-test="fal">Test</button></div>
+        <div class="conn" data-conn="kling"><div><b>Kling (optional)</b><span class="muted small">Only if you animate with Kling. Kling developer console → API keys.</span></div>
+          <div class="cin"><span id="kaSt" class="muted small"></span><input id="kAccess" type="password" placeholder="Access Key" /><span id="ksSt" class="muted small"></span><input id="kSecret" type="password" placeholder="Secret Key" /></div><span class="cst"></span><button data-test="kling">Test</button></div>
+        <div class="conn" data-conn="facebook"><div><b>Facebook Page</b><span class="muted small">Posting after your approval in Review &amp; Post. Page ID and token are in the Facebook Page box below.</span></div>
+          <div class="cin"><span id="fbSt2" class="muted small"></span></div><span class="cst"></span><button data-test="facebook">Test</button></div>
+        <div class="conn" data-conn="suno"><div><b>Suno (songs)</b><span class="muted small">Suno has no official API, so the app never logs in to Suno (no ban risk). Make the song on suno.com and drop the MP3/WAV in Music Video step ②.</span></div>
+          <div class="cin"></div><span class="cst">📁 files</span><span></span></div>
+      </fieldset>
       <div class="grid2">
         <fieldset><legend>AI for stories</legend>
           <label>Provider <select id="aiProv"><option value="gemini">Gemini (free key)</option><option value="claude">Claude (best stories)</option></select></label>
           <label>Gemini model <input id="aiGModel" /></label>
           <label>Claude model <input id="aiCModel" /></label>
-          <label>Gemini API key <span id="gKeySt" class="muted small"></span><input id="gKey" type="password" placeholder="paste to set / replace" /></label>
-          <label>Claude API key <span id="cKeySt" class="muted small"></span><input id="cKey" type="password" placeholder="paste to set / replace" /></label>
-          <p class="muted small">Keys are encrypted on this computer and only sent to Google / Anthropic.</p>
+          <p class="muted small">API keys are in Connections above.</p>
         </fieldset>
         <fieldset><legend>Generation</legend>
           <label>Output folder <span class="row"><input id="outDir" /><button id="outPick">…</button></span></label>
@@ -366,23 +386,25 @@
       </div>
       <div class="grid2" style="margin-top:16px">
         <fieldset><legend>Music video: pictures and animation</legend>
-          <label>Picture model (Gemini) <input id="mvImgModel" placeholder="auto" /></label>
+          <label>Picture model <input id="mvImgModel" list="imgModels" placeholder="gemini-3-pro-image-preview" />
+            <datalist id="imgModels"><option value="gemini-3-pro-image-preview">Nano Banana Pro (best)</option><option value="gemini-2.5-flash-image">Nano Banana (cheaper)</option><option value="auto">Newest (auto)</option></datalist></label>
           <label>Animate with <select id="mvProv">
-            <option value="kling">Kling (official API, your key)</option>
+            <option value="flow">Google Flow / Veo (your Google AI Pro/Ultra account)</option>
             <option value="veo">Veo (Gemini API, billed per second)</option>
-            <option value="flow">Flow (your Google AI Pro/Ultra account)</option>
+            <option value="kling">Kling (official API, your key)</option>
             <option value="kenburns">No AI video: slow zoom (free)</option></select></label>
+          <label>Videos for new projects <select id="mvFormats"><option value="9:16,16:9">Portrait 9:16 + Landscape 16:9 (2 videos)</option><option value="9:16">Portrait 9:16 only (TikTok, Reels, Shorts)</option><option value="16:9">Landscape 16:9 only (YouTube)</option><option value="16:9,9:16">Landscape 16:9 + Portrait 9:16 (2 videos)</option><option value="1:1">Square 1:1 only</option></select></label>
           <div class="row"><label>Clip length (s) <input id="mvClip" type="number" min="4" max="10" /></label>
             <label>Max scenes <input id="mvMax" type="number" min="1" max="80" /></label>
             <label>At the same time <input id="mvConc" type="number" min="1" max="4" /></label></div>
-          <label class="chk"><input id="mvLip" type="checkbox" /> 🎤 Lip-sync: singing close-ups where the character sings with the song (Kling only)</label>
+          <label class="chk"><input id="mvLip" type="checkbox" /> 🎤 Lip-sync: singing close-ups where the character sings with the song</label>
+          <div class="row"><label>Lip-sync with <select id="mvLipProv"><option value="auto">Auto (fal.ai for Flow/Veo clips, Kling for Kling clips)</option><option value="fal">fal.ai (any clip)</option><option value="kling">Kling (Kling clips only)</option></select></label>
+            <label class="grow">fal model <input id="mvFal" placeholder="fal-ai/sync-lipsync/v2" /></label></div>
           <label>Kling model <input id="mvKModel" /></label>
           <div class="row"><label>Kling mode <select id="mvKMode"><option value="std">Standard</option><option value="pro">Pro</option></select></label>
             <label class="grow">Kling API address <input id="mvKUrl" /></label></div>
-          <label>Kling Access Key <span id="kaSt" class="muted small"></span><input id="kAccess" type="password" placeholder="paste to set / replace" /></label>
-          <label>Kling Secret Key <span id="ksSt" class="muted small"></span><input id="kSecret" type="password" placeholder="paste to set / replace" /></label>
           <label>Veo model <input id="mvVeo" /></label>
-          <p class="muted small">Kling keys: Kling AI developer console → API keys. Only the official API is used.</p>
+          <p class="muted small">Flow clips are 8 s. Only official APIs are used.</p>
         </fieldset>
         <fieldset><legend>Facebook Page</legend>
           <label>Page ID <input id="fbPage" /></label>

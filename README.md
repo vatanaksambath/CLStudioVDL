@@ -7,8 +7,10 @@ Desktop app (Electron) that turns one idea into a batch of videos in **Google Fl
 3. **Batch queue**: types each prompt into Flow, clicks Create, waits, downloads `EP01_S1.mp4`… (parallel, retries, human-like pauses)
 4. **Flow map from a server**: when Google changes Flow, the selectors are updated remotely (`config/flow-selectors.json`, `selectorsUrl` setting)
 5. **Inspect Flow**: saves a JSON map + screenshot of the Flow page for remote debugging
-6. **🎵 Music Video**: song kit for Suno → beats → lyric timing → scenes → pictures → animation → **lip-sync singing scenes** → render → Review & Post
+6. **🎵 Music Video**: song kit for Suno → beats → lyric timing → scenes → pictures (**Nano Banana Pro**) → animation (**Google Flow / Veo**) → **lip-sync singing scenes** → render **two videos from one song: portrait 9:16 (TikTok, Reels, Shorts) + landscape 16:9 (YouTube)** → Review & Post
 7. **✂ Video Editor**: a timeline editor for everyday editing, plus **Claude inside the editor**, who can do the whole edit from one message
+
+8. **⚙ Settings → Connections**: connect your own accounts and keys (Google Flow, Gemini, Claude, fal.ai, Kling, Facebook Page) and press **Test** on each.
 
 Screenshots of every screen: [`docs/screenshots/`](docs/screenshots) (made by `npm run test:ui`).
 
@@ -64,13 +66,24 @@ Settings → *Music video* (Kling keys, provider, models) and *Facebook Page* (P
 
 Licensing: if the page is monetized, make songs on a paid Suno plan (free-plan songs are not licensed for commercial use), and check Kling's and Meta's current terms.
 
+### 📱🖥 Two videos from one song
+New projects make **Portrait 9:16 + Landscape 16:9** by default (Settings → *Videos for new projects*, or "Videos to make" in step ④ per project).
+- Same full song, same beat cuts and lyrics.
+- Each shape gets its **own pictures and clips, composed for that screen**: Nano Banana Pro makes the 16:9 picture using the 9:16 picture as a reference, so it is the same place, light and outfit, re-framed for a wide screen. In Flow, the app picks Landscape/Portrait for you (best effort; if it can't, the log tells you to set it in Flow).
+- "Show scenes for: 9:16 | 16:9" switches the scene cards; every button (redo picture, animate, use my clip, lip-sync) works on the shape you are looking at.
+- Scenes not made yet for the second shape use the main picture/clip, cropped, so you can render at any time.
+- Step ⑤ renders both videos (+ a chorus Reel), each can go to Review, and each can be opened in the Video Editor.
+- Cost: two shapes = twice the pictures and clips (Flow uses your own Flow credits).
+
 ### 🎤 Lip-sync: the character sings with the song
-Settings → *Music video* → **Lip-sync singing scenes** (needs Kling as the video provider).
+Settings → *Music video* → **Lip-sync singing scenes** + *Lip-sync with* (Auto / fal.ai / Kling).
+- **Flow / Veo clips** (the default): lip-sync runs on **fal.ai** (Sync lipsync model, your own fal key). Veo cannot match a mouth to *your* song by itself, so this extra step is needed. Each singing clip is sent with the exact part of the song (a small 720p copy, no upload hosting needed).
+- **Kling clips**: Kling's own lip-sync (needs the Kling video id, so only clips Kling made).
 - When scenes are planned, about 1 in 3 lyric scenes become **singing close-ups** (face and mouth clearly visible). A singing scene longer than one Kling clip is split into pieces that share one picture.
 - After animation, each singing clip is sent to Kling's lip-sync with **that exact slice of the song**, so the mouth matches the words at that moment. The final render plays the lip-synced clip at real speed (no slow-down), so it stays in sync.
 - For a better result, add the **vocals stem** (Suno → *Get Stems* → vocals) with "+ Vocals stem". Lip-sync then hears only the voice, not the guitar and drums.
 - You can switch singing on or off per scene (🎤 sings), redo one scene's lip-sync, or run "Lip-sync singing scenes" for all. Lip-sync is a paid Kling call; the app asks before running it for all scenes.
-- Note: the Kling lip-sync endpoint (`/v1/videos/lip-sync`) is coded from Kling's public docs and tested against a mock server, not yet against a real Kling account. Try it on one scene first.
+- Note: the fal.ai and Kling lip-sync calls are coded from their public docs and tested against mock servers, not yet against real accounts. Try one scene first.
 
 **✂ Open in Video Editor** (step ⑤) turns the music project into an editor project: every scene on the beat, the song as music, and the lyrics as captions, so you can fine-tune it by hand or with Claude.
 
@@ -101,4 +114,4 @@ Open the **Claude** tab beside the preview and say what you want in plain words 
 
 The preview updates live while Claude works, and **one click on ↶ undoes everything Claude did in that reply**. Claude never posts anything; posting is always your approval in Review & Post.
 
-Claude needs a Claude API key (Settings). For local development you can also sign in with the `ant` CLI: `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`. The model is set in Settings (`claudeModel`).
+Claude needs a Claude API key (Settings → Connections). For local development you can also sign in with the `ant` CLI: `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`. The model is set in Settings (`claudeModel`).

@@ -1,7 +1,8 @@
 // 🎵 Music Video tab + 📮 Review & Post tab.
 import type { Api } from "../preload/preload";
 import { openEdit } from "./editor";
-import type { LyricLine, MusicProject, MusicRenderSettings, PostItem, Scene } from "../shared/music";
+import type { Aspect, LyricLine, MusicProject, MusicRenderSettings, PostItem, Scene, SceneMedia } from "../shared/music";
+import { projectFormats } from "../shared/music";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -16,6 +17,8 @@ let cur: MusicProject | null = null;
 let settingsCache: Awaited<ReturnType<Api["getSettings"]>> | null = null;
 let busy = false;
 let lyr: LyricLine[] = [];
+let view: 0 | 1 = 0;                 // which video shape the scene cards show
+const media = (s: Scene, v: 0 | 1): SceneMedia => (v === 0 ? s : s.alt ?? { imageStatus: "todo", clipStatus: "todo" });
 
 async function run<T>(label: string, fn: () => Promise<T>): Promise<T | undefined> {
   try { return await fn(); }
@@ -79,9 +82,10 @@ function showSteps() {
   $("st1s").textContent = p.song ? `✅ ${p.song.title}` : "";
   $("st2s").textContent = p.analysis ? `✅ ${mmss(p.analysis.duration)} · ${p.analysis.bpm} BPM` : "";
   $("st3s").textContent = p.lyrics?.length ? `✅ ${p.lyrics.length} lines` : "";
-  const img = p.scenes.filter(s => s.imageStatus === "done").length, clip = p.scenes.filter(s => s.clipStatus === "done").length;
-  $("st4s").textContent = p.scenes.length ? `${p.scenes.length} scenes · ${img} pictures · ${clip} clips · ${p.shots.length} cuts` : "";
-  $("st5s").textContent = p.outputs.full ? "✅ rendered" : "";
+  const f = projectFormats(p);
+  const count = (v: 0 | 1) => `${p.scenes.filter(s => media(s, v).imageStatus === "done").length} pictures · ${p.scenes.filter(s => media(s, v).clipStatus === "done").length} clips`;
+  $("st4s").textContent = p.scenes.length ? `${p.scenes.length} scenes · ${f.length > 1 ? `${f[0]}: ${count(0)} · ${f[1]}: ${count(1)}` : count(0)} · ${p.shots.length} cuts` : "";
+  $("st5s").textContent = p.outputs.full ? `✅ rendered${p.outputs.alt ? " (2 videos)" : ""}` : "";
 }
 
 // ------------------------------------------------------------ ① song
@@ -248,36 +252,46 @@ $<HTMLAudioElement>("mAudio").addEventListener("timeupdate", () => {
 function showScenes() {
   const p = cur!;
   $("mRefs").innerHTML = p.characterRefs.map(f => `<img src="${fileUrl(f, false)}" title="Click to remove" data-ref="${esc(f)}" />`).join("") || `<span class="muted small">none (the picture prompt describes her)</span>`;
-  const shape = p.render.aspect === "16:9" ? "wide" : p.render.aspect === "1:1" ? "square" : "";
+  const f = projectFormats(p);
+  if (view >= f.length) view = 0;
+  ($<HTMLSelectElement>("mFormats")).value = f.join(","); ($<HTMLSelectElement>("rFormats")).value = f.join(",");
+  $("mViewBox").hidden = f.length < 2;
+  $("mToEditor1").hidden = f.length < 2;
+  $("mToEditor").textContent = f.length > 1 ? `✂ Open ${f[0]} in Video Editor` : "✂ Open in Video Editor";
+  if (f[1]) $("mToEditor1").textContent = `✂ Open ${f[1]} in Video Editor`;
+  $("mView0").textContent = `${f[0] === "16:9" ? "🖥" : "📱"} ${f[0]}`; $("mView0").classList.toggle("on", view === 0);
+  if (f[1]) { $("mView1").textContent = `${f[1] === "16:9" ? "🖥" : "📱"} ${f[1]}`; $("mView1").classList.toggle("on", view === 1); }
+  const aspect: Aspect = f[view];
+  const shape = aspect === "16:9" ? "wide" : aspect === "1:1" ? "square" : "";
   const st = (s: Scene["imageStatus"], err?: string) => s === "working" ? "⏳" : s === "failed" ? `❌ <span class="err">${esc(err ?? "")}</span>` : s === "done" ? "✅" : "";
   const maxSing = (settingsCache?.music.clipSeconds ?? 5) + 0.05;
   const prev = new Map<string, string>();
   document.querySelectorAll<HTMLTextAreaElement>("#mScenes textarea").forEach(t => prev.set(`${t.dataset.s}:${t.dataset.f}`, t.value));
-  $("mScenes").innerHTML = p.scenes.map(s => `
+  $("mScenes").innerHTML = p.scenes.map(s => { const m = media(s, view); return `
     <div class="scene ${shape}" data-s="${s.id}">
       <div><b>Scene ${s.id + 1}</b> <span class="sec ${s.section}">${s.section}</span> <span class="muted small">${mmss(s.start)}–${mmss(s.end)}</span>
-        ${s.sing ? `<span class="sing" title="She sings this part to camera; lip-synced to the song">🎤 sings ${s.lipsyncStatus === "done" ? "✅" : s.lipsyncStatus === "working" ? "⏳" : s.lipsyncStatus === "failed" ? "❌" : ""}</span>` : ""}
+        ${s.sing ? `<span class="sing" title="She sings this part to camera; lip-synced to the song">🎤 sings ${m.lipsyncStatus === "done" ? "✅" : m.lipsyncStatus === "working" ? "⏳" : m.lipsyncStatus === "failed" ? "❌" : ""}</span>` : ""}
         ${s.imageOf !== undefined ? `<span class="muted small">(same picture as scene ${s.imageOf + 1})</span>` : ""}</div>
-      ${s.lipsyncStatus === "failed" ? `<div class="small err">Lip-sync: ${esc(s.lipsyncError ?? "")}</div>` : ""}
+      ${m.lipsyncStatus === "failed" ? `<div class="small err">Lip-sync: ${esc(m.lipsyncError ?? "")}</div>` : ""}
       <div class="small muted">${esc(s.lyric || "(instrumental)")}</div>
       <div class="media">
-        ${s.image ? `<img src="${fileUrl(s.image)}" />` : `<div class="ph">picture ${st(s.imageStatus, s.imageError) || "not made"}</div>`}
-        ${s.lipsync ? `<video src="${fileUrl(s.lipsync)}" loop playsinline title="lip-synced (hover to play with sound)"></video>`
-          : s.clip ? `<video src="${fileUrl(s.clip)}" muted loop playsinline></video>` : `<div class="ph">clip ${st(s.clipStatus, s.clipError) || "not made"}</div>`}
+        ${m.image ? `<img src="${fileUrl(m.image)}" />` : `<div class="ph">picture ${st(m.imageStatus, m.imageError) || "not made"}${view === 1 && s.image ? "<br/><span class='small'>(until made: the main picture, cropped)</span>" : ""}</div>`}
+        ${m.lipsync ? `<video src="${fileUrl(m.lipsync)}" loop playsinline title="lip-synced (hover to play with sound)"></video>`
+          : m.clip ? `<video src="${fileUrl(m.clip)}" muted loop playsinline></video>` : `<div class="ph">clip ${st(m.clipStatus, m.clipError) || "not made"}</div>`}
       </div>
-      <div class="small">${s.image ? `Picture ${st(s.imageStatus, s.imageError)}` : ""} ${s.clip ? `Clip ${st(s.clipStatus, s.clipError)}` : ""}</div>
+      <div class="small">${m.image ? `Picture ${st(m.imageStatus, m.imageError)}` : ""} ${m.clip ? `Clip ${st(m.clipStatus, m.clipError)}` : ""}</div>
       <label>Picture prompt<textarea rows="3" data-s="${s.id}" data-f="imagePrompt">${esc(prev.get(`${s.id}:imagePrompt`) ?? s.imagePrompt)}</textarea></label>
       <label>Motion prompt<textarea rows="2" data-s="${s.id}" data-f="motionPrompt">${esc(prev.get(`${s.id}:motionPrompt`) ?? s.motionPrompt)}</textarea></label>
       <div class="btns">
-        <button data-act="img">🖼 ${s.image ? "Redo" : "Make"} picture</button>
-        <button data-act="anim" ${s.image ? "" : "disabled"}>🎞 ${s.clip ? "Redo" : "Animate"}</button>
+        <button data-act="img" ${s.imageOf !== undefined ? "disabled title='Uses the picture of an earlier scene'" : ""}>🖼 ${m.image ? "Redo" : "Make"} picture</button>
+        <button data-act="anim" ${m.image ? "" : "disabled"}>🎞 ${m.clip ? "Redo" : "Animate"}</button>
         <button data-act="ownImg">Use my picture</button>
         <button data-act="ownClip">Use my clip</button>
         <label class="chk small" title="${s.end - s.start > maxSing ? "Too long for one clip: turn on Lip-sync in Settings and re-plan to split it" : "Close-up where she sings this part"}">
           <input type="checkbox" data-sing="${s.id}" ${s.sing ? "checked" : ""} ${s.end - s.start > maxSing && !s.sing ? "disabled" : ""} /> 🎤 sings</label>
-        ${s.sing && s.clip ? `<button data-act="lip">🎤 ${s.lipsync ? "Redo" : ""} lip-sync</button>` : ""}
+        ${s.sing && m.clip ? `<button data-act="lip">🎤 ${m.lipsync ? "Redo" : ""} lip-sync</button>` : ""}
       </div>
-    </div>`).join("");
+    </div>`; }).join("");
   if (p.scenes.length) api.music.estimate(p.id).then(t => ($("mCost").textContent = t));
 }
 async function saveScenePrompts() {
@@ -295,11 +309,12 @@ $("mScenes").addEventListener("click", async e => {
   if (!b || !cur) return;
   const id = Number(b.closest<HTMLElement>(".scene")!.dataset.s);
   await saveScenePrompts();
-  if (b.dataset.act === "img") await run("Picture", () => api.music.images(cur!.id, [id], true));
-  if (b.dataset.act === "anim") await run("Animate", () => api.music.animate(cur!.id, [id], true));
-  if (b.dataset.act === "ownImg") { const f = await api.pickImage(); if (f) await run("Picture", () => api.music.sceneMedia(cur!.id, id, "image", f)); }
-  if (b.dataset.act === "ownClip") { const f = await api.pickVideo(); if (f) await run("Clip", () => api.music.sceneMedia(cur!.id, id, "clip", f)); }
-  if (b.dataset.act === "lip") await run("Lip-sync", () => api.music.lipSync(cur!.id, [id]));
+  const v = view;
+  if (b.dataset.act === "img") await run("Picture", () => api.music.images(cur!.id, [id], true, v));
+  if (b.dataset.act === "anim") await run("Animate", () => api.music.animate(cur!.id, [id], true, v));
+  if (b.dataset.act === "ownImg") { const f = await api.pickImage(); if (f) await run("Picture", () => api.music.sceneMedia(cur!.id, id, "image", f, v)); }
+  if (b.dataset.act === "ownClip") { const f = await api.pickVideo(); if (f) await run("Clip", () => api.music.sceneMedia(cur!.id, id, "clip", f, v)); }
+  if (b.dataset.act === "lip") await run("Lip-sync", () => api.music.lipSync(cur!.id, [id], v));
 });
 $("mScenes").addEventListener("change", async e => {
   const c = (e.target as HTMLElement).closest<HTMLInputElement>("input[data-sing]");
@@ -307,7 +322,7 @@ $("mScenes").addEventListener("change", async e => {
   const sc = cur.scenes[Number(c.dataset.sing)];
   cur = await api.music.patch(cur.id, { scenes: [{ ...sc, sing: c.checked }] });
 });
-$("mScenes").addEventListener("mouseover", e => { const v = (e.target as HTMLElement).closest("video"); if (v) void v.play(); });
+$("mScenes").addEventListener("mouseover", e => { const v = (e.target as HTMLElement).closest("video"); if (v) v.play().catch(() => undefined); });
 $("mScenes").addEventListener("mouseout", e => { const v = (e.target as HTMLElement).closest("video"); if (v) v.pause(); });
 $("mRefs").addEventListener("click", e => {
   const img = (e.target as HTMLElement).closest<HTMLImageElement>("img[data-ref]");
@@ -319,12 +334,22 @@ $("mPlanAi").onclick = () => cur && run("Plan scenes", async () => {
   await api.music.plan(cur!.id, true);
 });
 $("mLipAll").onclick = () => cur && run("Lip-sync", async () => {
-  const n = cur!.scenes.filter(s => s.sing && s.lipsyncStatus !== "done").length;
-  if (!n) { alert("No singing scenes waiting. Tick 🎤 sings on close-up scenes, or turn on Lip-sync in Settings and re-plan."); return; }
-  if (!confirm(`Lip-sync ${n} singing scene(s) with Kling? Each one is a paid Kling task.`)) return;
+  const vs = projectFormats(cur!).map((_, i) => i as 0 | 1);
+  const n = vs.reduce((a: number, v) => a + cur!.scenes.filter(s => s.sing && media(s, v).clip && media(s, v).lipsyncStatus !== "done").length, 0);
+  if (!n) { alert("No singing clips waiting. Animate the singing scenes first, or tick 🎤 sings on close-up scenes (turn on Lip-sync in Settings and re-plan)."); return; }
+  if (!confirm(`Lip-sync ${n} singing clip(s)? Each one is a paid lip-sync job (fal.ai, or Kling for Kling clips).`)) return;
   await api.music.lipSync(cur!.id);
 });
 $("mVocals").onclick = async () => { const f = await api.pickAudio(); if (f && cur) await run("Vocals", () => api.music.importVocals(cur!.id, f)); };
+for (const id of ["mFormats", "rFormats"]) $(id).addEventListener("change", () => cur && run("Videos", async () => {
+  const f = ($<HTMLSelectElement>(id)).value.split(",") as Aspect[];
+  const old = projectFormats(cur!);
+  if (f[0] !== old[0] && cur!.scenes.some(s => s.image) && !confirm(`Make ${f[0]} the main video? Pictures and clips made for ${old[0]} will ${f.includes(old[0]) ? "be kept for the second video" : "no longer be used"}.`)) { showScenes(); return; }
+  cur = await api.music.patch(cur!.id, { formats: f });
+  view = 0; show();
+}));
+$("mView0").onclick = () => { view = 0; showScenes(); };
+$("mView1").onclick = () => { view = 1; showScenes(); };
 $("mPlanQuick").onclick = () => cur && run("Plan scenes", () => api.music.plan(cur!.id, false));
 $("mImgAll").onclick = () => cur && run("Pictures", async () => { await saveScenePrompts(); await api.music.images(cur!.id); });
 $("mAnimAll").onclick = () => cur && run("Animate", async () => {
@@ -336,7 +361,7 @@ $("mAnimAll").onclick = () => cur && run("Animate", async () => {
 // ------------------------------------------------------------ ⑤ edit + export
 function showRender() {
   const r = cur!.render;
-  inp("rAspect").value = r.aspect; inp("rHeight").value = String(r.height >= 1900 || (r.aspect === "16:9" && r.height >= 1080) ? 1920 : 1280);
+  inp("rHeight").value = String(r.height >= 1900 || (r.aspect === "16:9" && r.height >= 1080) ? 1920 : 1280);
   inp("rFps").value = String(r.fps); inp("rGrade").value = r.grade; inp("rFade").value = String(r.fadeOutSec);
   inp("rStyle").value = r.lyricStyle; inp("rPos").value = r.lyricPosition; inp("rSize").value = String(r.lyricSize);
   inp("rColor").value = r.lyricColor; inp("rHi").value = r.highlightColor; inp("rUpper").checked = r.uppercase; inp("rTitle").checked = r.showTitle;
@@ -344,7 +369,7 @@ function showRender() {
   inp("rPunch").checked = r.punchOnDownbeat; inp("rHook").checked = r.hookClip;
 }
 function readRender(): MusicRenderSettings {
-  const aspect = inp("rAspect").value as MusicRenderSettings["aspect"], q = Number(inp("rHeight").value);
+  const aspect = cur!.render.aspect, q = Number(inp("rHeight").value);
   return { ...cur!.render, aspect, height: aspect === "9:16" ? q : Math.round((q * 9) / 16), fps: Number(inp("rFps").value),
     grade: inp("rGrade").value as MusicRenderSettings["grade"], fadeOutSec: Number(inp("rFade").value),
     lyricStyle: inp("rStyle").value as MusicRenderSettings["lyricStyle"], lyricPosition: inp("rPos").value as MusicRenderSettings["lyricPosition"],
@@ -356,20 +381,22 @@ async function saveRender(): Promise<void> {
   const r = readRender(), old = cur!.render;
   const cutsChanged = r.beatsPerCutVerse !== old.beatsPerCutVerse || r.beatsPerCutChorus !== old.beatsPerCutChorus || r.punchOnDownbeat !== old.punchOnDownbeat;
   cur = await api.music.patch(cur!.id, { render: r });
-  if (r.aspect !== old.aspect && cur.scenes.some(s => s.image)) alert("Shape changed: pictures made for the old shape will be cropped. Redo pictures for the best result.");
   if (cutsChanged && cur.scenes.length) cur = await api.music.plan(cur.id, false).catch(() => cur!);
 }
 $("rSave").onclick = () => cur && run("Save", async () => { await saveRender(); flash("rSave"); });
 $("rDraft").onclick = () => cur && run("Preview", async () => { await saveRender(); await api.music.render(cur!.id, "draft"); });
 $("rFinal").onclick = () => cur && run("Render", async () => {
   await saveRender();
-  const missing = cur!.scenes.filter(s => !s.clip).length;
+  const missing = projectFormats(cur!).reduce((a: number, _, v) => a + cur!.scenes.filter(s => !media(s, v as 0 | 1).clip && !(v === 1 && s.clip)).length, 0);
   if (missing && !confirm(`${missing} scene(s) have no animated clip: they will use a slow zoom on the picture. Render anyway?`)) return;
   await api.music.render(cur!.id, "final");
 });
 function showOutputs() {
   const o = cur!.outputs;
-  $("mOut").innerHTML = [o.full && ["Full song", o.full, "full"], o.hook && ["Chorus clip (Reels)", o.hook, "hook"]].filter(Boolean).map(x => {
+  const f = projectFormats(cur!);
+  const where = (a: Aspect) => (a === "16:9" ? "YouTube" : a === "9:16" ? "TikTok, Reels, Shorts" : "square");
+  $("mOut").innerHTML = [o.full && [`Full song ${f[0]} (${where(f[0])})`, o.full, "full"], o.alt && f[1] && [`Full song ${f[1]} (${where(f[1])})`, o.alt, "alt"],
+    o.hook && ["Chorus clip (Reels)", o.hook, "hook"]].filter(Boolean).map(x => {
     const [label, f, kind] = x as string[];
     return `<div><div class="row"><b>${label}</b></div><video src="${fileUrl(f)}" controls></video>
       <div class="row"><button data-show="${esc(f)}">📂 Show file</button><button class="primary" data-review="${kind}">📮 Send to Review</button></div></div>`;
@@ -379,7 +406,7 @@ $("mOut").addEventListener("click", async e => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
   if (!b || !cur) return;
   if (b.dataset.show) void api.showItem(b.dataset.show);
-  if (b.dataset.review) await run("Review", async () => { await api.music.queuePost(cur!.id, b.dataset.review as "full" | "hook"); flash(b, "✅ In Review"); });
+  if (b.dataset.review) await run("Review", async () => { await api.music.queuePost(cur!.id, b.dataset.review as "full" | "hook" | "alt"); flash(b, "✅ In Review"); });
 });
 
 function flash(el: string | HTMLElement, text = "✅ Saved") {
@@ -396,7 +423,7 @@ function renderPosts(items: PostItem[]) {
     <div class="post" data-id="${i.id}">
       <video src="${fileUrl(i.video, false)}" controls preload="metadata"></video>
       <div>
-        <div class="row"><span class="st ${i.status}">${i.status}</span><b>${esc(i.title)}</b><span class="muted small">${i.kind === "hook" ? "Reel (chorus clip)" : "Full song"} · ${new Date(i.createdAt).toLocaleString()}</span></div>
+        <div class="row"><span class="st ${i.status}">${i.status}</span><b>${esc(i.title)}</b><span class="muted small">${i.kind === "hook" ? "Reel (chorus clip)" : i.kind === "edit" ? "Video Editor" : "Full song"}${i.aspect ? ` ${i.aspect}` : ""} · ${new Date(i.createdAt).toLocaleString()}</span></div>
         ${i.error ? `<div class="err">${esc(i.error)}</div>` : ""}
         ${i.postId ? `<div class="small">Facebook id ${esc(i.postId)}${i.scheduledAt ? ` · scheduled ${new Date(i.scheduledAt).toLocaleString()}` : ""}</div>` : ""}
         <label>Caption<textarea rows="6" data-f="caption" ${i.status === "pending" || i.status === "failed" ? "" : "disabled"}>${esc(i.caption)}</textarea></label>
@@ -445,11 +472,16 @@ $("rvList").addEventListener("click", async e => {
 api.posts.onChange(renderPosts);
 
 // ------------------------------------------------------------ boot
-$("mToEditor").onclick = () => cur && run("Open in editor", async () => {
-  if (!cur!.audio) { alert("Load the song first (step ②)."); return; }
-  const e = await api.editor.fromMusic(cur!.id);
-  await openEdit(e.id);
-});
+async function toEditor(v: 0 | 1) {
+  if (!cur) return;
+  await run("Open in editor", async () => {
+    if (!cur!.audio) { alert("Load the song first (step ②)."); return; }
+    const e = await api.editor.fromMusic(cur!.id, v);
+    await openEdit(e.id);
+  });
+}
+$("mToEditor").onclick = () => toEditor(0);
+$("mToEditor1").onclick = () => toEditor(1);
 
 export async function initMusic() {
   settingsCache = await api.getSettings().catch(() => null);

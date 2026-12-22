@@ -165,3 +165,14 @@ main:has(#tab-edit.active) { padding: 10px 12px; overflow: hidden; }
 @font-face { font-family: "Montserrat ExtraBold"; src: url("../../assets/fonts/Montserrat-ExtraBold.ttf"); }
 @font-face { font-family: "Montserrat Bold"; src: url("../../assets/fonts/Montserrat-Bold.ttf"); }
 @font-face { font-family: "Anton"; src: url("../../assets/fonts/Anton-Regular.ttf"); }
+
+/* Settings → Connections */
+.conns { margin-bottom: 16px; }
+.conn { display: grid; grid-template-columns: minmax(220px, 1.2fr) minmax(220px, 1fr) minmax(160px, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line, #2a2f38); }
+.conn > div:first-child { display: flex; flex-direction: column; gap: 2px; }
+.conn .cin { display: flex; flex-direction: column; gap: 4px; }
+.conn .cst { font-size: 12px; }
+.conn .cst.ok { color: #4ade80; } .conn .cst.bad { color: #f87171; }
+.seg { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.seg button { padding: 4px 10px; } .seg button.on { background: var(--accent, #ffc83c); color: #111; }
+label.inline { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; }
