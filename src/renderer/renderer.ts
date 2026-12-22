@@ -1,6 +1,7 @@
 import type { Api } from "../preload/preload";
 import type { Job, JobKind, LogLine, Settings } from "../shared/types";
 import type { StoryPlan } from "../main/story/story";
+import { initMusic } from "./music";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -136,6 +137,13 @@ async function loadSettings() {
   $("cKeySt").textContent = s.ai.hasClaudeKey ? "✅ saved" : "not set";
   set("outDir", s.outputDir); set("conc", s.queue.concurrency); set("att", s.queue.maxAttempts);
   set("dMin", s.queue.delayMinMs / 1000); set("dMax", s.queue.delayMaxMs / 1000); set("clipS", s.clipSeconds); set("lic", s.licenseKey);
+  const m = s.music;
+  set("mvImgModel", m.imageModel); set("mvProv", m.videoProvider); set("mvClip", m.clipSeconds); set("mvMax", m.maxScenes); set("mvConc", m.concurrency);
+  set("mvKModel", m.klingModel); set("mvKMode", m.klingMode); set("mvKUrl", m.klingBaseUrl); set("mvVeo", m.veoModel);
+  $("kaSt").textContent = $("ksSt").textContent = m.hasKlingKeys ? "✅ saved" : "not set";
+  set("fbPage", s.facebook.pageId); set("fbVer", s.facebook.graphVersion);
+  ($<HTMLInputElement>("fbAi")).checked = s.facebook.discloseAi;
+  $("fbSt").textContent = s.facebook.hasToken ? "✅ saved" : "not set";
 }
 $("outPick").onclick = async () => { const d = await api.pickFolder(); if (d) ($<HTMLInputElement>("outDir")).value = d; };
 $("saveSet").onclick = async () => {
@@ -143,13 +151,27 @@ $("saveSet").onclick = async () => {
     outputDir: val("outDir"), clipSeconds: num("clipS"), licenseKey: val("lic"),
     queue: { concurrency: num("conc"), maxAttempts: num("att"), delayMinMs: num("dMin") * 1000, delayMaxMs: Math.max(num("dMin"), num("dMax")) * 1000 },
     ai: { provider: val("aiProv") as Settings["ai"]["provider"], geminiModel: val("aiGModel"), claudeModel: val("aiCModel"), hasGeminiKey: false, hasClaudeKey: false },
+    music: { imageModel: val("mvImgModel") || "auto", videoProvider: val("mvProv") as Settings["music"]["videoProvider"], clipSeconds: num("mvClip"),
+      maxScenes: num("mvMax"), concurrency: num("mvConc"), klingModel: val("mvKModel"), klingMode: val("mvKMode") as "std" | "pro",
+      klingBaseUrl: val("mvKUrl"), veoModel: val("mvVeo"), hasKlingKeys: false },
+    facebook: { pageId: val("fbPage").trim(), graphVersion: val("fbVer").trim() || "v24.0", discloseAi: ($<HTMLInputElement>("fbAi")).checked, hasToken: false },
   };
   await api.setSettings(patch);
   if (val("gKey")) await api.setKey("gemini", val("gKey"));
   if (val("cKey")) await api.setKey("claude", val("cKey"));
-  ($<HTMLInputElement>("gKey")).value = ""; ($<HTMLInputElement>("cKey")).value = "";
+  if (val("kAccess")) await api.setKey("klingAccess", val("kAccess"));
+  if (val("kSecret")) await api.setKey("klingSecret", val("kSecret"));
+  if (val("fbToken")) await api.setKey("facebook", val("fbToken"));
+  for (const id of ["gKey", "cKey", "kAccess", "kSecret", "fbToken"]) ($<HTMLInputElement>(id)).value = "";
   await loadSettings();
+void initMusic();
   $("setMsg").textContent = "✅ Saved"; setTimeout(() => ($("setMsg").textContent = ""), 2000);
+};
+
+$("fbTest").onclick = async () => {
+  $("fbMsg").textContent = "Checking…";
+  try { const p = await api.posts.fbCheck(); $("fbMsg").textContent = `✅ Connected to "${p.name}"`; }
+  catch (e) { $("fbMsg").textContent = "❌ " + (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ""); }
 };
 
 // ---------- boot ----------
@@ -158,3 +180,4 @@ api.info().then((i: { version: string; machineId: string; templates: { id: strin
   $("foot").innerHTML = `v${esc(i.version)} · ${esc(i.license.plan)}<br>Machine ${esc(i.machineId)}`;
 });
 loadSettings();
+void initMusic();

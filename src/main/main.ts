@@ -1,18 +1,23 @@
 import fs from "node:fs";
 import path from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { MusicService } from "./music/service";
+import { lyricStats, SUNO_STEPS } from "./music/songwriter";
+import { suggestTimesET } from "./music/facebook";
 import { JobQueue } from "./queue";
 import { FlowDriver } from "./flow/driver";
 import { loadSelectors } from "./flow/selectors";
-import { getApiKeys, getSettings, setApiKey, updateSettings } from "./settings";
+import { getApiKeys, getSecret, getSettings, setApiKey, updateSettings } from "./settings";
 import { generateStory, planToJobs, type StoryPlan } from "./story/story";
 import { TEMPLATES } from "./story/templates";
 import { machineId, verifyLicense } from "./license";
-import type { Job, LogLine, NewJob, Settings, StoryRequest } from "../shared/types";
+import type { Job, LogLine, NewJob, SecretName, Settings, StoryRequest } from "../shared/types";
+import type { LyricLine, MusicProject, PostItem } from "../shared/music";
 
 let ui: BrowserWindow | null = null;
 let driver: FlowDriver;
 let queue: JobQueue;
+let music: MusicService;
 const logs: LogLine[] = [];
 
 function log(msg: string, level: LogLine["level"] = "info"): void {
@@ -56,7 +61,10 @@ function registerIpc(): void {
     queue.opts = s.queue;
     return s;
   });
-  ipcMain.handle("settings:setKey", (_e, which: "gemini" | "claude", value: string) => setApiKey(which, value));
+  ipcMain.handle("settings:setKey", (_e, which: SecretName, value: string) => {
+    if (!["gemini", "claude", "klingAccess", "klingSecret", "facebook"].includes(which)) throw new Error("Unknown key");
+    return setApiKey(which, value);
+  });
   ipcMain.handle("dialog:folder", async () => {
     const r = await dialog.showOpenDialog({ properties: ["openDirectory", "createDirectory"] });
     return r.canceled ? null : r.filePaths[0];
@@ -66,6 +74,19 @@ function registerIpc(): void {
     return r.canceled ? [] : r.filePaths;
   });
   ipcMain.handle("shell:open", (_e, p: string) => shell.openPath(p));
+  ipcMain.handle("shell:show", (_e, p: string) => shell.showItemInFolder(p));
+  ipcMain.handle("shell:external", (_e, url: string) => {
+    if (!/^https:\/\//.test(url)) throw new Error("Only https links can be opened.");
+    return shell.openExternal(url);
+  });
+  const pick = (name: string, extensions: string[], multi = false) => async () => {
+    const r = await dialog.showOpenDialog({ properties: multi ? ["openFile", "multiSelections"] : ["openFile"], filters: [{ name, extensions }] });
+    return r.canceled ? (multi ? [] : null) : (multi ? r.filePaths : r.filePaths[0]);
+  };
+  ipcMain.handle("dialog:audio", pick("Audio", ["mp3", "wav", "m4a", "flac", "ogg"]));
+  ipcMain.handle("dialog:lrc", pick("Lyrics", ["lrc"]));
+  ipcMain.handle("dialog:image", pick("Images", ["png", "jpg", "jpeg", "webp"]));
+  ipcMain.handle("dialog:video", pick("Video", ["mp4", "mov", "webm"]));
 
   ipcMain.handle("flow:open", () => { driver.open(); return true; });
   ipcMain.handle("flow:status", () => driver.status());
@@ -96,6 +117,39 @@ function registerIpc(): void {
     log(`Story saved: ${f}`);
     return plan;
   });
+  // ---------- music video ----------
+  ipcMain.handle("music:list", () => music.list());
+  ipcMain.handle("music:get", (_e, id: string) => music.get(id));
+  ipcMain.handle("music:create", (_e, idea: string) => music.create(idea));
+  ipcMain.handle("music:patch", (_e, id: string, patch: Partial<MusicProject>) => music.patch(id, patch));
+  ipcMain.handle("music:remove", (_e, id: string) => music.remove(id));
+  ipcMain.handle("music:cancel", (_e, id: string) => music.cancel(id));
+  ipcMain.handle("music:sunoSteps", () => SUNO_STEPS);
+  ipcMain.handle("music:lyricStats", (_e, text: string) => lyricStats(text));
+  ipcMain.handle("music:writeSong", (_e, id: string, req: Parameters<MusicService["writeSong"]>[1]) => music.writeSong(id, req));
+  ipcMain.handle("music:importAudio", (_e, id: string, file: string) => music.importAudio(id, file));
+  ipcMain.handle("music:retempo", (_e, id: string, f: 0.5 | 2) => music.retempo(id, f));
+  ipcMain.handle("music:syncLyrics", (_e, id: string, mode: "ai" | "spread", text?: string) => music.syncLyrics(id, mode, text));
+  ipcMain.handle("music:setLyrics", (_e, id: string, lines: LyricLine[]) => music.setLyrics(id, lines));
+  ipcMain.handle("music:importLrc", (_e, id: string, file: string) => music.importLrc(id, file));
+  ipcMain.handle("music:exportLrc", (_e, id: string) => { const f = music.exportLrc(id); shell.showItemInFolder(f); return f; });
+  ipcMain.handle("music:addRefs", (_e, id: string, files: string[]) => music.addRefs(id, files));
+  ipcMain.handle("music:removeRef", (_e, id: string, file: string) => music.removeRef(id, file));
+  ipcMain.handle("music:plan", (_e, id: string, ai: boolean) => music.planStoryboard(id, ai));
+  ipcMain.handle("music:images", (_e, id: string, ids?: number[], force?: boolean) => music.generateImages(id, ids, force));
+  ipcMain.handle("music:animate", (_e, id: string, ids?: number[], force?: boolean) => music.animate(id, ids, force));
+  ipcMain.handle("music:sceneMedia", (_e, id: string, scene: number, kind: "image" | "clip", file: string) => music.setSceneMedia(id, scene, kind, file));
+  ipcMain.handle("music:estimate", (_e, id: string) => music.estimate(id));
+  ipcMain.handle("music:render", (_e, id: string, q: "draft" | "final") => music.render(id, q));
+  ipcMain.handle("music:queuePost", (_e, id: string, kind: "full" | "hook") => music.queuePost(id, kind));
+  ipcMain.handle("posts:list", () => music.posts());
+  ipcMain.handle("posts:update", (_e, id: string, patch: Partial<PostItem>) => music.updatePost(id, patch));
+  ipcMain.handle("posts:approve", (_e, id: string) => music.approvePost(id));
+  ipcMain.handle("posts:reject", (_e, id: string) => music.rejectPost(id));
+  ipcMain.handle("posts:remove", (_e, id: string) => music.removePost(id));
+  ipcMain.handle("fb:check", () => music.fb().check());
+  ipcMain.handle("fb:times", () => suggestTimesET());
+
   ipcMain.handle("story:toQueue", (_e, plan: StoryPlan, dna?: string) =>
     queue.add(planToJobs(plan, safeName(plan.seriesTitle), dna)));
 }
@@ -106,6 +160,13 @@ app.whenReady().then(async () => {
   driver = new FlowDriver(sel, s.flowUrl, log);
   queue = new JobQueue(runJob, s.queue);
   queue.on("update", (jobs: Job[]) => ui?.webContents.send("queue:update", jobs));
+  music = new MusicService({
+    settings: getSettings, keys: getApiKeys, secret: getSecret,
+    flow: () => ({ generate: (prompt, o) => driver.generate(prompt, o), download: (url, dest) => driver.download(url, dest) }),
+    fontsDir: path.join(app.getAppPath(), "assets", "fonts"),
+    dataDir: app.getPath("userData"),
+    log, emit: (ch, data) => ui?.webContents.send(ch, data),
+  });
   registerIpc();
   if (process.env.FAS_E2E) {
     const { runE2E } = await import("./e2e");

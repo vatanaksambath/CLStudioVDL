@@ -44,7 +44,7 @@ export function buildAss(lines: LyricLine[], r: MusicRenderSettings, o: AssOptio
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
     `Style: Lyric,${font},${size},${primary},${secondary},${card ? assColor("#000000", 0x60) : assColor("#000000", 0x10)},${assColor("#000000", 0x80)},0,0,0,0,100,100,${r.lyricStyle === "bold-center" ? 2 : 0},0,${card ? 3 : 1},${outline},${card ? 0 : Math.max(1, Math.round(size * 0.04))},${align},${marginLR},${marginLR},${marginV},1`,
-    `Style: Title,Montserrat ExtraBold,${Math.round(H * 0.045)},${assColor("#FFFFFF")},${assColor("#FFFFFF")},${assColor("#000000", 0x20)},${assColor("#000000", 0x80)},0,0,0,0,100,100,1,0,1,${Math.round(H * 0.003)},${Math.round(H * 0.002)},8,${marginLR},${marginLR},${Math.round(H * 0.1)},1`,
+    `Style: Title,Montserrat ExtraBold,${Math.round(H * 0.055)},${assColor("#FFFFFF")},${assColor("#FFFFFF")},${assColor("#000000", 0x20)},${assColor("#000000", 0x80)},0,0,0,0,100,100,1,0,1,${Math.round(H * 0.003)},${Math.round(H * 0.002)},8,${marginLR},${marginLR},${Math.round(H * 0.1)},1`,
     `Style: Handle,Montserrat Bold,${Math.round(H * 0.022)},${assColor("#FFFFFF", 0x50)},${assColor("#FFFFFF", 0x50)},${assColor("#000000", 0xA0)},${assColor("#000000", 0xC0)},0,0,0,0,100,100,0,0,1,1,0,9,${Math.round(W * 0.04)},${Math.round(W * 0.04)},${Math.round(H * 0.04)},1`,
     "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
   ];

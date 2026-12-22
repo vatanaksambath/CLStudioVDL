@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:; media-src 'self' file:;" />
   <title>Flow Auto Studio</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -12,6 +12,8 @@
     <button class="tab active" data-tab="flow">① Flow account</button>
     <button class="tab" data-tab="story">② Story Studio</button>
     <button class="tab" data-tab="queue">③ Batch queue <span id="qbadge" class="badge"></span></button>
+    <button class="tab" data-tab="music">🎵 Music Video</button>
+    <button class="tab" data-tab="review">📮 Review &amp; Post <span id="rbadge" class="badge"></span></button>
     <button class="tab" data-tab="settings">⚙ Settings</button>
     <button class="tab" data-tab="log">📜 Log</button>
     <div class="foot" id="foot"></div>
@@ -91,6 +93,152 @@
       </table>
     </section>
 
+    <!-- MUSIC VIDEO -->
+    <section id="tab-music" class="panel">
+      <h1>AI Music Video</h1>
+      <p class="muted">Write the song → make it in Suno → drop the song here → the app makes the pictures, animates them, cuts on the beat and adds the lyrics.</p>
+      <div class="row wrap topbar">
+        <label class="grow">Project <select id="mProject"></select></label>
+        <button id="mNew">＋ New</button>
+        <button id="mFolder">📂 Folder</button>
+        <button id="mDelete" title="Delete project">🗑</button>
+        <div class="prog grow"><div id="mBar"></div><span id="mStage" class="small muted"></span></div>
+        <button id="mStop" disabled>■ Stop</button>
+      </div>
+      <div id="mEmpty" class="card">Click <b>＋ New</b> to start a music video.</div>
+
+      <div id="mBody" hidden>
+      <!-- 1 SONG -->
+      <details class="step" id="st1" open>
+        <summary><b>① Song</b> <span id="st1s" class="muted small"></span></summary>
+        <div class="grid2">
+          <label>Song idea (Khmer or English; the song will be in English)
+            <textarea id="mIdea" rows="3" placeholder="A woman builds her bamboo home alone in the jungle and finds peace there"></textarea></label>
+          <label>Main character (same in every scene)
+            <textarea id="mDna" rows="3" placeholder="young Southeast Asian woman, long loose dark hair, white ribbed crop tank top, frayed denim shorts, brown leather tool belt, work gloves, boots"></textarea></label>
+        </div>
+        <div class="row wrap">
+          <label>Genre <input id="mGenre" list="genres" placeholder="country pop" /></label>
+          <datalist id="genres"><option>country pop</option><option>acoustic folk pop</option><option>cinematic pop ballad</option><option>lo-fi R&amp;B</option><option>indie pop</option><option>afrobeats pop</option><option>epic orchestral pop</option><option>tropical house</option></datalist>
+          <label>Mood <input id="mMood" placeholder="uplifting, free" /></label>
+          <label>Voice <input id="mVocal" placeholder="warm female vocal" /></label>
+          <label>Length (minutes) <input id="mMin" type="number" min="2" max="6" step="0.5" value="3.5" /></label>
+          <button id="mWrite" class="primary">✨ Write song</button>
+        </div>
+        <div id="mSong" hidden>
+          <div class="row wrap"><label class="grow">Title <input id="mTitle" /></label><button data-copy="mTitle">Copy</button></div>
+          <div class="grid2">
+            <div>
+              <label>Style of Music (Suno) <textarea id="mStyle" rows="4"></textarea></label>
+              <div class="row"><button data-copy="mStyle">Copy style</button><span id="mStyleN" class="muted small"></span></div>
+              <label>Exclude styles (Suno) <textarea id="mExclude" rows="2"></textarea></label>
+              <div class="row"><button data-copy="mExclude">Copy exclude</button></div>
+              <label>Facebook caption <textarea id="mCaption" rows="3"></textarea></label>
+              <label>Hashtags <input id="mTags" /></label>
+              <div class="row"><button id="mCopyCap">Copy caption + hashtags</button></div>
+              <label>YouTube title <input id="mYtTitle" /></label>
+              <label>Video look <textarea id="mVisual" rows="2"></textarea></label>
+            </div>
+            <div>
+              <label>Lyrics (Suno) <textarea id="mLyrics" rows="18" class="mono"></textarea></label>
+              <div class="row"><button data-copy="mLyrics">Copy lyrics</button><span id="mLyrStat" class="small"></span></div>
+            </div>
+          </div>
+          <div class="row"><button id="mSaveSong">💾 Save changes</button><button id="mSuno">Open suno.com ↗</button></div>
+          <ol id="mSteps" class="steps small"></ol>
+        </div>
+      </details>
+
+      <!-- 2 AUDIO -->
+      <details class="step" id="st2">
+        <summary><b>② Song file from Suno</b> <span id="st2s" class="muted small"></span></summary>
+        <div id="mDrop" class="drop">Drop the MP3 / WAV here, or <button id="mPickAudio">Choose file…</button></div>
+        <div id="mAudioBox" hidden>
+          <audio id="mAudio" controls preload="auto"></audio>
+          <canvas id="mWave" height="70"></canvas>
+          <div class="row wrap">
+            <span id="mAudioInfo"></span>
+            <span class="muted small">Tempo looks wrong? </span><button id="mHalf">÷2</button><button id="mDouble">×2</button>
+          </div>
+        </div>
+      </details>
+
+      <!-- 3 LYRICS -->
+      <details class="step" id="st3">
+        <summary><b>③ Lyrics timing</b> <span id="st3s" class="muted small"></span></summary>
+        <p class="muted small">Suno sometimes changes words: fix the lyrics in step ① first. Then time them.</p>
+        <div class="row wrap">
+          <button id="mAlignAi" class="primary">🎧 Auto-time (Gemini listens)</button>
+          <button id="mAlignSpread">Spread evenly</button>
+          <button id="mTap">⌨ Tap to sync</button>
+          <button id="mLrcIn">Import .lrc</button><button id="mLrcOut">Export .lrc</button>
+          <button id="mSaveLyr">💾 Save timing</button>
+        </div>
+        <p id="mTapHelp" class="tapHelp" hidden>Song plays. Press <b>Space</b> when each highlighted line STARTS. <b>Backspace</b> = go back one line. <b>Esc</b> = stop.</p>
+        <table class="jobs lyr"><thead><tr><th>Start</th><th>End</th><th>Part</th><th>Line</th><th></th></tr></thead><tbody id="mLyrBody"></tbody></table>
+      </details>
+
+      <!-- 4 SCENES -->
+      <details class="step" id="st4">
+        <summary><b>④ Scenes: pictures and animation</b> <span id="st4s" class="muted small"></span></summary>
+        <div class="row wrap">
+          <span class="muted small">Character reference pictures (same face every scene):</span>
+          <div id="mRefs" class="refs"></div><button id="mAddRef">＋ Add picture</button>
+        </div>
+        <div class="row wrap">
+          <button id="mPlanAi" class="primary">🎬 Plan scenes (AI prompts)</button>
+          <button id="mPlanQuick">Plan (quick, no AI)</button>
+          <button id="mImgAll">🖼 Make all pictures</button>
+          <button id="mAnimAll">🎞 Animate all</button>
+          <span id="mCost" class="muted small"></span>
+        </div>
+        <div id="mScenes" class="scenes"></div>
+      </details>
+
+      <!-- 5 EDIT -->
+      <details class="step" id="st5">
+        <summary><b>⑤ Edit &amp; export</b> <span id="st5s" class="muted small"></span></summary>
+        <div class="grid3">
+          <fieldset><legend>Format</legend>
+            <label>Shape <select id="rAspect"><option value="9:16">9:16 Reels / Shorts</option><option value="16:9">16:9 YouTube</option><option value="1:1">1:1 Square</option></select></label>
+            <label>Quality <select id="rHeight"><option value="1920">1080p</option><option value="1280">720p</option></select></label>
+            <label>FPS <select id="rFps"><option>30</option><option>24</option><option>60</option></select></label>
+            <label>Color look <select id="rGrade"><option value="cinematic">Cinematic</option><option value="warm">Warm</option><option value="vivid">Vivid</option><option value="none">None</option></select></label>
+            <label>Fade out at end (s) <input id="rFade" type="number" min="0" max="10" step="0.5" /></label>
+          </fieldset>
+          <fieldset><legend>Lyrics on screen</legend>
+            <label>Style <select id="rStyle"><option value="karaoke">Karaoke (word by word)</option><option value="bold-center">Big bold center</option><option value="minimal">Minimal</option><option value="lyric-card">Lyric card (box)</option></select></label>
+            <label>Position <select id="rPos"><option value="lower">Lower</option><option value="center">Center</option><option value="upper">Upper</option></select></label>
+            <label>Size <input id="rSize" type="range" min="35" max="90" /></label>
+            <div class="row"><label>Text <input id="rColor" type="color" /></label><label>Highlight <input id="rHi" type="color" /></label></div>
+            <label class="chk"><input id="rUpper" type="checkbox" /> ALL CAPS</label>
+            <label class="chk"><input id="rTitle" type="checkbox" /> Show song title at start</label>
+            <label>Watermark <input id="rHandle" placeholder="@BambooZara" /></label>
+          </fieldset>
+          <fieldset><legend>Cutting on the beat</legend>
+            <label>Verse: cut every <select id="rCutV"><option>2</option><option>4</option><option>8</option><option>16</option></select> beats</label>
+            <label>Chorus: cut every <select id="rCutC"><option>1</option><option>2</option><option>4</option><option>8</option></select> beats</label>
+            <label class="chk"><input id="rPunch" type="checkbox" /> Flash on chorus bar starts</label>
+            <label class="chk"><input id="rHook" type="checkbox" /> Also make a 30–60 s chorus clip (Reels)</label>
+          </fieldset>
+        </div>
+        <div class="row wrap">
+          <button id="rSave">💾 Save edit settings</button>
+          <button id="rDraft">👁 Quick preview</button>
+          <button id="rFinal" class="primary">🎬 Render final video</button>
+        </div>
+        <div id="mOut" class="outs"></div>
+      </details>
+      </div>
+    </section>
+
+    <!-- REVIEW -->
+    <section id="tab-review" class="panel">
+      <h1>Review &amp; Post</h1>
+      <p class="muted">Nothing is posted until you click <b>Approve &amp; post</b> on a video. Connect your Page in Settings.</p>
+      <div id="rvList"></div>
+    </section>
+
     <!-- SETTINGS -->
     <section id="tab-settings" class="panel">
       <h1>Settings</h1>
@@ -110,6 +258,34 @@
           <label>Pause between prompts (seconds) <span class="row"><input id="dMin" type="number" min="0" /> – <input id="dMax" type="number" min="0" /></span></label>
           <label>Clip length in Flow (seconds) <input id="clipS" type="number" min="4" max="20" /></label>
           <label>License key <input id="lic" /></label>
+        </fieldset>
+      </div>
+      <div class="grid2" style="margin-top:16px">
+        <fieldset><legend>Music video: pictures and animation</legend>
+          <label>Picture model (Gemini) <input id="mvImgModel" placeholder="auto" /></label>
+          <label>Animate with <select id="mvProv">
+            <option value="kling">Kling (official API, your key)</option>
+            <option value="veo">Veo (Gemini API, billed per second)</option>
+            <option value="flow">Flow (your Google AI Pro/Ultra account)</option>
+            <option value="kenburns">No AI video: slow zoom (free)</option></select></label>
+          <div class="row"><label>Clip length (s) <input id="mvClip" type="number" min="4" max="10" /></label>
+            <label>Max scenes <input id="mvMax" type="number" min="1" max="80" /></label>
+            <label>At the same time <input id="mvConc" type="number" min="1" max="4" /></label></div>
+          <label>Kling model <input id="mvKModel" /></label>
+          <div class="row"><label>Kling mode <select id="mvKMode"><option value="std">Standard</option><option value="pro">Pro</option></select></label>
+            <label class="grow">Kling API address <input id="mvKUrl" /></label></div>
+          <label>Kling Access Key <span id="kaSt" class="muted small"></span><input id="kAccess" type="password" placeholder="paste to set / replace" /></label>
+          <label>Kling Secret Key <span id="ksSt" class="muted small"></span><input id="kSecret" type="password" placeholder="paste to set / replace" /></label>
+          <label>Veo model <input id="mvVeo" /></label>
+          <p class="muted small">Kling keys: Kling AI developer console → API keys. Only the official API is used.</p>
+        </fieldset>
+        <fieldset><legend>Facebook Page</legend>
+          <label>Page ID <input id="fbPage" /></label>
+          <label>Graph API version <input id="fbVer" placeholder="v24.0" /></label>
+          <label>Page access token <span id="fbSt" class="muted small"></span><input id="fbToken" type="password" placeholder="paste to set / replace" /></label>
+          <label class="chk"><input id="fbAi" type="checkbox" /> Add "Music and video made with AI" to captions</label>
+          <div class="row"><button id="fbTest">Test connection</button><span id="fbMsg" class="small"></span></div>
+          <p class="muted small">Token needs pages_manage_posts, pages_read_engagement and publish_video. Every post waits for your approval in Review &amp; Post.</p>
         </fieldset>
       </div>
       <div class="row"><button id="saveSet" class="primary">Save</button><span id="setMsg" class="muted"></span></div>

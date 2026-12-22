@@ -5,3 +5,4 @@ out/
 *.log
 test/fixtures/clip.mp4
 .DS_Store
+test-results
