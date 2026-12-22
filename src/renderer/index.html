@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:;" />
+  <title>Flow Auto Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <aside class="nav">
+    <div class="brand">🎬 <b>Flow Auto</b> Studio</div>
+    <button class="tab active" data-tab="flow">① Flow account</button>
+    <button class="tab" data-tab="story">② Story Studio</button>
+    <button class="tab" data-tab="queue">③ Batch queue <span id="qbadge" class="badge"></span></button>
+    <button class="tab" data-tab="settings">⚙ Settings</button>
+    <button class="tab" data-tab="log">📜 Log</button>
+    <div class="foot" id="foot"></div>
+  </aside>
+
+  <main>
+    <!-- FLOW -->
+    <section id="tab-flow" class="panel active">
+      <h1>Connect your Google Flow account</h1>
+      <p class="muted">Videos are made with <b>your own</b> Google AI Pro/Ultra credits. Sign in once; the login is remembered.</p>
+      <div class="row">
+        <button id="flowOpen" class="primary">Open Flow window</button>
+        <button id="flowInspect">Inspect Flow (for support)</button>
+      </div>
+      <div class="cards">
+        <div class="card"><div class="k">Window</div><div class="v" id="stOpen">–</div></div>
+        <div class="card"><div class="k">Signed in</div><div class="v" id="stLogin">–</div></div>
+        <div class="card"><div class="k">Prompt box ready</div><div class="v" id="stReady">–</div></div>
+        <div class="card"><div class="k">Flow map</div><div class="v" id="stMap">–</div></div>
+      </div>
+      <ol class="steps">
+        <li>Click <b>Open Flow window</b> and sign in with your Google account.</li>
+        <li>Open or create a project in Flow, choose the model and 9:16 if you want vertical.</li>
+        <li>Go to <b>Story Studio</b> or <b>Batch queue</b> and press Start.</li>
+      </ol>
+      <p class="muted small">If something stops working after Google changes Flow, click <b>Inspect Flow</b> and send the two files to support.</p>
+    </section>
+
+    <!-- STORY -->
+    <section id="tab-story" class="panel">
+      <h1>Story Studio</h1>
+      <div class="grid2">
+        <label>Idea (Khmer or English)
+          <textarea id="sIdea" rows="3" placeholder="A woman builds a bamboo house alone in the jungle"></textarea></label>
+        <label>Character Lock (optional: exact look to keep in every video)
+          <textarea id="sDna" rows="3" placeholder="young Southeast Asian woman, long loose dark hair, white ribbed crop tank top, frayed denim shorts, brown leather tool belt"></textarea></label>
+      </div>
+      <div class="row wrap">
+        <label>Format <select id="sTemplate"></select></label>
+        <label>From episode <input id="sStart" type="number" min="1" value="1" /></label>
+        <label>Episodes <input id="sEps" type="number" min="1" max="10" value="3" /></label>
+        <label>Shots / episode <input id="sShots" type="number" min="1" max="6" value="3" /></label>
+        <label>Voice language <input id="sVoice" value="English" /></label>
+        <label>Caption language <input id="sCap" value="English" /></label>
+      </div>
+      <div class="row">
+        <button id="sGen" class="primary">✨ Write story</button>
+        <button id="sQueue" disabled>➕ Send all shots to queue</button>
+        <span id="sMsg" class="muted"></span>
+      </div>
+      <div id="sOut"></div>
+    </section>
+
+    <!-- QUEUE -->
+    <section id="tab-queue" class="panel">
+      <h1>Batch queue</h1>
+      <details class="adder" open>
+        <summary>Add prompts manually</summary>
+        <div class="row wrap">
+          <label>Project <input id="qProject" value="MyProject" /></label>
+          <label>Mode <select id="qKind"><option value="text2video">Text to video</option><option value="frames2video">Frames to video (picture first)</option></select></label>
+          <button id="qPickImg">Pick first-frame pictures…</button><span id="qImgs" class="muted small"></span>
+        </div>
+        <textarea id="qPrompts" rows="5" placeholder="One prompt per block. Separate prompts with an empty line."></textarea>
+        <div class="row"><button id="qAdd">Add to queue</button></div>
+      </details>
+      <div class="row">
+        <button id="qStart" class="primary">▶ Start</button>
+        <button id="qStop">⏸ Pause</button>
+        <button id="qClear">Clear finished</button>
+        <button id="qOpenDir">Open output folder</button>
+        <span id="qStats" class="muted"></span>
+      </div>
+      <table class="jobs">
+        <thead><tr><th>#</th><th>Name</th><th>Prompt</th><th>Status</th><th></th></tr></thead>
+        <tbody id="qBody"></tbody>
+      </table>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="tab-settings" class="panel">
+      <h1>Settings</h1>
+      <div class="grid2">
+        <fieldset><legend>AI for stories</legend>
+          <label>Provider <select id="aiProv"><option value="gemini">Gemini (free key)</option><option value="claude">Claude (best stories)</option></select></label>
+          <label>Gemini model <input id="aiGModel" /></label>
+          <label>Claude model <input id="aiCModel" /></label>
+          <label>Gemini API key <span id="gKeySt" class="muted small"></span><input id="gKey" type="password" placeholder="paste to set / replace" /></label>
+          <label>Claude API key <span id="cKeySt" class="muted small"></span><input id="cKey" type="password" placeholder="paste to set / replace" /></label>
+          <p class="muted small">Keys are encrypted on this computer and only sent to Google / Anthropic.</p>
+        </fieldset>
+        <fieldset><legend>Generation</legend>
+          <label>Output folder <span class="row"><input id="outDir" /><button id="outPick">…</button></span></label>
+          <label>Run at the same time (1–4) <input id="conc" type="number" min="1" max="4" /></label>
+          <label>Attempts per prompt <input id="att" type="number" min="1" max="5" /></label>
+          <label>Pause between prompts (seconds) <span class="row"><input id="dMin" type="number" min="0" /> – <input id="dMax" type="number" min="0" /></span></label>
+          <label>Clip length in Flow (seconds) <input id="clipS" type="number" min="4" max="20" /></label>
+          <label>License key <input id="lic" /></label>
+        </fieldset>
+      </div>
+      <div class="row"><button id="saveSet" class="primary">Save</button><span id="setMsg" class="muted"></span></div>
+    </section>
+
+    <!-- LOG -->
+    <section id="tab-log" class="panel">
+      <h1>Log</h1>
+      <pre id="logBox"></pre>
+    </section>
+  </main>
+  <script src="renderer.js"></script>
+</body>
+</html>

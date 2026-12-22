@@ -1,0 +1,160 @@
+import type { Api } from "../preload/preload";
+import type { Job, JobKind, LogLine, Settings } from "../shared/types";
+import type { StoryPlan } from "../main/story/story";
+
+const api = (window as unknown as { api: Api }).api;
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+const val = (id: string) => ($<HTMLInputElement>(id)).value;
+const num = (id: string) => Number(val(id));
+
+// ---------- tabs ----------
+document.querySelectorAll<HTMLButtonElement>(".tab").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === `tab-${b.dataset.tab}`));
+}));
+
+// ---------- log ----------
+const fmt = (l: LogLine) => `${new Date(l.t).toLocaleTimeString()}  ${l.level === "info" ? "" : l.level.toUpperCase() + "  "}${l.msg}`;
+const logBox = $("logBox");
+const addLog = (l: LogLine) => { logBox.textContent += fmt(l) + "\n"; logBox.scrollTop = logBox.scrollHeight; };
+api.logs().then(ls => ls.forEach(addLog));
+api.onLog(addLog);
+
+// ---------- flow ----------
+const yes = (b: boolean | null) => (b === null ? "…" : b ? "✅ yes" : "❌ no");
+async function refreshFlow() {
+  const s = await api.flowStatus();
+  $("stOpen").textContent = s.open ? "✅ open" : "closed";
+  $("stLogin").textContent = s.open ? yes(s.loggedIn) : "–";
+  $("stReady").textContent = s.open ? yes(s.promptReady) : "–";
+  $("stMap").textContent = s.selectorsVersion;
+}
+$("flowOpen").onclick = () => api.flowOpen().then(refreshFlow);
+$("flowInspect").onclick = () => api.flowInspect().catch((e: Error) => alert(e.message));
+setInterval(refreshFlow, 4000); refreshFlow();
+
+// ---------- queue ----------
+let images: string[] = [];
+$("qPickImg").onclick = async () => { images = await api.pickImages(); $("qImgs").textContent = images.length ? `${images.length} picture(s)` : ""; };
+$("qAdd").onclick = async () => {
+  const prompts = val("qPrompts").split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+  const kind = val("qKind") as JobKind;
+  if (!prompts.length) return;
+  if (kind === "frames2video" && images.length && images.length !== prompts.length && images.length !== 1)
+    return alert(`You picked ${images.length} pictures for ${prompts.length} prompts. Pick one picture, or one per prompt.`);
+  await api.queueAdd(prompts.map((prompt, i) => ({
+    project: val("qProject") || "MyProject", name: `P${String(i + 1).padStart(3, "0")}`, kind, prompt,
+    imagePath: kind === "frames2video" ? images[images.length === 1 ? 0 : i] : undefined,
+  })));
+  ($<HTMLTextAreaElement>("qPrompts")).value = "";
+};
+$("qStart").onclick = () => api.queueStart();
+$("qStop").onclick = () => api.queueStop();
+$("qClear").onclick = () => api.queueClearFinished();
+$("qOpenDir").onclick = async () => api.openPath((await api.getSettings()).outputDir);
+
+function renderJobs(jobs: Job[]) {
+  const c = (st: string) => jobs.filter(j => j.status === st).length;
+  $("qStats").textContent = `${c("done")} done · ${c("running")} running · ${c("queued")} waiting · ${c("failed")} failed`;
+  $("qbadge").textContent = c("queued") + c("running") ? String(c("queued") + c("running")) : "";
+  $("qBody").innerHTML = jobs.map((j, i) => `
+    <tr>
+      <td>${i + 1}</td>
+      <td>${esc(j.project)}/<b>${esc(j.name)}</b>${j.kind === "frames2video" ? " 🖼️" : ""}</td>
+      <td class="p">${esc(j.prompt.slice(0, 220))}${j.prompt.length > 220 ? "…" : ""}${j.error ? `<div class="err">${esc(j.error)}</div>` : ""}</td>
+      <td><span class="st ${j.status}">${j.status}${j.attempts > 1 ? ` ×${j.attempts}` : ""}</span></td>
+      <td>${j.outputPath ? `<button data-open="${esc(j.outputPath)}">▶</button>` : ""}
+          ${j.status === "failed" || j.status === "cancelled" ? `<button data-retry="${j.id}">↻</button>` : ""}
+          ${j.status === "queued" || j.status === "running" ? `<button data-cancel="${j.id}">✕</button>` : `<button data-remove="${j.id}">🗑</button>`}</td>
+    </tr>`).join("");
+}
+$("qBody").addEventListener("click", e => {
+  const b = (e.target as HTMLElement).closest("button");
+  if (!b) return;
+  if (b.dataset.open) api.openPath(b.dataset.open);
+  if (b.dataset.retry) api.queueRetry(b.dataset.retry);
+  if (b.dataset.cancel) api.queueCancel(b.dataset.cancel);
+  if (b.dataset.remove) api.queueRemove(b.dataset.remove);
+});
+api.onQueue(renderJobs);
+api.queueList().then(renderJobs);
+
+// ---------- story ----------
+let plan: StoryPlan | null = null;
+$("sGen").onclick = async () => {
+  const btn = $<HTMLButtonElement>("sGen");
+  btn.disabled = true; $("sMsg").textContent = "Writing… (20–60 seconds)";
+  try {
+    plan = await api.storyGenerate({
+      idea: val("sIdea"), template: val("sTemplate"), episodes: num("sEps"), startEpisode: num("sStart"),
+      scenesPerEpisode: num("sShots"), voiceLanguage: val("sVoice"), captionLanguage: val("sCap"),
+      characterDna: val("sDna") || undefined,
+    }) as StoryPlan;
+    renderPlan(plan);
+    $("sMsg").textContent = `✅ ${plan.episodes.length} episodes. Edit anything below, then send to the queue.`;
+    $<HTMLButtonElement>("sQueue").disabled = false;
+  } catch (e) {
+    $("sMsg").textContent = "❌ " + (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+  } finally { btn.disabled = false; }
+};
+
+function renderPlan(p: StoryPlan) {
+  if (!val("sDna")) ($<HTMLTextAreaElement>("sDna")).value = p.character.dna;
+  $("sOut").innerHTML = `<h2>${esc(p.seriesTitle)}</h2><p class="muted">${esc(p.logline)}</p>` + p.episodes.map((ep, ei) => `
+    <div class="ep">
+      <h3>Episode ${ep.number}: ${esc(ep.title)}</h3>
+      <div class="hook">Hook: ${esc(ep.hook)}</div>
+      ${ep.scenes.map((sc, si) => `
+        <div class="shot">
+          <b>Shot ${sc.shot}</b> <span class="muted">${esc(sc.camera)}</span>
+          <label>Picture prompt<textarea rows="2" data-e="${ei}" data-s="${si}" data-f="imagePrompt">${esc(sc.imagePrompt)}</textarea></label>
+          <label>Motion prompt<textarea rows="3" data-e="${ei}" data-s="${si}" data-f="motionPrompt">${esc(sc.motionPrompt)}</textarea></label>
+          <label>Voiceover<textarea rows="1" data-e="${ei}" data-s="${si}" data-f="voiceover">${esc(sc.voiceover)}</textarea></label>
+        </div>`).join("")}
+      <p class="small"><b>Caption:</b> ${esc(ep.caption)}<br>${esc(ep.hashtags.join(" "))}<br><b>YouTube:</b> ${esc(ep.youtubeTitle)}</p>
+    </div>`).join("");
+}
+$("sOut").addEventListener("input", e => {
+  const t = e.target as HTMLTextAreaElement;
+  if (!plan || !t.dataset.f) return;
+  const sc = plan.episodes[Number(t.dataset.e)].scenes[Number(t.dataset.s)] as Record<string, unknown>;
+  sc[t.dataset.f] = t.value;
+});
+$("sQueue").onclick = async () => {
+  if (!plan) return;
+  const jobs = await api.storyToQueue(plan, val("sDna") || undefined);
+  $("sMsg").textContent = `➕ ${jobs.length} shots added to the queue.`;
+};
+
+// ---------- settings ----------
+async function loadSettings() {
+  const s = await api.getSettings();
+  const set = (id: string, v: string | number) => (($<HTMLInputElement>(id)).value = String(v));
+  set("aiProv", s.ai.provider); set("aiGModel", s.ai.geminiModel); set("aiCModel", s.ai.claudeModel);
+  $("gKeySt").textContent = s.ai.hasGeminiKey ? "✅ saved" : "not set";
+  $("cKeySt").textContent = s.ai.hasClaudeKey ? "✅ saved" : "not set";
+  set("outDir", s.outputDir); set("conc", s.queue.concurrency); set("att", s.queue.maxAttempts);
+  set("dMin", s.queue.delayMinMs / 1000); set("dMax", s.queue.delayMaxMs / 1000); set("clipS", s.clipSeconds); set("lic", s.licenseKey);
+}
+$("outPick").onclick = async () => { const d = await api.pickFolder(); if (d) ($<HTMLInputElement>("outDir")).value = d; };
+$("saveSet").onclick = async () => {
+  const patch: Partial<Settings> = {
+    outputDir: val("outDir"), clipSeconds: num("clipS"), licenseKey: val("lic"),
+    queue: { concurrency: num("conc"), maxAttempts: num("att"), delayMinMs: num("dMin") * 1000, delayMaxMs: Math.max(num("dMin"), num("dMax")) * 1000 },
+    ai: { provider: val("aiProv") as Settings["ai"]["provider"], geminiModel: val("aiGModel"), claudeModel: val("aiCModel"), hasGeminiKey: false, hasClaudeKey: false },
+  };
+  await api.setSettings(patch);
+  if (val("gKey")) await api.setKey("gemini", val("gKey"));
+  if (val("cKey")) await api.setKey("claude", val("cKey"));
+  ($<HTMLInputElement>("gKey")).value = ""; ($<HTMLInputElement>("cKey")).value = "";
+  await loadSettings();
+  $("setMsg").textContent = "✅ Saved"; setTimeout(() => ($("setMsg").textContent = ""), 2000);
+};
+
+// ---------- boot ----------
+api.info().then((i: { version: string; machineId: string; templates: { id: string; name: string }[]; license: { plan: string; message: string } }) => {
+  $("sTemplate").innerHTML = i.templates.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join("");
+  $("foot").innerHTML = `v${esc(i.version)} · ${esc(i.license.plan)}<br>Machine ${esc(i.machineId)}`;
+});
+loadSettings();

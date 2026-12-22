@@ -1,0 +1,69 @@
+// Types shared by the main process, the preload bridge and the renderer.
+
+export type JobKind = "text2video" | "frames2video";
+export type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
+
+export interface Job {
+  id: string;
+  project: string;        // output sub-folder, e.g. "BambooZara_S1"
+  name: string;           // file name without extension, e.g. "EP01_S1"
+  kind: JobKind;
+  prompt: string;
+  imagePath?: string;     // first frame for frames2video
+  status: JobStatus;
+  attempts: number;
+  error?: string;
+  outputPath?: string;
+  createdAt: number;
+  startedAt?: number;
+  finishedAt?: number;
+}
+
+export type NewJob = Pick<Job, "project" | "name" | "kind" | "prompt"> & { imagePath?: string };
+
+export interface QueueOptions {
+  concurrency: number;    // prompts running in Flow at the same time
+  maxAttempts: number;    // 1 = no retry
+  delayMinMs: number;     // human-like pause between submissions
+  delayMaxMs: number;
+}
+
+export type AiProvider = "gemini" | "claude";
+
+export interface Settings {
+  outputDir: string;
+  flowUrl: string;
+  selectorsUrl: string;   // remote selector map (fix Flow changes without an app update)
+  queue: QueueOptions;
+  clipSeconds: number;
+  ai: {
+    provider: AiProvider;
+    geminiModel: string;
+    claudeModel: string;
+    hasGeminiKey: boolean;  // keys themselves never leave the main process
+    hasClaudeKey: boolean;
+  };
+  licenseKey: string;
+}
+
+export interface FlowStatus {
+  open: boolean;
+  url: string;
+  loggedIn: boolean | null;   // null = unknown (page still loading)
+  promptReady: boolean;
+  selectorsVersion: string;
+}
+
+export interface StoryRequest {
+  idea: string;               // any language (Khmer or English)
+  template: string;           // id from TEMPLATES
+  episodes: number;           // per request (1-10)
+  startEpisode: number;
+  scenesPerEpisode: number;   // usually 3
+  voiceLanguage: string;      // language Zara speaks in the voiceover
+  captionLanguage: string;
+  characterDna?: string;      // locked character description (Character Lock)
+  previousSummary?: string;   // continuity when generating the next batch
+}
+
+export interface LogLine { t: number; level: "info" | "warn" | "error"; msg: string }

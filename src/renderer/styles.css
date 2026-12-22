@@ -1,0 +1,53 @@
+:root {
+  --bg: #0f1115; --panel: #161a21; --line: #262c36; --text: #e8ebf0; --muted: #8b94a3;
+  --accent: #ffc83c; --ok: #3ccf8e; --bad: #ff6b6b; --run: #5aa9ff;
+  font-family: "Inter", "Noto Sans Khmer", "Khmer OS", system-ui, sans-serif; font-size: 14px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; display: flex; height: 100vh; background: var(--bg); color: var(--text); }
+.nav { width: 220px; background: var(--panel); border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; gap: 4px; }
+.brand { font-size: 17px; padding: 6px 10px 18px; }
+.brand b { color: var(--accent); }
+.tab { text-align: left; background: none; border: 0; color: var(--muted); padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.tab:hover { background: #1d222b; color: var(--text); }
+.tab.active { background: #222935; color: var(--text); }
+.badge { background: var(--accent); color: #111; border-radius: 9px; padding: 0 7px; font-size: 11px; margin-left: 4px; }
+.badge:empty { display: none; }
+.foot { margin-top: auto; color: var(--muted); font-size: 11px; padding: 10px; line-height: 1.5; word-break: break-all; }
+main { flex: 1; overflow: auto; padding: 24px 32px; }
+.panel { display: none; max-width: 1100px; }
+.panel.active { display: block; }
+h1 { font-size: 22px; margin: 0 0 6px; }
+.muted { color: var(--muted); } .small { font-size: 12px; }
+.row { display: flex; gap: 10px; align-items: center; margin: 12px 0; }
+.row.wrap { flex-wrap: wrap; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+input, select, textarea { background: #0b0d11; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; }
+textarea { width: 100%; resize: vertical; }
+input[type=number] { width: 90px; }
+button { background: #232a35; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; font: inherit; }
+button:hover { border-color: #3a4352; }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
+fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+legend { color: var(--accent); padding: 0 6px; }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.card .k { color: var(--muted); font-size: 12px; } .card .v { font-size: 18px; margin-top: 6px; }
+.steps { color: var(--muted); line-height: 1.9; }
+.jobs { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.jobs th, .jobs td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.jobs td.p { color: var(--muted); max-width: 520px; }
+.st { padding: 2px 8px; border-radius: 6px; font-size: 12px; white-space: nowrap; }
+.st.queued { background: #2a2f39; } .st.running { background: #183554; color: var(--run); }
+.st.done { background: #12382a; color: var(--ok); } .st.failed { background: #3d1c1f; color: var(--bad); }
+.st.cancelled { background: #2a2f39; color: var(--muted); }
+.err { color: var(--bad); font-size: 12px; }
+.ep { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 14px 0; }
+.ep h3 { margin: 0 0 4px; } .ep .hook { color: var(--accent); }
+.shot { border-top: 1px dashed var(--line); padding-top: 8px; margin-top: 8px; }
+.shot textarea { font-size: 12px; }
+pre#logBox { background: #0b0d11; border: 1px solid var(--line); border-radius: 10px; padding: 12px; white-space: pre-wrap; font-size: 12px; max-height: 70vh; overflow: auto; }
+details.adder { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+summary { cursor: pointer; color: var(--muted); }

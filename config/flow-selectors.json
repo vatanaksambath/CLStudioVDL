@@ -1,0 +1,17 @@
+{
+  "version": "2026-12-16.1",
+  "flowUrl": "https://labs.google/fx/tools/flow",
+  "promptInput": { "css": ["textarea", "[contenteditable='true'][role='textbox']", "[contenteditable='true']"] },
+  "submitButton": {
+    "ariaLabel": ["create", "generate", "send", "submit"],
+    "text": ["arrow_forward", "create", "generate"],
+    "nearPrompt": true
+  },
+  "newProjectButton": { "text": ["new project", "create project"], "ariaLabel": ["new project"] },
+  "frameUploadInput": { "css": ["input[type='file'][accept*='image']", "input[type='file']"] },
+  "modeMenu": { "text": ["text to video", "frames to video", "ingredients to video"] },
+  "loggedOutMarker": { "text": ["sign in", "log in"], "urlIncludes": ["accounts.google.com", "ServiceLogin"] },
+  "errorMarker": { "text": ["failed to generate", "something went wrong", "couldn't generate", "could not generate", "violates", "try again later"] },
+  "video": { "css": ["video"] },
+  "timeouts": { "readyMs": 60000, "generationMs": 600000, "pollMs": 3000 }
+}
