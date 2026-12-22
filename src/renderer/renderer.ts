@@ -139,6 +139,7 @@ async function loadSettings() {
   set("dMin", s.queue.delayMinMs / 1000); set("dMax", s.queue.delayMaxMs / 1000); set("clipS", s.clipSeconds); set("lic", s.licenseKey);
   const m = s.music;
   set("mvImgModel", m.imageModel); set("mvProv", m.videoProvider); set("mvClip", m.clipSeconds); set("mvMax", m.maxScenes); set("mvConc", m.concurrency);
+  ($<HTMLInputElement>("mvLip")).checked = m.lipSync;
   set("mvKModel", m.klingModel); set("mvKMode", m.klingMode); set("mvKUrl", m.klingBaseUrl); set("mvVeo", m.veoModel);
   $("kaSt").textContent = $("ksSt").textContent = m.hasKlingKeys ? "✅ saved" : "not set";
   set("fbPage", s.facebook.pageId); set("fbVer", s.facebook.graphVersion);
@@ -153,7 +154,7 @@ $("saveSet").onclick = async () => {
     ai: { provider: val("aiProv") as Settings["ai"]["provider"], geminiModel: val("aiGModel"), claudeModel: val("aiCModel"), hasGeminiKey: false, hasClaudeKey: false },
     music: { imageModel: val("mvImgModel") || "auto", videoProvider: val("mvProv") as Settings["music"]["videoProvider"], clipSeconds: num("mvClip"),
       maxScenes: num("mvMax"), concurrency: num("mvConc"), klingModel: val("mvKModel"), klingMode: val("mvKMode") as "std" | "pro",
-      klingBaseUrl: val("mvKUrl"), veoModel: val("mvVeo"), hasKlingKeys: false },
+      klingBaseUrl: val("mvKUrl"), veoModel: val("mvVeo"), lipSync: ($<HTMLInputElement>("mvLip")).checked, hasKlingKeys: false },
     facebook: { pageId: val("fbPage").trim(), graphVersion: val("fbVer").trim() || "v24.0", discloseAi: ($<HTMLInputElement>("fbAi")).checked, hasToken: false },
   };
   await api.setSettings(patch);

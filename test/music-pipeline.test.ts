@@ -92,6 +92,16 @@ test("full pipeline renders a music video with lyrics and posts only after appro
   p = await svc.animate(p.id);
   assert.ok(p.scenes.every(s => s.clipStatus === "done" && s.clip && fs.existsSync(s.clip)), "every scene animated");
 
+  // 4b. a lip-synced singing scene (stand-in clip with a moving counter) plays time-aligned in the render
+  {
+    const sc = p.scenes.find(s => s.end - s.start <= 5.05) ?? p.scenes[0];
+    const lip = path.join(root, "lip.mp4");
+    await ffmpeg(["-f", "lavfi", "-i", "testsrc2=s=720x1280:r=30:d=5", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", lip]);
+    const q = svc.get(p.id);
+    q.scenes = q.scenes.map(s => (s.id === sc.id ? { ...s, sing: true, lipsync: lip, lipsyncStatus: "done" as const } : s));
+    p = svc.save(q);
+  }
+
   // 5. render
   p = await svc.render(p.id, "draft");
   const full = p.outputs.full!, hook = p.outputs.hook!;

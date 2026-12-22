@@ -7,9 +7,9 @@ import type { MusicProject, PostItem, Scene, LyricLine, MusicRenderSettings } fr
 import type { Settings } from "../../shared/types";
 import { writeSong, lyricStats, type SongRequest } from "./songwriter";
 import { analyzePcm, retempo } from "./beats";
-import { decodeAudio } from "./ffmpeg";
+import { decodeAudio, ffmpeg, mediaDuration } from "./ffmpeg";
 import { parseLyrics, spreadLyrics, alignWithGemini, fromLrc, toLrc } from "./lyrics";
-import { planCuts, buildStoryboard, writeScenePrompts } from "./storyboard";
+import { planCuts, buildStoryboard, writeScenePrompts, splitSingScenes } from "./storyboard";
 import { generateImage } from "./images";
 import { KlingProvider, VeoProvider, FlowProvider, KenBurnsProvider, estimateCost, type FlowLike, type VideoProvider } from "./videoProviders";
 import { renderMusicVideo } from "./render";
@@ -79,7 +79,15 @@ export class MusicService {
     if (patch.lyrics) p.lyrics = [...patch.lyrics].sort((a, b) => a.start - b.start);
     if (patch.scenes) {
       const by = new Map(patch.scenes.map(s => [s.id, s]));
-      p.scenes = p.scenes.map(s => { const n = by.get(s.id); return n ? { ...s, imagePrompt: n.imagePrompt, motionPrompt: n.motionPrompt, camera: n.camera } : s; });
+      const maxSing = this.d.settings().music.clipSeconds + 0.05;
+      p.scenes = p.scenes.map(s => {
+        const n = by.get(s.id);
+        if (!n) return s;
+        // singing can be switched on only for scenes that fit in one clip (re-plan splits longer ones)
+        const sing = n.sing === undefined ? s.sing : n.sing && s.end - s.start <= maxSing;
+        return { ...s, imagePrompt: n.imagePrompt, motionPrompt: n.motionPrompt, camera: n.camera, sing,
+          ...(sing !== s.sing ? { lipsyncStatus: sing ? "todo" as const : undefined, lipsync: sing ? s.lipsync : undefined } : {}) };
+      });
     }
     return this.save(p);
   }
@@ -220,18 +228,26 @@ export class MusicService {
       let filled: Scene[] = scenes.map(s => ({ ...s,
         imagePrompt: `${s.section === "chorus" ? "Wide cinematic shot" : "Medium shot"}. ${dna}. ${p.song?.visualConcept ?? ""}. Moment: ${s.lyric || "instrumental mood"}.`,
         motionPrompt: "Slow cinematic camera push-in, gentle natural movement, soft light changes." }));
+      const singing = g.lipSync && g.videoProvider === "kling";
       if (useAi && p.song) {
         this.d.log(`Writing prompts for ${scenes.length} scenes…`);
-        filled = await writeScenePrompts(p.song, filled, p.render.aspect, g.clipSeconds, dna, this.d.settings().ai, this.d.keys());
+        filled = await writeScenePrompts(p.song, filled, p.render.aspect, g.clipSeconds, dna, this.d.settings().ai, this.d.keys(), singing);
+      }
+      let finalShots = shots;
+      if (filled.some(s => s.sing)) {
+        const split = splitSingScenes(filled, shots, g.clipSeconds);
+        filled = split.scenes; finalShots = split.shots;
+        this.d.log(`🎤 ${filled.filter(s => s.sing).length} singing close-ups will be lip-synced to the song.`);
       }
       // keep pictures/clips already made for scenes that still exist
       const old = new Map(p.scenes.map(s => [s.id, s]));
       p.scenes = filled.map(s => {
         const o = old.get(s.id);
-        return o && o.imagePrompt === s.imagePrompt ? { ...s, image: o.image, imageStatus: o.imageStatus, clip: o.clip, clipStatus: o.clipStatus } : s;
+        return o && o.imagePrompt === s.imagePrompt && !s.imageOf && !!o.sing === !!s.sing && o.start === s.start
+          ? { ...s, image: o.image, imageStatus: o.imageStatus, clip: o.clip, clipStatus: o.clipStatus, klingVideoId: o.klingVideoId, lipsync: o.lipsync, lipsyncStatus: o.lipsyncStatus } : s;
       });
-      p.shots = shots;
-      this.d.log(`${shots.length} cuts on the beat, ${p.scenes.length} scenes.`);
+      p.shots = finalShots;
+      this.d.log(`${finalShots.length} cuts on the beat, ${p.scenes.length} scenes.`);
       return this.save(p);
     }
   }
@@ -250,8 +266,20 @@ export class MusicService {
       const key = this.d.keys().geminiKey;
       if (!key) throw new Error("Pictures are made with Gemini: add your Gemini API key in Settings.");
       const p0 = this.get(id);
-      const todo = p0.scenes.filter(s => (sceneIds ? sceneIds.includes(s.id) : true) && (force || sceneIds || s.imageStatus !== "done"));
+      const todo = p0.scenes.filter(s => s.imageOf === undefined && (sceneIds ? sceneIds.includes(s.id) : true) && (force || sceneIds || s.imageStatus !== "done"));
       let done = 0;
+      const shareImages = () => {
+        const p = this.get(id);
+        let changed = false;
+        p.scenes = p.scenes.map(s => {
+          if (s.imageOf === undefined) return s;
+          const src = p.scenes[s.imageOf];
+          if (!src?.image || s.image === src.image) return s;
+          changed = true;
+          return { ...s, image: src.image, imageStatus: src.imageStatus, clip: undefined, clipStatus: "todo", klingVideoId: undefined, lipsync: undefined, lipsyncStatus: undefined };
+        });
+        if (changed) this.save(p);
+      };
       await this.pool(todo, this.d.settings().music.concurrency, signal, async sc => {
         this.mark(id, sc.id, { imageStatus: "working", imageError: undefined });
         try {
@@ -266,6 +294,7 @@ export class MusicService {
         }
         this.progress({ id, stage: "Making pictures", done: ++done, total: todo.length });
       });
+      shareImages();
       return this.get(id);
     });
   }
@@ -295,16 +324,73 @@ export class MusicService {
           const p = this.get(id);
           const s = p.scenes[sc.id];
           const out = path.join(p.dir, "clips", `scene_${String(sc.id + 1).padStart(2, "0")}_${prov.id}_${Date.now() % 100000}.mp4`);
-          await prov.animate({ image: s.image!, prompt: s.motionPrompt || s.imagePrompt, seconds: g.clipSeconds, aspect: p.render.aspect, out, signal, log: m => this.d.log(m) });
-          this.mark(id, sc.id, { clip: out, clipStatus: "done" });
+          let videoId: string | undefined;
+          await prov.animate({ image: s.image!, prompt: s.motionPrompt || s.imagePrompt, seconds: g.clipSeconds, aspect: p.render.aspect, out, signal, log: m => this.d.log(m),
+            sing: !!s.sing, onMeta: m => { videoId = m.videoId; } });
+          this.mark(id, sc.id, { clip: out, clipStatus: "done", klingVideoId: videoId, lipsync: undefined, lipsyncStatus: s.sing ? "todo" : undefined });
         } catch (e) {
           this.mark(id, sc.id, { clipStatus: "failed", clipError: (e as Error).message });
           this.d.log(`Scene ${sc.id + 1} clip: ${(e as Error).message}`, "warn");
         }
         this.progress({ id, stage: `Animating (${prov.id})`, done: ++done, total: todo.length });
       });
+      if (g.lipSync && prov.id === "kling" && this.get(id).scenes.some(s => s.sing && s.klingVideoId && s.lipsyncStatus !== "done")) {
+        this.d.log("🎤 Lip-syncing the singing close-ups…");
+        await this.doLipSync(id, undefined, signal);
+      }
       return this.get(id);
     });
+  }
+
+  // ------------------------------------------------------------ lip-sync
+  /** Optional vocals-only stem (e.g. Suno "Get Stems"). Kling matches the mouth better without the band. */
+  async importVocals(id: string, file: string): Promise<MusicProject> {
+    const p = this.get(id);
+    const d = await mediaDuration(file);
+    if (p.analysis && Math.abs(d - p.analysis.duration) > 3) throw new Error(`The vocals file is ${d.toFixed(0)} s but the song is ${p.analysis.duration.toFixed(0)} s. Use the vocals stem of the same song.`);
+    const dest = path.join(p.dir, `vocals${path.extname(file) || ".mp3"}`);
+    fs.copyFileSync(file, dest);
+    p.vocals = dest;
+    p.scenes = p.scenes.map(s => (s.sing && s.lipsyncStatus === "done" ? { ...s, lipsyncStatus: "todo" } : s));
+    this.d.log("Vocals stem added. Run lip-sync again for a cleaner mouth match.");
+    return this.save(p);
+  }
+
+  async lipSync(id: string, sceneIds?: number[]): Promise<MusicProject> {
+    return this.task(id, "Lip-syncing", signal => this.doLipSync(id, sceneIds, signal));
+  }
+
+  private async doLipSync(id: string, sceneIds: number[] | undefined, signal: AbortSignal): Promise<MusicProject> {
+    const g = this.d.settings().music;
+    const prov = this.provider();
+    if (!(prov instanceof KlingProvider)) throw new Error("Lip-sync works with Kling clips. Choose Kling as the video maker in Settings.");
+    const p0 = this.get(id);
+    if (!p0.audio) throw new Error("Load the song first.");
+    const todo = p0.scenes.filter(s => s.sing && (sceneIds ? sceneIds.includes(s.id) : s.lipsyncStatus !== "done"));
+    const noId = todo.filter(s => !s.klingVideoId);
+    if (noId.length) this.d.log(`${noId.length} singing scene(s) have no Kling clip yet (or the clip was made elsewhere): animate them with Kling first.`, "warn");
+    const ready = todo.filter(s => s.klingVideoId);
+    let done = 0;
+    await this.pool(ready, g.concurrency, signal, async sc => {
+      this.mark(id, sc.id, { lipsyncStatus: "working", lipsyncError: undefined });
+      try {
+        const p = this.get(id);
+        const dir = path.join(p.dir, "lipsync"); fs.mkdirSync(dir, { recursive: true });
+        const tag = `scene_${String(sc.id + 1).padStart(2, "0")}`;
+        const audio = path.join(dir, `${tag}.mp3`);
+        const len = Math.min(sc.end - sc.start, g.clipSeconds - 0.05);
+        // the part of the song sung in this scene (vocals stem if there is one), from the scene start
+        await ffmpeg(["-ss", sc.start.toFixed(3), "-t", len.toFixed(3), "-i", p.vocals ?? p.audio!, "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "128k", audio], { signal });
+        const out = path.join(dir, `${tag}_${Date.now() % 100000}.mp4`);
+        await prov.lipSync({ videoId: sc.klingVideoId!, audio, out, signal, log: m => this.d.log(m) });
+        this.mark(id, sc.id, { lipsync: out, lipsyncStatus: "done" });
+      } catch (e) {
+        this.mark(id, sc.id, { lipsyncStatus: "failed", lipsyncError: (e as Error).message });
+        this.d.log(`Scene ${sc.id + 1} lip-sync: ${(e as Error).message}`, "warn");
+      }
+      this.progress({ id, stage: "Lip-syncing", done: ++done, total: ready.length });
+    });
+    return this.get(id);
   }
 
   private mark(id: string, sceneId: number, patch: Partial<Scene>) {
@@ -321,7 +407,7 @@ export class MusicService {
     fs.copyFileSync(file, dest);
     p.scenes = p.scenes.map(s => (s.id !== sceneId ? s : kind === "image"
       ? { ...s, image: dest, imageStatus: "done", imageError: undefined }
-      : { ...s, clip: dest, clipStatus: "done", clipError: undefined }));
+      : { ...s, clip: dest, clipStatus: "done", clipError: undefined, klingVideoId: undefined, lipsync: undefined, lipsyncStatus: s.sing ? "todo" : undefined }));
     return this.save(p);
   }
 
@@ -376,6 +462,16 @@ export class MusicService {
     return item;
   }
 
+  /** Adds any finished video (e.g. a Video Editor export) to Review. It is posted only after approval. */
+  queueFile(video: string, title: string, caption: string, aspect: string, duration: number, project = "editor"): PostItem {
+    if (!fs.existsSync(video)) throw new Error("Export the video first.");
+    const discl = this.d.settings().facebook.discloseAi;
+    const item: PostItem = { id: randomUUID(), project, kind: "edit", video, title, caption: discl && !/made with ai/i.test(caption) ? `${caption.trim()}\n\n🎬 Made with AI video tools.` : caption, status: "pending", createdAt: Date.now(), aspect, duration };
+    this.savePosts([item, ...this.posts()]);
+    this.d.log(`Added to Review: ${path.basename(video)}. It will be posted only after you approve it.`);
+    return item;
+  }
+
   updatePost(postId: string, patch: Partial<Pick<PostItem, "caption" | "title" | "scheduledAt">>): PostItem[] {
     const items = this.posts().map(x => (x.id === postId && (x.status === "pending" || x.status === "failed") ? { ...x, ...patch } : x));
     this.savePosts(items); return items;
@@ -405,7 +501,9 @@ export class MusicService {
     set({ status: "posting", error: undefined });
     try {
       const p = (() => { try { return this.get(item.project); } catch { return null; } })();
-      const short = (p?.render.aspect ?? "9:16") === "9:16" && (item.kind === "hook" || (p?.analysis?.duration ?? 999) <= 90);
+      const short = item.kind === "edit"
+        ? item.aspect === "9:16" && (item.duration ?? 999) <= 90
+        : (p?.render.aspect ?? "9:16") === "9:16" && (item.kind === "hook" || (p?.analysis?.duration ?? 999) <= 90);
       const r = await this.fb().publish({ file: item.video, caption: item.caption, title: item.title, asReel: short,
         scheduledAt: item.scheduledAt ? new Date(item.scheduledAt) : undefined });
       this.d.log(`✔ ${r.scheduled ? "Scheduled" : "Posted"} on Facebook as a ${r.kind} (id ${r.id}).`);

@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseLyrics, spreadLyrics, cleanTiming, toLrc, fromLrc } from "../src/main/music/lyrics.ts";
-import { planCuts, buildStoryboard } from "../src/main/music/storyboard.ts";
+import { planCuts, buildStoryboard, splitSingScenes } from "../src/main/music/storyboard.ts";
 import { buildAss, hookWindow, frameSize, toSrt } from "../src/main/music/render.ts";
 import { checkSong, lyricStats, SongPlanSchema } from "../src/main/music/songwriter.ts";
 import { KlingProvider, klingJwt } from "../src/main/music/videoProviders.ts";
@@ -159,15 +159,18 @@ test("Kling: valid JWT, create + poll + download", async () => {
     calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined, auth: (init?.headers as Record<string, string> | undefined)?.authorization });
     const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200, headers: { "content-type": "application/json" } });
     if (url.endsWith("/v1/videos/image2video") && init?.method === "POST") return json({ code: 0, data: { task_id: "T1" } });
-    if (url.endsWith("/v1/videos/image2video/T1")) return json({ code: 0, data: ++polls < 2 ? { task_status: "processing" } : { task_status: "succeed", task_result: { videos: [{ url: "https://cdn.example/v.mp4" }] } } });
+    if (url.endsWith("/v1/videos/image2video/T1")) return json({ code: 0, data: ++polls < 2 ? { task_status: "processing" } : { task_status: "succeed", task_result: { videos: [{ id: "VID9", url: "https://cdn.example/v.mp4" }] } } });
+    if (url === "https://cdn.example/v.mp4") return new Response(Buffer.from("MP4DATA"));
     throw new Error("unexpected " + url);
   }) as typeof fetch;
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (u: string) => { assert.equal(u, "https://cdn.example/v.mp4"); return new Response(Buffer.from("MP4DATA")); }) as typeof fetch;
   try {
     const k = new KlingProvider({ accessKey: "AK", secretKey: "SK", baseUrl: "https://api-singapore.klingai.com", model: "kling-v2-1", mode: "pro", fetchImpl: fake, pollMs: 1 });
-    const out = await k.animate({ image: img, prompt: "she smiles", seconds: 10, aspect: "9:16", out: path.join(dir, "o.mp4") });
+    let meta: { videoId?: string } = {};
+    const out = await k.animate({ image: img, prompt: "she smiles", seconds: 10, aspect: "9:16", out: path.join(dir, "o.mp4"), onMeta: m => (meta = m) });
     assert.equal(fs.readFileSync(out, "utf8"), "MP4DATA");
+    assert.equal(meta.videoId, "VID9");
   } finally { globalThis.fetch = realFetch; }
   assert.equal(calls[0].body!.duration, "10");
   assert.equal(calls[0].body!.mode, "pro");
@@ -245,4 +248,56 @@ test("Facebook: long video chunked upload, errors explained", async () => {
 test("US Eastern time helper handles summer and winter time", () => {
   assert.equal(etToUtc(new Date("2026-07-10T12:00:00Z"), 0, 19, 0).toISOString(), "2026-07-10T23:00:00.000Z");  // EDT = UTC-4
   assert.equal(etToUtc(new Date("2026-12-22T12:00:00Z"), 1, 12, 0).toISOString(), "2026-12-23T17:00:00.000Z");  // EST = UTC-5
+});
+
+test("Kling lip-sync: sends the video id and the song slice, polls, downloads", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kling-lip-"));
+  const audio = path.join(dir, "a.mp3"); fs.writeFileSync(audio, Buffer.from("AUDIO"));
+  const calls: { url: string; method?: string; body?: any }[] = [];
+  let polls = 0;
+  const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200, headers: { "content-type": "application/json" } });
+  const fake = (async (url: string, init?: RequestInit) => {
+    calls.push({ url, method: init?.method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    if (url.endsWith("/v1/videos/lip-sync") && init?.method === "POST") return json({ code: 0, data: { task_id: "L1" } });
+    if (url.endsWith("/v1/videos/lip-sync/L1")) return json({ code: 0, data: ++polls < 3 ? { task_status: "processing" } : { task_status: "succeed", task_result: { videos: [{ url: "https://cdn.example/lip.mp4" }] } } });
+    if (url === "https://cdn.example/lip.mp4") return new Response(Buffer.from("LIPSYNCED"));
+    throw new Error("unexpected " + url);
+  }) as typeof fetch;
+  const k = new KlingProvider({ accessKey: "AK", secretKey: "SK", baseUrl: "https://api-singapore.klingai.com/", model: "kling-v2-1", mode: "std", fetchImpl: fake, pollMs: 1 });
+  const out = await k.lipSync({ videoId: "VID9", audio, out: path.join(dir, "lip.mp4") });
+  assert.equal(fs.readFileSync(out, "utf8"), "LIPSYNCED");
+  assert.equal(calls[0].url, "https://api-singapore.klingai.com/v1/videos/lip-sync");
+  assert.deepEqual(calls[0].body, { input: { video_id: "VID9", mode: "audio2video", audio_type: "file", audio_file: Buffer.from("AUDIO").toString("base64") } });
+  assert.equal(polls, 3);
+  const failing = (async (url: string, init?: RequestInit) => init?.method === "POST" ? json({ code: 0, data: { task_id: "L2" } }) : json({ code: 0, data: { task_status: "failed", task_status_msg: "no face detected" } })) as typeof fetch;
+  const k2 = new KlingProvider({ accessKey: "AK", secretKey: "SK", baseUrl: "https://x", model: "m", mode: "std", fetchImpl: failing, pollMs: 1 });
+  await assert.rejects(k2.lipSync({ videoId: "V", audio, out: path.join(dir, "x.mp4") }), /no face detected/);
+});
+
+test("singing scenes are split into clip-sized pieces that share one picture and play time-aligned", () => {
+  const a = analysis(60, 120);
+  const lyr = spreadLyrics(parseLyrics(LYRICS), a);
+  const cuts = planCuts(a, lyr, DEFAULT_RENDER);
+  const { scenes, shots } = buildStoryboard(cuts, lyr, 6, 5);
+  const long = scenes.find(s => s.end - s.start > 11)!;
+  assert.ok(long, "need a scene longer than two clips");
+  const marked = scenes.map(s => ({ ...s, sing: s.id === long.id }));
+  const r = splitSingScenes(marked, shots, 5);
+  // ids are 0..n-1 and every shot points at an existing scene
+  r.scenes.forEach((s, i) => assert.equal(s.id, i));
+  assert.ok(r.shots.every(sh => r.scenes[sh.scene]));
+  const pieces = r.scenes.filter(s => s.sing);
+  assert.ok(pieces.length >= 3);
+  assert.ok(pieces.every(s => s.end - s.start <= 5 + 1e-6), JSON.stringify(pieces.map(s => [s.start, s.end])));
+  assert.equal(pieces[0].imageOf, undefined);
+  assert.ok(pieces.slice(1).every(s => s.imageOf === pieces[0].id));
+  // pieces cover the original scene without gaps
+  assert.equal(pieces[0].start, long.start);
+  assert.ok(Math.abs(pieces[pieces.length - 1].end - long.end) < 1e-6);
+  for (let i = 1; i < pieces.length; i++) assert.ok(Math.abs(pieces[i].start - pieces[i - 1].end) < 1e-6);
+  // shots inside singing pieces are aligned: offset = time since the piece started
+  for (const sh of r.shots.filter(x => r.scenes[x.scene].sing)) assert.ok(Math.abs(sh.offset - (sh.start - r.scenes[sh.scene].start)) < 1e-6);
+  // timeline still covers the whole song with the same total length
+  const total = (xs: { start: number; end: number }[]) => xs.reduce((t, x) => t + x.end - x.start, 0);
+  assert.ok(Math.abs(total(r.shots) - total(shots)) < 1e-6);
 });

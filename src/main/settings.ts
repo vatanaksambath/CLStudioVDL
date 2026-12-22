@@ -17,7 +17,7 @@ const file = () => path.join(app.getPath("userData"), "settings.json");
 
 function defaults(): Stored {
   return {
-    outputDir: path.join(app.getPath("documents"), "FlowAutoStudio"),
+    outputDir: path.join(app.getPath("documents"), "CLStudioVDL"),
     flowUrl: process.env.FAS_FLOW_URL || "https://labs.google/fx/tools/flow",
     selectorsUrl: process.env.FAS_SELECTORS_URL || "",
     queue: { concurrency: 1, maxAttempts: 2, delayMinMs: 4000, delayMaxMs: 9000 },

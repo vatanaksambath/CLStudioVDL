@@ -87,3 +87,5 @@ canvas#mWave { width: 100%; background: #0b0d11; border-radius: 8px; margin-top:
 .st.posted { background: #12382a; color: var(--ok); } .st.rejected { background: #2a2f39; color: var(--muted); }
 input[type=color] { padding: 2px; width: 56px; height: 34px; cursor: pointer; }
 input[type=range] { padding: 0; }
+.scene .sing { background: #3b2a52; color: #e8d7ff; border-radius: 10px; padding: 1px 7px; font-size: 11px; margin-left: 4px; }
+.scene .btns .chk { display: inline-flex; align-items: center; gap: 4px; margin: 0 4px; }

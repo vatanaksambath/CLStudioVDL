@@ -34,7 +34,7 @@ export class FlowDriver {
       webPreferences: { partition: "persist:flow", contextIsolation: true, sandbox: true, backgroundThrottling: false },
     });
     // a normal Chrome user agent, so Google shows the standard sign-in page
-    const ua = this.win.webContents.getUserAgent().replace(/\sElectron\/\S+/, "").replace(/\sflow-auto-studio\/\S+/i, "");
+    const ua = this.win.webContents.getUserAgent().replace(/\sElectron\/\S+/, "").replace(/\s(?:clstudiovdl|flow-auto-studio)\/\S+/i, "");
     this.win.webContents.setUserAgent(ua);
     this.win.webContents.setWindowOpenHandler(({ url }) => {
       // sign-in popups open inside the same window
@@ -214,7 +214,7 @@ export class FlowDriver {
     await this.js(INSTALL_SCRIPT);
     const dump = await this.js<object>(call("dump"));
     const json = path.join(outDir, `flow-inspect-${stamp}.json`);
-    fs.writeFileSync(json, JSON.stringify({ selectorsVersion: this.sel.version, app: "flow-auto-studio", ...dump }, null, 1));
+    fs.writeFileSync(json, JSON.stringify({ selectorsVersion: this.sel.version, app: "clstudiovdl", ...dump }, null, 1));
     const png = path.join(outDir, `flow-inspect-${stamp}.png`);
     fs.writeFileSync(png, (await this.wc.capturePage()).toPNG());
     return { json, png };

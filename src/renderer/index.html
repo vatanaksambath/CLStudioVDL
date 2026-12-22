@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:; media-src 'self' file:;" />
-  <title>Flow Auto Studio</title>
+  <title>CLStudioVDL</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <aside class="nav">
-    <div class="brand">🎬 <b>Flow Auto</b> Studio</div>
+    <div class="brand">🎬 <b>CLStudio</b>VDL</div>
     <button class="tab active" data-tab="flow">① Flow account</button>
     <button class="tab" data-tab="story">② Story Studio</button>
     <button class="tab" data-tab="queue">③ Batch queue <span id="qbadge" class="badge"></span></button>
@@ -190,6 +190,8 @@
           <button id="mPlanQuick">Plan (quick, no AI)</button>
           <button id="mImgAll">🖼 Make all pictures</button>
           <button id="mAnimAll">🎞 Animate all</button>
+          <button id="mLipAll" title="Kling matches the mouth of the singing close-ups to the song">🎤 Lip-sync singing scenes</button>
+          <button id="mVocals" title="Suno: ⋯ → Get Stems → Vocals. Cleaner mouth match.">＋ Vocals stem (optional)</button>
           <span id="mCost" class="muted small"></span>
         </div>
         <div id="mScenes" class="scenes"></div>
@@ -271,6 +273,7 @@
           <div class="row"><label>Clip length (s) <input id="mvClip" type="number" min="4" max="10" /></label>
             <label>Max scenes <input id="mvMax" type="number" min="1" max="80" /></label>
             <label>At the same time <input id="mvConc" type="number" min="1" max="4" /></label></div>
+          <label class="chk"><input id="mvLip" type="checkbox" /> 🎤 Lip-sync: singing close-ups where the character sings with the song (Kling only)</label>
           <label>Kling model <input id="mvKModel" /></label>
           <div class="row"><label>Kling mode <select id="mvKMode"><option value="std">Standard</option><option value="pro">Pro</option></select></label>
             <label class="grow">Kling API address <input id="mvKUrl" /></label></div>

@@ -1,7 +1,7 @@
 {
-  "name": "flow-auto-studio",
+  "name": "clstudiovdl",
   "version": "0.1.0",
-  "description": "Batch video generation for Google Flow with AI story writing",
+  "description": "CLStudioVDL: AI video studio. Google Flow automation, AI music videos, video editor with a built-in Claude assistant.",
   "main": "dist/main.js",
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -26,11 +26,11 @@
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
   },
-  "productName": "Flow Auto Studio",
+  "productName": "CLStudioVDL",
   "private": true,
   "build": {
-    "appId": "com.flowautostudio.app",
-    "productName": "Flow Auto Studio",
+    "appId": "com.clstudiovdl.app",
+    "productName": "CLStudioVDL",
     "directories": {
       "output": "release"
     },

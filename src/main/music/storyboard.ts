@@ -90,7 +90,8 @@ const ScenePromptsSchema = z.object({
     id: z.number().int(),
     camera: z.string().describe("Camera framing and movement, different from the previous scene."),
     imagePrompt: z.string().describe("Picture prompt for the first frame. Starts with the framing. Includes the character DNA word for word when the character is in the shot."),
-    motionPrompt: z.string().describe("What moves during the clip (character action, camera move, light, weather). One continuous shot, no cuts, no text, no singing lip-sync."),
+    motionPrompt: z.string().describe("What moves during the clip (character action, camera move, light, weather). One continuous shot, no cuts, no text."),
+    sing: z.boolean().describe("true when the character sings this lyric to the camera in this scene (face clearly visible); false otherwise."),
   })),
 });
 
@@ -100,11 +101,13 @@ Rules:
 - The main character looks EXACTLY the same in every scene: copy the character DNA word for word into every imagePrompt where she/he appears.
 - Vary framing: wide, medium, close-up, detail shots, drone. Never the same framing twice in a row.
 - Choruses: bigger, brighter, more movement. Verses: intimate, story details. Bridge: a change of place or light.
-- motionPrompt describes one continuous shot that fits the clip length: a clear action and a camera move. No cuts, no on-screen text, no lip-sync singing (the music is added later).
+- motionPrompt describes one continuous shot that fits the clip length: a clear action and a camera move. No cuts, no on-screen text.
+- Singing scenes (when SINGING is on): set sing=true on about one scene in three where the character sings the lyric to the camera, mostly chorus and hook lines, never instrumental parts. A singing scene is a medium close-up or close-up, face toward the camera and well lit, mouth clearly visible and not covered (no hands, hair, microphone or objects in front of it). Its motionPrompt says she/he sings the line with feeling, natural mouth and jaw movement, small head movement, slow camera push-in. The mouth is matched to the song afterwards, so do not describe the words. All other scenes: sing=false, the character does not talk or sing.
 - No real people, celebrities, brands, logos, violence or sexual content. Vertical or horizontal framing as requested.`;
 
-export function scenePromptInput(song: SongPlan, scenes: Scene[], aspect: string, clipSeconds: number, dna: string): string {
+export function scenePromptInput(song: SongPlan, scenes: Scene[], aspect: string, clipSeconds: number, dna: string, singing = false): string {
   return [
+    `SINGING: ${singing ? "on (mark singing close-ups with sing=true)" : "off (sing=false for every scene)"}`,
     `SONG: "${song.title}" (${song.genre}). ${song.concept}`,
     `VISUAL CONCEPT: ${song.visualConcept}`,
     `CHARACTER: ${song.character.name}. DNA: ${dna}`,
@@ -118,8 +121,9 @@ export async function writeScenePrompts(
   song: SongPlan, scenes: Scene[], aspect: string, clipSeconds: number, dna: string,
   ai: { provider: "gemini" | "claude"; geminiModel: string; claudeModel: string },
   keys: { geminiKey?: string; claudeKey?: string },
+  singing = false,
 ): Promise<Scene[]> {
-  const input = scenePromptInput(song, scenes, aspect, clipSeconds, dna);
+  const input = scenePromptInput(song, scenes, aspect, clipSeconds, dna, singing);
   let out: z.infer<typeof ScenePromptsSchema>;
   if (ai.provider === "claude") {
     if (!keys.claudeKey) throw new Error("Add your Claude API key in Settings.");
@@ -147,6 +151,46 @@ export async function writeScenePrompts(
   const by = new Map(out.scenes.map(s => [s.id, s]));
   return scenes.map(s => {
     const p = by.get(s.id);
-    return p ? { ...s, camera: p.camera, imagePrompt: p.imagePrompt, motionPrompt: p.motionPrompt } : s;
+    return p ? { ...s, camera: p.camera, imagePrompt: p.imagePrompt, motionPrompt: p.motionPrompt, sing: singing && p.sing && !!s.lyric } : s;
   });
+}
+
+/**
+ * Lip-sync needs each singing scene to be ONE generated clip that covers its part of the song in real time.
+ * Singing scenes longer than a clip are split into clip-sized pieces (at shot boundaries where possible) that
+ * re-use the first piece's picture. Shots inside singing scenes play the clip time-aligned (offset = time into the scene).
+ * Scene ids are renumbered 0..n-1 (ids are array indexes elsewhere).
+ */
+export function splitSingScenes(scenes: Scene[], shots: Shot[], clipSeconds: number): { scenes: Scene[]; shots: Shot[] } {
+  const max = Math.max(1, clipSeconds - 0.05);
+  const outScenes: Scene[] = [];
+  const outShots: Shot[] = [];
+  for (const sc of scenes) {
+    const own = shots.filter(s => s.scene === sc.id).sort((a, b) => a.start - b.start);
+    if (!sc.sing) {
+      const id = outScenes.length;
+      outScenes.push({ ...sc, id });
+      for (const sh of own) outShots.push({ ...sh, scene: id });
+      continue;
+    }
+    // cut long shots at clip length, then group shots into pieces no longer than a clip
+    const pieces: Shot[] = [];
+    for (const sh of own) {
+      for (let t = sh.start; t < sh.end - 0.01; t += max) pieces.push({ ...sh, start: r3(t), end: r3(Math.min(sh.end, t + max)), punch: sh.punch && t === sh.start });
+    }
+    let first = -1, chunkStart = -1;
+    for (const sh of pieces) {
+      if (chunkStart < 0 || sh.end - chunkStart > max + 1e-6) {
+        const id = outScenes.length;
+        chunkStart = sh.start;
+        outScenes.push({ ...sc, id, start: sh.start, end: sh.end, ...(first >= 0 ? { imageOf: first, image: undefined, imageStatus: "todo" as const } : {}), clip: undefined, clipStatus: "todo", klingVideoId: undefined, lipsync: undefined, lipsyncStatus: undefined });
+        if (first < 0) first = id;
+      }
+      const cur = outScenes[outScenes.length - 1];
+      cur.end = sh.end;
+      outShots.push({ ...sh, scene: cur.id, offset: r3(sh.start - cur.start) });
+    }
+    if (!pieces.length) { const id = outScenes.length; outScenes.push({ ...sc, id }); }
+  }
+  return { scenes: outScenes, shots: outShots };
 }

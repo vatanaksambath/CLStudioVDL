@@ -6,7 +6,12 @@ import { GoogleGenAI } from "@google/genai";
 import { ffmpeg } from "./ffmpeg";
 import type { Aspect, VideoProviderId } from "../../shared/music";
 
-export interface AnimateJob { image: string; prompt: string; seconds: number; aspect: Aspect; out: string; signal?: AbortSignal; log?: (m: string) => void }
+export interface AnimateJob {
+  image: string; prompt: string; seconds: number; aspect: Aspect; out: string; signal?: AbortSignal; log?: (m: string) => void;
+  sing?: boolean;                                   // the character sings to camera (mouth movement allowed)
+  onMeta?: (m: { videoId?: string }) => void;       // Kling's id of the made video (needed for lip-sync)
+}
+export interface LipSyncJob { videoId: string; audio: string; out: string; signal?: AbortSignal; log?: (m: string) => void }
 export interface VideoProvider { id: VideoProviderId; animate(job: AnimateJob): Promise<string> }
 
 const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((res, rej) => {
@@ -14,8 +19,8 @@ const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((res, rej)
   signal?.addEventListener("abort", () => { clearTimeout(t); rej(new Error("cancelled")); }, { once: true });
 });
 
-async function downloadTo(url: string, out: string, signal?: AbortSignal): Promise<string> {
-  const r = await fetch(url, { signal });
+async function downloadTo(url: string, out: string, signal?: AbortSignal, f: typeof fetch = fetch): Promise<string> {
+  const r = await f(url, { signal });
   if (!r.ok) throw new Error(`Download failed: HTTP ${r.status}`);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, Buffer.from(await r.arrayBuffer()));
@@ -56,7 +61,7 @@ export class KlingProvider implements VideoProvider {
       duration: job.seconds >= 8 ? "10" : "5",
       image: fs.readFileSync(job.image).toString("base64"),
       prompt: job.prompt.slice(0, 2400),
-      negative_prompt: "text, subtitles, watermark, logo, distorted face, extra fingers, morphing, flicker, lip-sync",
+      negative_prompt: `text, subtitles, watermark, logo, distorted face, extra fingers, morphing, flicker${job.sing ? ", closed mouth, frozen face" : ", talking, singing"}`,
       cfg_scale: 0.5,
     }, job.signal);
     const id = String(created.task_id ?? "");
@@ -66,18 +71,51 @@ export class KlingProvider implements VideoProvider {
     while (Date.now() < deadline) {
       await sleep(this.o.pollMs ?? 8000, job.signal);
       const d = await this.call("GET", `/v1/videos/image2video/${id}`, undefined, job.signal) as {
-        task_status?: string; task_status_msg?: string; task_result?: { videos?: { url: string }[] };
+        task_status?: string; task_status_msg?: string; task_result?: { videos?: { id?: string; url: string }[] };
       };
       if (d.task_status === "succeed") {
-        const url = d.task_result?.videos?.[0]?.url;
-        if (!url) throw new Error("Kling finished without a video URL.");
-        return downloadTo(url, job.out, job.signal);
+        const v = d.task_result?.videos?.[0];
+        if (!v?.url) throw new Error("Kling finished without a video URL.");
+        job.onMeta?.({ videoId: v.id });
+        return downloadTo(v.url, job.out, job.signal, this.o.fetchImpl);
       }
       if (d.task_status === "failed") throw new Error(`Kling failed: ${d.task_status_msg ?? "unknown reason"}`);
     }
     throw new Error("Kling took longer than 20 minutes.");
   }
+
+  /**
+   * Lip-sync: Kling re-animates the mouth of a video it made (by video id) to match an audio file.
+   * Endpoint and fields follow Kling's lip-sync API as documented when this was written
+   * (POST /v1/videos/lip-sync, input.mode "audio2video", audio_type "file"); not checked against a live account.
+   * The audio must not be longer than the video. Works only on videos made by Kling (it needs the video id).
+   */
+  async lipSync(job: LipSyncJob): Promise<string> {
+    if (!this.o.accessKey || !this.o.secretKey) throw new Error("Add your Kling Access Key and Secret Key in Settings.");
+    const created = await this.call("POST", LIPSYNC_PATH, {
+      input: { video_id: job.videoId, mode: "audio2video", audio_type: "file", audio_file: fs.readFileSync(job.audio).toString("base64") },
+    }, job.signal);
+    const id = String(created.task_id ?? "");
+    if (!id) throw new Error("Kling lip-sync did not return a task id.");
+    job.log?.(`Kling lip-sync task ${id} started`);
+    const deadline = Date.now() + 20 * 60_000;
+    while (Date.now() < deadline) {
+      await sleep(this.o.pollMs ?? 8000, job.signal);
+      const d = await this.call("GET", `${LIPSYNC_PATH}/${id}`, undefined, job.signal) as {
+        task_status?: string; task_status_msg?: string; task_result?: { videos?: { url: string }[] };
+      };
+      if (d.task_status === "succeed") {
+        const url = d.task_result?.videos?.[0]?.url;
+        if (!url) throw new Error("Kling lip-sync finished without a video URL.");
+        return downloadTo(url, job.out, job.signal, this.o.fetchImpl);
+      }
+      if (d.task_status === "failed") throw new Error(`Kling lip-sync failed: ${d.task_status_msg ?? "unknown reason"}`);
+    }
+    throw new Error("Kling lip-sync took longer than 20 minutes.");
+  }
 }
+
+export const LIPSYNC_PATH = "/v1/videos/lip-sync";
 
 // ---------------- Veo (Gemini API) ----------------
 export class VeoProvider implements VideoProvider {

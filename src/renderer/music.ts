@@ -12,6 +12,7 @@ const mmss = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStar
 const parseT = (s: string) => { const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)$/.exec(s.trim()); return m ? Number(m[1] ?? 0) * 60 + Number(m[2]) : NaN; };
 
 let cur: MusicProject | null = null;
+let settingsCache: Awaited<ReturnType<Api["getSettings"]>> | null = null;
 let busy = false;
 let lyr: LyricLine[] = [];
 
@@ -248,15 +249,20 @@ function showScenes() {
   $("mRefs").innerHTML = p.characterRefs.map(f => `<img src="${fileUrl(f, false)}" title="Click to remove" data-ref="${esc(f)}" />`).join("") || `<span class="muted small">none (the picture prompt describes her)</span>`;
   const shape = p.render.aspect === "16:9" ? "wide" : p.render.aspect === "1:1" ? "square" : "";
   const st = (s: Scene["imageStatus"], err?: string) => s === "working" ? "⏳" : s === "failed" ? `❌ <span class="err">${esc(err ?? "")}</span>` : s === "done" ? "✅" : "";
+  const maxSing = (settingsCache?.music.clipSeconds ?? 5) + 0.05;
   const prev = new Map<string, string>();
   document.querySelectorAll<HTMLTextAreaElement>("#mScenes textarea").forEach(t => prev.set(`${t.dataset.s}:${t.dataset.f}`, t.value));
   $("mScenes").innerHTML = p.scenes.map(s => `
     <div class="scene ${shape}" data-s="${s.id}">
-      <div><b>Scene ${s.id + 1}</b> <span class="sec ${s.section}">${s.section}</span> <span class="muted small">${mmss(s.start)}–${mmss(s.end)}</span></div>
+      <div><b>Scene ${s.id + 1}</b> <span class="sec ${s.section}">${s.section}</span> <span class="muted small">${mmss(s.start)}–${mmss(s.end)}</span>
+        ${s.sing ? `<span class="sing" title="She sings this part to camera; lip-synced to the song">🎤 sings ${s.lipsyncStatus === "done" ? "✅" : s.lipsyncStatus === "working" ? "⏳" : s.lipsyncStatus === "failed" ? "❌" : ""}</span>` : ""}
+        ${s.imageOf !== undefined ? `<span class="muted small">(same picture as scene ${s.imageOf + 1})</span>` : ""}</div>
+      ${s.lipsyncStatus === "failed" ? `<div class="small err">Lip-sync: ${esc(s.lipsyncError ?? "")}</div>` : ""}
       <div class="small muted">${esc(s.lyric || "(instrumental)")}</div>
       <div class="media">
         ${s.image ? `<img src="${fileUrl(s.image)}" />` : `<div class="ph">picture ${st(s.imageStatus, s.imageError) || "not made"}</div>`}
-        ${s.clip ? `<video src="${fileUrl(s.clip)}" muted loop playsinline></video>` : `<div class="ph">clip ${st(s.clipStatus, s.clipError) || "not made"}</div>`}
+        ${s.lipsync ? `<video src="${fileUrl(s.lipsync)}" loop playsinline title="lip-synced (hover to play with sound)"></video>`
+          : s.clip ? `<video src="${fileUrl(s.clip)}" muted loop playsinline></video>` : `<div class="ph">clip ${st(s.clipStatus, s.clipError) || "not made"}</div>`}
       </div>
       <div class="small">${s.image ? `Picture ${st(s.imageStatus, s.imageError)}` : ""} ${s.clip ? `Clip ${st(s.clipStatus, s.clipError)}` : ""}</div>
       <label>Picture prompt<textarea rows="3" data-s="${s.id}" data-f="imagePrompt">${esc(prev.get(`${s.id}:imagePrompt`) ?? s.imagePrompt)}</textarea></label>
@@ -266,6 +272,9 @@ function showScenes() {
         <button data-act="anim" ${s.image ? "" : "disabled"}>🎞 ${s.clip ? "Redo" : "Animate"}</button>
         <button data-act="ownImg">Use my picture</button>
         <button data-act="ownClip">Use my clip</button>
+        <label class="chk small" title="${s.end - s.start > maxSing ? "Too long for one clip: turn on Lip-sync in Settings and re-plan to split it" : "Close-up where she sings this part"}">
+          <input type="checkbox" data-sing="${s.id}" ${s.sing ? "checked" : ""} ${s.end - s.start > maxSing && !s.sing ? "disabled" : ""} /> 🎤 sings</label>
+        ${s.sing && s.clip ? `<button data-act="lip">🎤 ${s.lipsync ? "Redo" : ""} lip-sync</button>` : ""}
       </div>
     </div>`).join("");
   if (p.scenes.length) api.music.estimate(p.id).then(t => ($("mCost").textContent = t));
@@ -289,6 +298,13 @@ $("mScenes").addEventListener("click", async e => {
   if (b.dataset.act === "anim") await run("Animate", () => api.music.animate(cur!.id, [id], true));
   if (b.dataset.act === "ownImg") { const f = await api.pickImage(); if (f) await run("Picture", () => api.music.sceneMedia(cur!.id, id, "image", f)); }
   if (b.dataset.act === "ownClip") { const f = await api.pickVideo(); if (f) await run("Clip", () => api.music.sceneMedia(cur!.id, id, "clip", f)); }
+  if (b.dataset.act === "lip") await run("Lip-sync", () => api.music.lipSync(cur!.id, [id]));
+});
+$("mScenes").addEventListener("change", async e => {
+  const c = (e.target as HTMLElement).closest<HTMLInputElement>("input[data-sing]");
+  if (!c || !cur) return;
+  const sc = cur.scenes[Number(c.dataset.sing)];
+  cur = await api.music.patch(cur.id, { scenes: [{ ...sc, sing: c.checked }] });
 });
 $("mScenes").addEventListener("mouseover", e => { const v = (e.target as HTMLElement).closest("video"); if (v) void v.play(); });
 $("mScenes").addEventListener("mouseout", e => { const v = (e.target as HTMLElement).closest("video"); if (v) v.pause(); });
@@ -301,6 +317,13 @@ $("mPlanAi").onclick = () => cur && run("Plan scenes", async () => {
   if (cur!.scenes.some(s => s.image) && !confirm("Re-plan the scenes? Pictures stay only for scenes whose prompt does not change.")) return;
   await api.music.plan(cur!.id, true);
 });
+$("mLipAll").onclick = () => cur && run("Lip-sync", async () => {
+  const n = cur!.scenes.filter(s => s.sing && s.lipsyncStatus !== "done").length;
+  if (!n) { alert("No singing scenes waiting. Tick 🎤 sings on close-up scenes, or turn on Lip-sync in Settings and re-plan."); return; }
+  if (!confirm(`Lip-sync ${n} singing scene(s) with Kling? Each one is a paid Kling task.`)) return;
+  await api.music.lipSync(cur!.id);
+});
+$("mVocals").onclick = async () => { const f = await api.pickAudio(); if (f && cur) await run("Vocals", () => api.music.importVocals(cur!.id, f)); };
 $("mPlanQuick").onclick = () => cur && run("Plan scenes", () => api.music.plan(cur!.id, false));
 $("mImgAll").onclick = () => cur && run("Pictures", async () => { await saveScenePrompts(); await api.music.images(cur!.id); });
 $("mAnimAll").onclick = () => cur && run("Animate", async () => {
@@ -422,6 +445,8 @@ api.posts.onChange(renderPosts);
 
 // ------------------------------------------------------------ boot
 export async function initMusic() {
+  settingsCache = await api.getSettings().catch(() => null);
+  window.addEventListener("focus", async () => { settingsCache = await api.getSettings().catch(() => settingsCache); });
   times = await api.posts.times().catch(() => []);
   renderPosts(await api.posts.list());
   await refreshList();

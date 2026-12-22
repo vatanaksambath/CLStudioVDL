@@ -41,7 +41,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"   # unsigned builds until we buy code-signing certificates
       - uses: actions/upload-artifact@v4
         with:
-          name: FlowAutoStudio-${{ matrix.os }}
+          name: CLStudioVDL-${{ matrix.os }}
           path: |
             release/*.exe
             release/*.dmg

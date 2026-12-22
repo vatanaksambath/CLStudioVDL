@@ -3,7 +3,8 @@ import { build } from "esbuild";
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 
-const files = fs.readdirSync("test").filter(f => f.endsWith(".test.ts")).map(f => `test/${f}`);
+const only = process.argv.slice(2);   // npm test -- editor   runs only test/editor.test.ts
+const files = fs.readdirSync("test").filter(f => f.endsWith(".test.ts") && (!only.length || only.some(o => f.includes(o)))).map(f => `test/${f}`);
 fs.rmSync(".test-build", { recursive: true, force: true });
 await build({ entryPoints: files, outdir: ".test-build", bundle: true, platform: "node", format: "esm", target: "node20",
   packages: "external", outExtension: { ".js": ".mjs" }, logLevel: "warning",

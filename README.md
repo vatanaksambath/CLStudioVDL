@@ -1,4 +1,4 @@
-# Flow Auto Studio
+# CLStudioVDL
 
 Desktop app (Electron) that turns one idea into a batch of videos in **Google Flow**, using the user's **own** Google AI Pro/Ultra account:
 

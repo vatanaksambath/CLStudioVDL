@@ -18,7 +18,7 @@ export async function verifyLicense(key: string, serverUrl = process.env.FAS_LIC
   try {
     const r = await fetch(`${serverUrl.replace(/\/$/, "")}/v1/activate`, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ key, machineId: id, app: "flow-auto-studio" }),
+      body: JSON.stringify({ key, machineId: id, app: "clstudiovdl" }),
       signal: AbortSignal.timeout(10000),
     });
     const j = await r.json() as Partial<LicenseState>;

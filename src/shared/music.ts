@@ -45,6 +45,10 @@ export interface Scene {
   motionPrompt: string;
   image?: string; imageStatus: AssetStatus; imageError?: string;
   clip?: string; clipStatus: AssetStatus; clipError?: string;
+  sing?: boolean;              // close-up where the character sings this part to camera (lip-synced)
+  imageOf?: number;            // re-uses the picture of this scene (long singing parts split into clip-sized pieces)
+  klingVideoId?: string;       // id of the clip at Kling (needed for lip-sync)
+  lipsync?: string; lipsyncStatus?: AssetStatus; lipsyncError?: string;
 }
 
 export interface Shot { start: number; end: number; scene: number; offset: number; punch: boolean }
@@ -80,13 +84,16 @@ export interface MusicGenSettings {
   clipSeconds: number;         // 5 or 10 for Kling, 4-8 for Veo
   maxScenes: number;           // unique pictures/clips (cost control)
   concurrency: number;
+  lipSync: boolean;            // singing close-ups: AI marks them, Kling lip-syncs them to the song
 }
 
 export interface PostItem {
   id: string;
   project: string;
-  kind: "full" | "hook";
+  kind: "full" | "hook" | "edit";
   video: string;
+  aspect?: string;             // edits from the Video Editor carry their own shape/length
+  duration?: number;
   title: string;
   caption: string;
   status: "pending" | "posting" | "posted" | "rejected" | "failed";
@@ -103,6 +110,7 @@ export interface MusicProject {
   idea: string;
   song?: SongPlan;
   audio?: string;              // copied into the project folder
+  vocals?: string;             // optional vocals-only stem (from Suno "Get Stems"): better lip-sync
   analysis?: AudioAnalysis;
   lyrics?: LyricLine[];
   scenes: Scene[];
@@ -123,5 +131,5 @@ export const DEFAULT_RENDER: MusicRenderSettings = {
 export const DEFAULT_GEN: MusicGenSettings = {
   imageModel: "auto", videoProvider: "kling", klingModel: "kling-v2-1", klingMode: "std",
   klingBaseUrl: "https://api-singapore.klingai.com", veoModel: "veo-3.1-fast-generate-preview",
-  clipSeconds: 5, maxScenes: 24, concurrency: 2,
+  clipSeconds: 5, maxScenes: 24, concurrency: 2, lipSync: true,
 };

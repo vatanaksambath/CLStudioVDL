@@ -163,7 +163,12 @@ export async function renderMusicVideo(inp: RenderInput): Promise<RenderOutput> 
     const post = [GRADES[r.grade], sh.punch ? `eq=brightness='0.22*max(0,1-t/0.18)':eval=frame` : ""].filter(Boolean).join(",");
     const fit = `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1`;
     let args: string[];
-    if (sc?.clip && fs.existsSync(sc.clip)) {
+    const lip = sc?.sing && sc.lipsync && fs.existsSync(sc.lipsync) ? sc.lipsync : undefined;
+    if (lip) {
+      // lip-synced singing: play in real time, aligned with the song (offset = time since the scene started)
+      const off = Math.max(0, sh.start - sc!.start);
+      args = ["-ss", off.toFixed(3), "-i", lip, "-an", "-vf", [`tpad=stop=-1:stop_mode=clone`, `fps=${fps}`, fit, post].filter(Boolean).join(",")];
+    } else if (sc?.clip && fs.existsSync(sc.clip)) {
       let cl = clipLen.get(sc.clip);
       if (cl === undefined) { cl = await mediaDuration(sc.clip).catch(() => 5); clipLen.set(sc.clip, cl); }
       const avail = Math.max(0.5, cl - sh.offset);

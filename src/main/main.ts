@@ -40,7 +40,7 @@ async function runJob(job: Job, signal: AbortSignal): Promise<string> {
 
 function createUi(): void {
   ui = new BrowserWindow({
-    width: 1220, height: 820, minWidth: 980, minHeight: 640, title: "Flow Auto Studio",
+    width: 1220, height: 820, minWidth: 980, minHeight: 640, title: "CLStudioVDL",
     backgroundColor: "#0f1115",
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true },
   });
@@ -138,6 +138,8 @@ function registerIpc(): void {
   ipcMain.handle("music:plan", (_e, id: string, ai: boolean) => music.planStoryboard(id, ai));
   ipcMain.handle("music:images", (_e, id: string, ids?: number[], force?: boolean) => music.generateImages(id, ids, force));
   ipcMain.handle("music:animate", (_e, id: string, ids?: number[], force?: boolean) => music.animate(id, ids, force));
+  ipcMain.handle("music:lipSync", (_e, id: string, ids?: number[]) => music.lipSync(id, ids));
+  ipcMain.handle("music:importVocals", (_e, id: string, file: string) => music.importVocals(id, file));
   ipcMain.handle("music:sceneMedia", (_e, id: string, scene: number, kind: "image" | "clip", file: string) => music.setSceneMedia(id, scene, kind, file));
   ipcMain.handle("music:estimate", (_e, id: string) => music.estimate(id));
   ipcMain.handle("music:render", (_e, id: string, q: "draft" | "final") => music.render(id, q));
