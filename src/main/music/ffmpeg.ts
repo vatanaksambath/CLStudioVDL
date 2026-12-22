@@ -17,12 +17,12 @@ export function ffmpegPath(): string {
   return (cached = "ffmpeg");
 }
 
-export interface RunOpts { signal?: AbortSignal; onProgress?: (sec: number) => void }
+export interface RunOpts { signal?: AbortSignal; onProgress?: (sec: number) => void; cwd?: string }
 
 /** Runs ffmpeg; rejects with the last lines of stderr on failure. */
 export function ffmpeg(args: string[], opts: RunOpts = {}): Promise<void> {
   return new Promise((resolve, reject) => {
-    const p = spawn(ffmpegPath(), ["-hide_banner", "-y", ...args], { stdio: ["ignore", "ignore", "pipe"] });
+    const p = spawn(ffmpegPath(), ["-hide_banner", "-y", ...args], { stdio: ["ignore", "ignore", "pipe"], cwd: opts.cwd });
     let err = "";
     p.stderr.on("data", (d: Buffer) => {
       const s = d.toString(); err = (err + s).slice(-4000);

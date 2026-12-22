@@ -1,4 +1,5 @@
 // Types shared by the main process, the preload bridge and the renderer.
+import type { MusicGenSettings, MusicRenderSettings } from "./music";
 
 export type JobKind = "text2video" | "frames2video";
 export type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
@@ -44,7 +45,12 @@ export interface Settings {
     hasClaudeKey: boolean;
   };
   licenseKey: string;
+  music: MusicGenSettings & { hasKlingKeys: boolean };
+  musicRender: MusicRenderSettings;      // defaults for new music projects
+  facebook: { pageId: string; graphVersion: string; discloseAi: boolean; hasToken: boolean };
 }
+
+export type SecretName = "gemini" | "claude" | "klingAccess" | "klingSecret" | "facebook";
 
 export interface FlowStatus {
   open: boolean;

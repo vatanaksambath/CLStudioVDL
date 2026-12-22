@@ -8,7 +8,7 @@ fs.mkdirSync("dist/renderer", { recursive: true });
 
 const common = { bundle: true, sourcemap: true, target: "es2022", logLevel: "info", minifyWhitespace: !watch };
 await Promise.all([
-  build({ ...common, entryPoints: ["src/main/main.ts"], outfile: "dist/main.js", platform: "node", format: "cjs", external: ["electron"] }),
+  build({ ...common, entryPoints: ["src/main/main.ts"], outfile: "dist/main.js", platform: "node", format: "cjs", external: ["electron", "ffmpeg-static"] }),
   build({ ...common, entryPoints: ["src/preload/preload.ts"], outfile: "dist/preload.js", platform: "node", format: "cjs", external: ["electron"] }),
   build({ ...common, entryPoints: ["src/renderer/renderer.ts"], outfile: "dist/renderer/renderer.js", platform: "browser", format: "iife" }),
 ]);

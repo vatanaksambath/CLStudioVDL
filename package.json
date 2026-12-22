@@ -35,6 +35,7 @@
     },
     "files": [
       "dist/**",
+      "assets/**",
       "package.json"
     ],
     "asar": true,
@@ -62,6 +63,9 @@
       "target": [
         "AppImage"
       ]
-    }
+    },
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**"
+    ]
   }
 }

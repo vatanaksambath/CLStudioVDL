@@ -3,11 +3,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { app, safeStorage } from "electron";
-import type { Settings } from "../shared/types";
+import type { SecretName, Settings } from "../shared/types";
+import { DEFAULT_GEN, DEFAULT_RENDER } from "../shared/music";
 
-type Stored = Omit<Settings, "ai"> & {
+type Stored = Omit<Settings, "ai" | "music" | "facebook"> & {
   ai: Omit<Settings["ai"], "hasGeminiKey" | "hasClaudeKey">;
-  secrets: { gemini?: string; claude?: string };  // base64 of encrypted bytes
+  music: Omit<Settings["music"], "hasKlingKeys">;
+  facebook: Omit<Settings["facebook"], "hasToken">;
+  secrets: Partial<Record<SecretName, string>>;  // base64 of encrypted bytes
 };
 
 const file = () => path.join(app.getPath("userData"), "settings.json");
@@ -21,6 +24,9 @@ function defaults(): Stored {
     clipSeconds: 8,
     ai: { provider: "gemini", geminiModel: "gemini-flash-latest", claudeModel: "claude-opus-5-5" },
     licenseKey: "",
+    music: { ...DEFAULT_GEN },
+    musicRender: { ...DEFAULT_RENDER },
+    facebook: { pageId: "", graphVersion: "v24.0", discloseAi: true },
     secrets: {},
   };
 }
@@ -32,7 +38,9 @@ function read(): Stored {
   const d = defaults();
   try {
     const j = JSON.parse(fs.readFileSync(file(), "utf8")) as Partial<Stored>;
-    cache = { ...d, ...j, queue: { ...d.queue, ...j.queue }, ai: { ...d.ai, ...j.ai }, secrets: { ...j.secrets } };
+    cache = { ...d, ...j, queue: { ...d.queue, ...j.queue }, ai: { ...d.ai, ...j.ai },
+      music: { ...d.music, ...j.music }, musicRender: { ...d.musicRender, ...j.musicRender }, facebook: { ...d.facebook, ...j.facebook },
+      secrets: { ...j.secrets } };
   } catch { cache = d; }
   if (process.env.FAS_FLOW_URL) cache.flowUrl = process.env.FAS_FLOW_URL;
   return cache;
@@ -55,7 +63,12 @@ const dec = (v?: string) => {
 export function getSettings(): Settings {
   const s = read();
   const { secrets, ...rest } = s;
-  return { ...rest, ai: { ...s.ai, hasGeminiKey: !!secrets.gemini, hasClaudeKey: !!secrets.claude } };
+  return {
+    ...rest,
+    ai: { ...s.ai, hasGeminiKey: !!secrets.gemini, hasClaudeKey: !!secrets.claude },
+    music: { ...s.music, hasKlingKeys: !!(secrets.klingAccess && secrets.klingSecret) },
+    facebook: { ...s.facebook, hasToken: !!secrets.facebook },
+  };
 }
 
 export function updateSettings(patch: Partial<Settings>): Settings {
@@ -64,15 +77,24 @@ export function updateSettings(patch: Partial<Settings>): Settings {
     ...s, ...patch,
     queue: { ...s.queue, ...patch.queue },
     ai: { ...s.ai, ...(patch.ai ? { provider: patch.ai.provider, geminiModel: patch.ai.geminiModel, claudeModel: patch.ai.claudeModel } : {}) },
+    music: { ...s.music, ...(patch.music ? stripFlag(patch.music, "hasKlingKeys") : {}) },
+    musicRender: { ...s.musicRender, ...patch.musicRender },
+    facebook: { ...s.facebook, ...(patch.facebook ? stripFlag(patch.facebook, "hasToken") : {}) },
     secrets: s.secrets,
   };
+  next.music.concurrency = Math.min(4, Math.max(1, Math.round(next.music.concurrency)));
+  next.music.maxScenes = Math.min(80, Math.max(1, Math.round(next.music.maxScenes)));
   next.queue.concurrency = Math.min(4, Math.max(1, Math.round(next.queue.concurrency)));
   next.queue.maxAttempts = Math.min(5, Math.max(1, Math.round(next.queue.maxAttempts)));
   write(next);
   return getSettings();
 }
 
-export function setApiKey(which: "gemini" | "claude", value: string): Settings {
+function stripFlag<T extends object, K extends keyof T>(o: T, k: K): Omit<T, K> {
+  const c = { ...o }; delete c[k]; return c;
+}
+
+export function setApiKey(which: SecretName, value: string): Settings {
   const s = read();
   const secrets = { ...s.secrets, [which]: value.trim() ? enc(value.trim()) : undefined };
   write({ ...s, secrets });
@@ -82,4 +104,12 @@ export function setApiKey(which: "gemini" | "claude", value: string): Settings {
 export function getApiKeys(): { geminiKey?: string; claudeKey?: string } {
   const s = read();
   return { geminiKey: dec(s.secrets.gemini) || process.env.GEMINI_API_KEY, claudeKey: dec(s.secrets.claude) || process.env.ANTHROPIC_API_KEY };
+}
+
+export function getSecret(which: SecretName): string | undefined {
+  const env: Partial<Record<SecretName, string | undefined>> = {
+    klingAccess: process.env.KLING_ACCESS_KEY, klingSecret: process.env.KLING_SECRET_KEY, facebook: process.env.FB_PAGE_TOKEN,
+    gemini: process.env.GEMINI_API_KEY, claude: process.env.ANTHROPIC_API_KEY,
+  };
+  return dec(read().secrets[which]) || env[which];
 }
