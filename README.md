@@ -7,14 +7,19 @@ Desktop app (Electron) that turns one idea into a batch of videos in **Google Fl
 3. **Batch queue**: types each prompt into Flow, clicks Create, waits, downloads `EP01_S1.mp4`… (parallel, retries, human-like pauses)
 4. **Flow map from a server**: when Google changes Flow, the selectors are updated remotely (`config/flow-selectors.json`, `selectorsUrl` setting)
 5. **Inspect Flow**: saves a JSON map + screenshot of the Flow page for remote debugging
+6. **🎵 Music Video**: song kit for Suno → beats → lyric timing → scenes → pictures → animation → **lip-sync singing scenes** → render → Review & Post
+7. **✂ Video Editor**: a timeline editor for everyday editing, plus **Claude inside the editor**, who can do the whole edit from one message
+
+Screenshots of every screen: [`docs/screenshots/`](docs/screenshots) (made by `npm run test:ui`).
 
 ## Develop
 ```bash
 npm install
 npm start            # build + run the app
 npm run typecheck
-npm test             # unit tests (queue, story)
+npm test             # all unit + render tests (npm test -- editor  runs only matching files)
 npm run test:e2e     # real app vs. test/fixtures/fake-flow.html (needs ffmpeg; xvfb on Linux)
+npm run test:ui      # drives every screen of the real app with Playwright, saves docs/screenshots
 npm run dist         # installer in release/
 ```
 Pushing to `main` (or a `v*` tag) builds the Windows `.exe` and macOS `.dmg` in GitHub Actions (download them from the run's Artifacts).
@@ -29,7 +34,9 @@ Pushing to `main` (or a `v*` tag) builds the Windows `.exe` and macOS `.dmg` in 
 | `src/main/story/` | Story Studio prompts, templates, Gemini + Claude calls with JSON schemas |
 | `src/main/settings.ts` | Settings; API keys encrypted with the OS keychain (safeStorage) |
 | `src/main/license.ts` | Machine ID + license check (server comes in week 4) |
-| `src/renderer/` | UI |
+| `src/main/music/` | Music video: beats, lyrics, storyboard, pictures, Kling/Veo/Flow animation, lip-sync, render, Facebook |
+| `src/main/editor/` | Video Editor: timeline model + operations, ffmpeg render (long videos), captions, Claude assistant |
+| `src/renderer/` | UI (`editor.ts` = Video Editor tab, `music.ts` = Music Video tab) |
 
 ## Environment variables (dev/testing)
 `FAS_FLOW_URL` (Flow address), `FAS_SELECTORS_URL` (remote Flow map), `FAS_LICENSE_URL` (license server), `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`.
@@ -57,4 +64,41 @@ Settings → *Music video* (Kling keys, provider, models) and *Facebook Page* (P
 
 Licensing: if the page is monetized, make songs on a paid Suno plan (free-plan songs are not licensed for commercial use), and check Kling's and Meta's current terms.
 
+### 🎤 Lip-sync: the character sings with the song
+Settings → *Music video* → **Lip-sync singing scenes** (needs Kling as the video provider).
+- When scenes are planned, about 1 in 3 lyric scenes become **singing close-ups** (face and mouth clearly visible). A singing scene longer than one Kling clip is split into pieces that share one picture.
+- After animation, each singing clip is sent to Kling's lip-sync with **that exact slice of the song**, so the mouth matches the words at that moment. The final render plays the lip-synced clip at real speed (no slow-down), so it stays in sync.
+- For a better result, add the **vocals stem** (Suno → *Get Stems* → vocals) with "+ Vocals stem". Lip-sync then hears only the voice, not the guitar and drums.
+- You can switch singing on or off per scene (🎤 sings), redo one scene's lip-sync, or run "Lip-sync singing scenes" for all. Lip-sync is a paid Kling call; the app asks before running it for all scenes.
+- Note: the Kling lip-sync endpoint (`/v1/videos/lip-sync`) is coded from Kling's public docs and tested against a mock server, not yet against a real Kling account. Try it on one scene first.
+
+**✂ Open in Video Editor** (step ⑤) turns the music project into an editor project: every scene on the beat, the song as music, and the lyrics as captions, so you can fine-tune it by hand or with Claude.
+
 Tests: `npm test` (beat tracking, lyrics, cuts, ASS, Kling and Facebook clients with mocked servers, and the whole pipeline rendering a real MP4), and `npm run test:ui` (drives the real app with Playwright and saves screenshots).
+
+## ✂ Video Editor
+
+The everyday editing tools, not all of CapCut. Tab **✂ Video Editor**.
+
+| Area | What you can do |
+|---|---|
+| Media | Import videos, pictures and music (many at once); drag to the timeline or click ＋ |
+| Timeline | Video, text and sound tracks; zoom; click/drag the ruler to move the playhead; drag clips to reorder; drag clip edges to trim; drag text and sound to move them |
+| Cut | Split at playhead (**S**), delete (**Del**), duplicate (**Ctrl+D**), undo/redo (**Ctrl+Z / Ctrl+Y**, 100 steps), frame step (**← →**, Shift = 1 s), play (**Space**) |
+| Clip | Speed 0.25–4×, volume, mute, reverse, fill / fit + blur / fit + bars, zoom in/out and pan (Ken Burns), rotate, mirror, 8 filters, brightness/contrast/saturation/warmth, vignette, sharpen, fade in/out, 12 transitions |
+| Text | Titles and captions with Montserrat/Anton, colour, outline, box, size, position (drag on the preview), animations: fade, pop, slide up, typewriter |
+| Auto | **Remove silences** (cuts quiet parts, keeps texts in sync), **Auto captions** (Gemini listens; 4 styles), **Fit music to video**, **Fade between all clips** |
+| Sound | Music, voice-over and sound effects; volume, fades, **ducking** (music goes down when the clips talk); master volume, clip-sound level, loudness normalise (-14 LUFS) |
+| Export | 9:16, 16:9, 1:1, 4:5; 720p–4K; 24–60 fps; draft / standard / high. Then **Send to Review & Post** |
+
+**Long videos**: every clip is rendered to its own segment (frame-exact), transitions are made only from the touching ends, and the pieces are joined without re-encoding. A 10-minute, 40-clip edit with transitions and music renders in about 30 s on the test machine (`test/editor.test.ts`).
+
+### 🤖 Claude in the editor
+Open the **Claude** tab beside the preview and say what you want in plain words ("cut the boring parts, add captions and calm music", "make a 30-second Reel with the best moment first"). Claude can:
+- read the timeline and **look at frames** of the video,
+- use every editing tool above (cut, trim, split, speed, filters, transitions, texts, captions, music, ducking, canvas, export),
+- find silences and scene changes.
+
+The preview updates live while Claude works, and **one click on ↶ undoes everything Claude did in that reply**. Claude never posts anything; posting is always your approval in Review & Post.
+
+Claude needs a Claude API key (Settings). For local development you can also sign in with the `ant` CLI: `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`. The model is set in Settings (`claudeModel`).

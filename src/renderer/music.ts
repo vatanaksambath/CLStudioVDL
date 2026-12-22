@@ -1,5 +1,6 @@
 // 🎵 Music Video tab + 📮 Review & Post tab.
 import type { Api } from "../preload/preload";
+import { openEdit } from "./editor";
 import type { LyricLine, MusicProject, MusicRenderSettings, PostItem, Scene } from "../shared/music";
 
 const api = (window as unknown as { api: Api }).api;
@@ -444,9 +445,15 @@ $("rvList").addEventListener("click", async e => {
 api.posts.onChange(renderPosts);
 
 // ------------------------------------------------------------ boot
+$("mToEditor").onclick = () => cur && run("Open in editor", async () => {
+  if (!cur!.audio) { alert("Load the song first (step ②)."); return; }
+  const e = await api.editor.fromMusic(cur!.id);
+  await openEdit(e.id);
+});
+
 export async function initMusic() {
   settingsCache = await api.getSettings().catch(() => null);
-  window.addEventListener("focus", async () => { settingsCache = await api.getSettings().catch(() => settingsCache); });
+  window.addEventListener("settings-saved", async () => { settingsCache = await api.getSettings().catch(() => settingsCache); if (cur) showScenes(); });
   times = await api.posts.times().catch(() => []);
   renderPosts(await api.posts.list());
   await refreshList();

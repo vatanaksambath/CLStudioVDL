@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:; media-src 'self' file:;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:; media-src 'self' file:; font-src 'self' file: data:;" />
   <title>CLStudioVDL</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -13,6 +13,7 @@
     <button class="tab" data-tab="story">② Story Studio</button>
     <button class="tab" data-tab="queue">③ Batch queue <span id="qbadge" class="badge"></span></button>
     <button class="tab" data-tab="music">🎵 Music Video</button>
+    <button class="tab" data-tab="edit">✂ Video Editor</button>
     <button class="tab" data-tab="review">📮 Review &amp; Post <span id="rbadge" class="badge"></span></button>
     <button class="tab" data-tab="settings">⚙ Settings</button>
     <button class="tab" data-tab="log">📜 Log</button>
@@ -200,6 +201,8 @@
       <!-- 5 EDIT -->
       <details class="step" id="st5">
         <summary><b>⑤ Edit &amp; export</b> <span id="st5s" class="muted small"></span></summary>
+        <div class="row"><button id="mToEditor" title="Fine-tune every cut, text and sound in the Video Editor (with Claude)">✂ Open in Video Editor</button>
+          <span class="muted small">Scene clips are placed on the beat, with the song and the lyrics as captions.</span></div>
         <div class="grid3">
           <fieldset><legend>Format</legend>
             <label>Shape <select id="rAspect"><option value="9:16">9:16 Reels / Shorts</option><option value="16:9">16:9 YouTube</option><option value="1:1">1:1 Square</option></select></label>
@@ -235,6 +238,105 @@
     </section>
 
     <!-- REVIEW -->
+    <!-- VIDEO EDITOR -->
+    <section id="tab-edit" class="panel edit">
+      <div class="ebar">
+        <select id="eProject" title="Your edits"></select>
+        <button id="eNew">＋ New</button>
+        <select id="eNewAspect" title="Shape for a new edit"><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option><option value="4:5">4:5</option></select>
+        <button id="eImport" class="primary">📥 Import media</button>
+        <span class="sep"></span>
+        <button id="eUndo" title="Undo (Ctrl+Z)">↶</button><button id="eRedo" title="Redo (Ctrl+Y)">↷</button>
+        <span class="sep"></span>
+        <select id="eQuality" title="Export quality"><option value="draft">Draft (fast)</option><option value="standard" selected>Standard</option><option value="high">High</option></select>
+        <select id="eRes" title="Export size"><option value="">Project size</option><option value="2160">4K</option><option value="1080">1080p (16:9) / 1920 (9:16)</option><option value="720">720p</option></select>
+        <button id="eExport" class="primary">⬆ Export MP4</button>
+        <span id="eStatus" class="muted small grow"></span>
+        <button id="eDel" title="Delete this edit">🗑</button>
+      </div>
+      <div class="egrid">
+        <!-- media bin -->
+        <div class="ebin">
+          <div class="ehead">Media <span class="muted small">(click ＋ to add to the timeline)</span></div>
+          <div id="eMedia" class="emedia"></div>
+          <div class="ehead">Tools</div>
+          <div class="etools">
+            <button id="eAddText">＋ Text / title</button>
+            <button id="eSil" title="Find quiet parts in the clips' sound and cut them out">✂ Remove silences</button>
+            <div class="row"><select id="eCapStyle"><option value="bold-pop">Bold pop</option><option value="clean">Clean</option><option value="boxed">Boxed</option><option value="karaoke-yellow">Yellow</option></select>
+              <button id="eCaps" title="Gemini listens and writes timed captions">💬 Auto captions</button></div>
+            <button id="eFitMusic">🎵 Fit music to video</button>
+            <button id="eTransAll">✨ Fade between all clips</button>
+          </div>
+        </div>
+        <!-- preview -->
+        <div class="eview">
+          <div id="eStage" class="estage"><div id="eFrame" class="eframe">
+            <video id="eVideo" playsinline></video><img id="eImg" alt="" />
+            <div id="eTexts" class="etexts"></div>
+            <div id="eEmpty" class="eempty">Import videos, pictures and music to start.<br/><span class="muted small">Or open a Music Video project with "✂ Open in Video Editor".</span></div>
+          </div></div>
+          <div class="etransport">
+            <button id="ePlay" title="Play / pause (Space)">▶</button>
+            <button id="eBack" title="Back 1 s (Shift+←)">⏪</button><button id="eFwd" title="Forward 1 s (Shift+→)">⏩</button>
+            <span id="eTime" class="mono">0:00.0 / 0:00.0</span>
+            <span class="sep"></span>
+            <button id="eSplit" title="Split at playhead (S)">✂ Split</button>
+            <button id="eDup" title="Duplicate (Ctrl+D)">⧉</button>
+            <button id="eRemove" title="Delete selected (Del)">🗑 Delete</button>
+            <span class="grow"></span>
+            <label class="small">Zoom <input id="eZoom" type="range" min="2" max="200" value="20" /></label>
+          </div>
+        </div>
+        <!-- inspector / claude -->
+        <div class="eside">
+          <div class="etabs"><button class="etab active" data-p="insp">🎛 Edit</button><button class="etab" data-p="ai">🤖 Claude</button><button class="etab" data-p="proj">⚙ Project</button></div>
+          <div id="ep-insp" class="epane active"><div id="eInsp" class="einsp"><p class="muted small">Select a clip, text or sound on the timeline.</p></div></div>
+          <div id="ep-ai" class="epane">
+            <div id="eChat" class="echat"></div>
+            <div class="esugg">
+              <button data-say="Remove the silences and pauses.">Cut silences</button>
+              <button data-say="Add captions for the speech.">Add captions</button>
+              <button data-say="Make a 30-second highlight with fast cuts and the best moment first.">30 s highlight</button>
+              <button data-say="Add a short, catchy title hook in the first 2 seconds.">Title hook</button>
+              <button data-say="Make it look warm and cinematic and add soft transitions.">Cinematic look</button>
+              <button data-say="Look at the video and tell me how to make it better for Facebook Reels.">Review my edit</button>
+            </div>
+            <textarea id="eAsk" rows="3" placeholder="Tell Claude what to do, e.g. &quot;cut the boring parts, add music under it and a title&quot;"></textarea>
+            <div class="row"><button id="eSend" class="primary" title="Ctrl+Enter">Send</button><button id="eStop">Stop</button><span class="grow"></span><button id="eNewChat" title="Start a new conversation">New chat</button></div>
+            <p class="muted small">Claude edits this project with your Claude API key. One click on ↶ undoes everything it did in one reply.</p>
+          </div>
+          <div id="ep-proj" class="epane">
+            <fieldset><legend>Canvas</legend>
+              <label>Shape <select id="pAspect"><option value="9:16">9:16 Reels / Shorts / TikTok</option><option value="16:9">16:9 YouTube</option><option value="1:1">1:1 Square</option><option value="4:5">4:5 Feed</option></select></label>
+              <label>Height (px) <select id="pHeight"><option>2160</option><option>1920</option><option>1440</option><option>1280</option><option>1080</option><option>720</option></select></label>
+              <label>Frame rate <select id="pFps"><option>24</option><option>25</option><option>30</option><option>50</option><option>60</option></select></label>
+              <label>Bars colour (fit-black) <input id="pBg" type="color" /></label>
+            </fieldset>
+            <fieldset><legend>Sound</legend>
+              <label>Master volume <input id="pVol" type="range" min="0" max="2" step="0.05" /></label>
+              <label>Clips' own sound <input id="pClipA" type="range" min="0" max="2" step="0.05" /></label>
+              <label class="chk"><input id="pNorm" type="checkbox" /> Loudness for social media (-14 LUFS)</label>
+            </fieldset>
+            <label>Name <input id="pName" /></label>
+            <div id="eExported" class="small"></div>
+          </div>
+        </div>
+      </div>
+      <!-- timeline -->
+      <div class="etl" id="eTl">
+        <div class="etl-scroll" id="eTlScroll">
+          <div class="etl-inner" id="eTlInner">
+            <div class="eruler" id="eRuler"></div>
+            <div class="etrack" id="eTrackV" data-track="v"><span class="tlabel">🎞</span></div>
+            <div class="etrack small-track" id="eTrackT" data-track="t"><span class="tlabel">T</span></div>
+            <div class="etrack small-track" id="eTrackA" data-track="a"><span class="tlabel">♪</span></div>
+            <div class="eplayhead" id="ePlayhead"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="tab-review" class="panel">
       <h1>Review &amp; Post</h1>
       <p class="muted">Nothing is posted until you click <b>Approve &amp; post</b> on a video. Connect your Page in Settings.</p>

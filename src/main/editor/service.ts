@@ -7,7 +7,7 @@ import type { MusicProject } from "../../shared/music";
 import { canvasSize, type EditProject, type ExportOptions, type MediaItem } from "../../shared/editor";
 import { applyOp, type EditOp } from "./ops";
 import { probe, thumbnail, detectSilence, detectScenes } from "./media";
-import { renderEdit, mixdownAudio } from "./render";
+import { renderEdit, mixdownAudio, exportHeight } from "./render";
 import { transcribeWithGemini, captionsFromSegments, type CaptionStyle } from "./captions";
 import * as T from "./timeline";
 import { ffmpeg } from "../music/ffmpeg";
@@ -232,7 +232,7 @@ export class EditorService {
     return this.task(id, "Exporting", async signal => {
       const p = this.get(id);
       const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 16);
-      const [w, h] = canvasSize({ aspect: p.canvas.aspect, height: opts.height ?? p.canvas.height });
+      const [w, h] = canvasSize({ aspect: p.canvas.aspect, height: exportHeight(p, opts) });
       const out = path.join(p.dir, "export", `${slug(p.name)}_${w}x${h}_${stamp}.mp4`);
       const t0 = Date.now();
       const r = await renderEdit({ project: p, out, fontsDir: this.d.fontsDir, opts, signal,

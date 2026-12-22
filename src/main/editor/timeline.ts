@@ -1,9 +1,9 @@
 // Timeline maths and edit operations. All operations change the project in place and validate their input,
 // so the UI and the Claude assistant share exactly the same rules.
-import { randomBytes } from "node:crypto";
 import { NO_ADJUST, TRANSITIONS, FILTERS, type AudioClip, type Clip, type EditProject, type MediaItem, type TextItem, type TransitionType } from "../../shared/editor";
 
-export const uid = (p = "") => p + randomBytes(4).toString("hex");
+// works in Node (main process) and in the browser (preview player)
+export const uid = (p = "") => p + Array.from(globalThis.crypto.getRandomValues(new Uint8Array(4)), b => b.toString(16).padStart(2, "0")).join("");
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 export const IMAGE_DEFAULT = 4;

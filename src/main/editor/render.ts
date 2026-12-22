@@ -144,10 +144,15 @@ export interface EditRenderInput {
   signal?: AbortSignal; onProgress?: (stage: string, done: number, total: number) => void;
 }
 
+/** Output height: the chosen size, else the project size (drafts at most 854 px for speed). */
+export function exportHeight(p: EditProject, o: ExportOptions): number {
+  return o.height ?? (o.quality === "draft" ? Math.min(p.canvas.height, 854) : p.canvas.height);
+}
+
 export async function renderEdit(inp: EditRenderInput): Promise<{ file: string; seconds: number; frames: number }> {
   const p = inp.project, q = inp.opts.quality;
   if (!p.clips.length) throw new Error("The timeline is empty: add some clips first.");
-  const height = inp.opts.height ?? (q === "draft" ? Math.min(p.canvas.height, 854) : p.canvas.height);
+  const height = exportHeight(p, inp.opts);
   const [W, H] = canvasSize({ aspect: p.canvas.aspect, height });
   const fps = p.canvas.fps;
   const x264 = q === "draft" ? ["-preset", "ultrafast", "-crf", "28"] : q === "high" ? ["-preset", "medium", "-crf", "17"] : ["-preset", "veryfast", "-crf", "20"];

@@ -2,6 +2,7 @@ import type { Api } from "../preload/preload";
 import type { Job, JobKind, LogLine, Settings } from "../shared/types";
 import type { StoryPlan } from "../main/story/story";
 import { initMusic } from "./music";
+import { initEditor } from "./editor";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -165,7 +166,7 @@ $("saveSet").onclick = async () => {
   if (val("fbToken")) await api.setKey("facebook", val("fbToken"));
   for (const id of ["gKey", "cKey", "kAccess", "kSecret", "fbToken"]) ($<HTMLInputElement>(id)).value = "";
   await loadSettings();
-void initMusic();
+  window.dispatchEvent(new Event("settings-saved"));
   $("setMsg").textContent = "✅ Saved"; setTimeout(() => ($("setMsg").textContent = ""), 2000);
 };
 
@@ -182,3 +183,4 @@ api.info().then((i: { version: string; machineId: string; templates: { id: strin
 });
 loadSettings();
 void initMusic();
+void initEditor();

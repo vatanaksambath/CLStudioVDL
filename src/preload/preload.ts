@@ -3,6 +3,10 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type { Job, LogLine, NewJob, SecretName, Settings, StoryRequest } from "../shared/types";
 import type { LyricLine, MusicProject, PostItem } from "../shared/music";
+import type { EditProject, ExportOptions } from "../shared/editor";
+import type { EditOp } from "../main/editor/ops";
+
+export type EditView = EditProject & { canUndo?: boolean; canRedo?: boolean; duration?: number; preview?: boolean };
 
 const api = {
   info: () => ipcRenderer.invoke("app:info"),
@@ -69,6 +73,34 @@ const api = {
     queuePost: (id: string, kind: "full" | "hook"): Promise<PostItem> => ipcRenderer.invoke("music:queuePost", id, kind),
     onProject: (cb: (p: MusicProject) => void) => ipcRenderer.on("music:project", (_e, p) => cb(p)),
     onProgress: (cb: (p: { id: string; stage: string; done: number; total: number }) => void) => ipcRenderer.on("music:progress", (_e, p) => cb(p)),
+  },
+  pickMedia: (): Promise<string[]> => ipcRenderer.invoke("dialog:media"),
+  editor: {
+    list: (): Promise<{ id: string; name: string; updatedAt: number; duration: number; clips: number }[]> => ipcRenderer.invoke("editor:list"),
+    get: (id: string): Promise<EditProject> => ipcRenderer.invoke("editor:get", id),
+    create: (name: string, aspect: EditProject["canvas"]["aspect"]): Promise<EditProject> => ipcRenderer.invoke("editor:create", name, aspect),
+    rename: (id: string, name: string): Promise<EditProject> => ipcRenderer.invoke("editor:rename", id, name),
+    remove: (id: string): Promise<void> => ipcRenderer.invoke("editor:remove", id),
+    apply: (id: string, ops: EditOp[]): Promise<{ project: EditProject; results: string[] }> => ipcRenderer.invoke("editor:apply", id, ops),
+    undo: (id: string): Promise<EditProject> => ipcRenderer.invoke("editor:undo", id),
+    redo: (id: string): Promise<EditProject> => ipcRenderer.invoke("editor:redo", id),
+    importMedia: (id: string, files: string[], add = true): Promise<EditProject> => ipcRenderer.invoke("editor:import", id, files, add),
+    thumbs: (id: string): Promise<Record<string, string>> => ipcRenderer.invoke("editor:thumbs", id),
+    filmstrip: (id: string, mediaId: string): Promise<string[]> => ipcRenderer.invoke("editor:filmstrip", id, mediaId),
+    silences: (id: string, min?: number, db?: number): Promise<{ start: number; end: number }[]> => ipcRenderer.invoke("editor:silences", id, min, db),
+    captions: (id: string, style?: string, words?: number, lang?: string): Promise<{ project: EditProject; count: number }> => ipcRenderer.invoke("editor:captions", id, style, words, lang),
+    exportVideo: (id: string, o: ExportOptions): Promise<{ file: string; seconds: number }> => ipcRenderer.invoke("editor:export", id, o),
+    cancel: (id: string) => ipcRenderer.invoke("editor:cancel", id),
+    fromMusic: (musicId: string): Promise<EditProject> => ipcRenderer.invoke("editor:fromMusic", musicId),
+    queuePost: (id: string, title: string, caption: string): Promise<PostItem> => ipcRenderer.invoke("editor:queuePost", id, title, caption),
+    onProject: (cb: (p: EditView) => void) => ipcRenderer.on("editor:project", (_e, p) => cb(p)),
+    onProgress: (cb: (p: { id: string; stage: string; done: number; total: number }) => void) => ipcRenderer.on("editor:progress", (_e, p) => cb(p)),
+  },
+  ai: {
+    send: (id: string, text: string): Promise<{ reply: string }> => ipcRenderer.invoke("ai:send", id, text),
+    reset: (id: string) => ipcRenderer.invoke("ai:reset", id),
+    history: (id: string): Promise<{ role: "user" | "assistant"; text: string }[]> => ipcRenderer.invoke("ai:history", id),
+    onEvent: (cb: (e: { id: string; kind: string; text: string }) => void) => ipcRenderer.on("editor:chat", (_e, x) => cb(x)),
   },
   posts: {
     list: (): Promise<PostItem[]> => ipcRenderer.invoke("posts:list"),

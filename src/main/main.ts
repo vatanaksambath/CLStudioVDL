@@ -2,6 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { MusicService } from "./music/service";
+import Anthropic from "@anthropic-ai/sdk";
+import { EditorService } from "./editor/service";
+import { EditAssistant } from "./editor/assistant";
+import type { EditOp } from "./editor/ops";
+import { duration as timelineDuration } from "./editor/timeline";
+import type { ExportOptions } from "../shared/editor";
 import { lyricStats, SUNO_STEPS } from "./music/songwriter";
 import { suggestTimesET } from "./music/facebook";
 import { JobQueue } from "./queue";
@@ -18,6 +24,8 @@ let ui: BrowserWindow | null = null;
 let driver: FlowDriver;
 let queue: JobQueue;
 let music: MusicService;
+let editor: EditorService;
+let assistant: EditAssistant;
 const logs: LogLine[] = [];
 
 function log(msg: string, level: LogLine["level"] = "info"): void {
@@ -84,6 +92,33 @@ function registerIpc(): void {
     return r.canceled ? (multi ? [] : null) : (multi ? r.filePaths : r.filePaths[0]);
   };
   ipcMain.handle("dialog:audio", pick("Audio", ["mp3", "wav", "m4a", "flac", "ogg"]));
+  ipcMain.handle("dialog:media", pick("Video, pictures, sound", ["mp4", "mov", "webm", "mkv", "m4v", "png", "jpg", "jpeg", "webp", "mp3", "wav", "m4a", "aac", "flac", "ogg"], true));
+
+  // ---------- video editor ----------
+  ipcMain.handle("editor:list", () => editor.list());
+  ipcMain.handle("editor:get", (_e, id: string) => editor.get(id));
+  ipcMain.handle("editor:create", (_e, name: string, aspect: "9:16" | "16:9" | "1:1" | "4:5") => editor.create(name, aspect));
+  ipcMain.handle("editor:rename", (_e, id: string, name: string) => editor.rename(id, name));
+  ipcMain.handle("editor:remove", (_e, id: string) => { assistant.reset(id); editor.remove(id); });
+  ipcMain.handle("editor:apply", (_e, id: string, ops: EditOp[]) => editor.apply(id, ops));
+  ipcMain.handle("editor:undo", (_e, id: string) => editor.undoStep(id));
+  ipcMain.handle("editor:redo", (_e, id: string) => editor.redoStep(id));
+  ipcMain.handle("editor:import", (_e, id: string, files: string[], add: boolean) => editor.importMedia(id, files, add));
+  ipcMain.handle("editor:thumbs", (_e, id: string) => editor.thumbs(id));
+  ipcMain.handle("editor:filmstrip", (_e, id: string, mediaId: string) => editor.filmstrip(id, mediaId));
+  ipcMain.handle("editor:silences", (_e, id: string, min?: number, db?: number) => editor.silences(id, min, db));
+  ipcMain.handle("editor:captions", (_e, id: string, style?: "bold-pop" | "clean" | "boxed" | "karaoke-yellow", words?: number, lang?: string) => editor.autoCaptions(id, style, words, lang));
+  ipcMain.handle("editor:export", (_e, id: string, o: ExportOptions) => editor.export(id, o));
+  ipcMain.handle("editor:cancel", (_e, id: string) => { editor.cancel(id); assistant.stop(id); });
+  ipcMain.handle("editor:fromMusic", (_e, musicId: string) => editor.fromMusic(music.get(musicId)));
+  ipcMain.handle("editor:queuePost", (_e, id: string, title: string, caption: string) => {
+    const p = editor.get(id);
+    if (!p.lastExport) throw new Error("Export the video first.");
+    return music.queueFile(p.lastExport, title, caption, p.canvas.aspect, timelineDuration(p), id);
+  });
+  ipcMain.handle("ai:send", (_e, id: string, text: string) => assistant.send(id, text, ev => ui?.webContents.send("editor:chat", { id, ...ev })));
+  ipcMain.handle("ai:reset", (_e, id: string) => assistant.reset(id));
+  ipcMain.handle("ai:history", (_e, id: string) => assistant.history(id));
   ipcMain.handle("dialog:lrc", pick("Lyrics", ["lrc"]));
   ipcMain.handle("dialog:image", pick("Images", ["png", "jpg", "jpeg", "webp"]));
   ipcMain.handle("dialog:video", pick("Video", ["mp4", "mov", "webm"]));
@@ -168,6 +203,18 @@ app.whenReady().then(async () => {
     fontsDir: path.join(app.getAppPath(), "assets", "fonts"),
     dataDir: app.getPath("userData"),
     log, emit: (ch, data) => ui?.webContents.send(ch, data),
+  });
+  editor = new EditorService({ settings: getSettings, keys: getApiKeys, fontsDir: path.join(app.getAppPath(), "assets", "fonts"), log,
+    emit: (ch, data) => ui?.webContents.send(ch, data) });
+  assistant = new EditAssistant({
+    editor,
+    client: () => {
+      const key = getApiKeys().claudeKey;
+      if (!key) throw new Error("Claude edits need a Claude API key. Add it in Settings.");
+      return new Anthropic({ apiKey: key });
+    },
+    model: () => getSettings().ai.claudeModel,
+    log,
   });
   registerIpc();
   if (process.env.FAS_E2E) {
