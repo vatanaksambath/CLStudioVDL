@@ -160,7 +160,7 @@ test("release export: WAV 44.1k, 3000x3000 cover, lyrics, metadata; Suno free pl
   const cover = await probe(r.files[1]);
   assert.equal(`${cover.width}x${cover.height}`, "3000x3000");
   const info = spawnSync(ffmpegPath(), ["-hide_banner", "-i", r.files[0]], { encoding: "utf8" }).stderr;
-  assert.match(info, /pcm_s16le.*44100 Hz, stereo, s16/);
+  assert.match(info, /pcm_s16le.*44100 Hz, (stereo|2 channels), s16/);   // ffmpeg 6.1 (the Windows build) writes "2 channels"
   const meta = JSON.parse(fs.readFileSync(r.files[4], "utf8"));
   assert.equal(meta.album, "Bamboo Home - Single"); assert.equal(meta.bpm, 96); assert.equal(meta.aiTool, "Suno (pro plan)"); assert.equal(meta.duration, "0:05");
   assert.match(fs.readFileSync(r.files[5], "utf8"), /^title,artist,album/);

@@ -1,18 +1,33 @@
-// Runs a command in GitHub Actions. When it fails, the important lines also go into an annotation on the run page,
-// so the reason can be read there (and through the public API) without opening the log.
-// Usage: node scripts/ci-run.mjs "Title" npm test
-import { spawn } from "node:child_process";
+// Runs a command in GitHub Actions. When it fails, the reason also goes into an annotation on the run page,
+// so it can be read there (and through the public API) without opening the log.
+// Usage: node scripts/ci-run.mjs [--minutes=20] "Title" npm test     (--minutes: stop it and fail after that time)
+import { spawn, spawnSync } from "node:child_process";
 
-const [title, ...cmd] = process.argv.slice(2);
-let log = "";
-const p = spawn(cmd.join(" "), { shell: true, stdio: ["ignore", "pipe", "pipe"] });
+const argv = process.argv.slice(2);
+const minutes = argv[0]?.startsWith("--minutes=") ? Number(argv.shift().slice(10)) : 0;
+const [title, ...cmd] = argv;
+const win = process.platform === "win32";
+let log = "", late = false;
+const p = spawn(cmd.join(" "), { shell: true, stdio: ["ignore", "pipe", "pipe"], detached: !win });
 for (const s of [p.stdout, p.stderr]) s.on("data", d => { process.stdout.write(d); log = (log + d).slice(-400_000); });
+const timer = minutes && setTimeout(() => {
+  late = true;
+  if (win) spawnSync("taskkill", ["/pid", String(p.pid), "/T", "/F"]); else process.kill(-p.pid, "SIGKILL");   // with everything it started
+}, minutes * 60_000);
+
 p.on("close", code => {
-  if (code) {
+  clearTimeout(timer);
+  if (code || late) {
     const lines = log.split(/\r?\n/).filter(l => l.trim());
-    const key = lines.filter(l => /^\s*not ok|^\s*error:|failed|AssertionError|Error:/i.test(l)).map(l => l.slice(0, 400)).slice(0, 25);
-    const text = [...key, "--- last lines ---", ...lines.slice(-12).map(l => l.slice(0, 300))].join("\n");
+    const why = [];
+    for (let i = 0; i < lines.length; i++) {
+      if (/^\s*not ok/.test(lines[i])) {   // node:test: the reason is in the block below it, up to "..."
+        let end = i + 1; while (end < lines.length && end < i + 30 && !/^\s*\.\.\.\s*$/.test(lines[end])) end++;
+        why.push(...lines.slice(i, end)); i = end;
+      } else if (/Error:|FAILED|failed \(/.test(lines[i])) why.push(...lines.slice(i, i + 6));
+    }
+    const text = [late ? `Stopped after ${minutes} minutes.` : `Exit code ${code}`, ...why.slice(0, 70), "--- last lines ---", ...lines.slice(-15)].map(l => l.slice(0, 400)).join("\n");
     console.log(`::error title=${title}::${text.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A")}`);
   }
-  process.exit(code ?? 1);
+  process.exit(late ? 1 : code ?? 1);
 });
