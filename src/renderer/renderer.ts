@@ -3,6 +3,7 @@ import type { Job, JobKind, LogLine, Settings } from "../shared/types";
 import type { StoryPlan } from "../main/story/story";
 import { initMusic } from "./music";
 import { initEditor } from "./editor";
+import { initGrow } from "./grow";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -150,6 +151,10 @@ async function loadSettings() {
   ($<HTMLInputElement>("fbAi")).checked = s.facebook.discloseAi;
   $("fbSt").textContent = s.facebook.hasToken ? "✅ saved" : "not set";
   $("fbSt2").textContent = s.facebook.pageId && s.facebook.hasToken ? `Page ${s.facebook.pageId} · token ✅` : "Page ID / token not set";
+  const g = s.grow;
+  $("ytSt").textContent = g.hasYoutubeKey ? "✅ saved" : "not set";
+  set("ytChan", g.youtubeChannelId); set("gRegion", g.region); set("sNiche", g.niche); set("sSuno", g.sunoPlan); set("sArtist", g.artist);
+  set("sLangs", g.languages.join(", ")); set("sTimes", g.postTimes.join(", "));
 }
 // Connections: Test buttons (save first, so a key just pasted is tested)
 document.querySelector(".conns")!.addEventListener("click", async e => {
@@ -159,7 +164,7 @@ document.querySelector(".conns")!.addEventListener("click", async e => {
   const which = b.dataset.test as Parameters<typeof api.testConnection>[0] | undefined;
   if (!which) return;
   const row = b.closest<HTMLElement>(".conn")!, st = row.querySelector<HTMLElement>(".cst")!;
-  if (row.querySelector<HTMLInputElement>("input[type=password]")?.value || (which === "kling" && (val("kAccess") || val("kSecret")))) await saveSettings();
+  if (which === "youtube" || which === "trends" || row.querySelector<HTMLInputElement>("input[type=password]")?.value || (which === "kling" && (val("kAccess") || val("kSecret")))) await saveSettings();
   b.disabled = true; st.className = "cst"; st.textContent = "Checking…";
   try { const r = await api.testConnection(which); st.className = `cst ${r.ok ? "ok" : "bad"}`; st.textContent = `${r.ok ? "✅" : "⚠"} ${r.message}`; }
   catch (err) { st.className = "cst bad"; st.textContent = "❌ " + (err as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ""); }
@@ -177,6 +182,9 @@ async function saveSettings() {
       maxScenes: num("mvMax"), concurrency: num("mvConc"), klingModel: val("mvKModel"), klingMode: val("mvKMode") as "std" | "pro",
       klingBaseUrl: val("mvKUrl"), veoModel: val("mvVeo"), lipSync: ($<HTMLInputElement>("mvLip")).checked, hasKlingKeys: false },
     facebook: { pageId: val("fbPage").trim(), graphVersion: val("fbVer").trim() || "v24.0", discloseAi: ($<HTMLInputElement>("fbAi")).checked, hasToken: false },
+    grow: { ...(await api.getSettings()).grow, niche: val("sNiche").trim(), region: val("gRegion").trim().toUpperCase() || "US", youtubeChannelId: val("ytChan").trim(),
+      sunoPlan: val("sSuno") as Settings["grow"]["sunoPlan"], artist: val("sArtist").trim(),
+      languages: val("sLangs").split(/[,\s]+/).filter(Boolean), postTimes: val("sTimes").split(/[,\s]+/).filter(Boolean) },
   };
   await api.setSettings(patch);
   if (val("gKey")) await api.setKey("gemini", val("gKey"));
@@ -185,7 +193,8 @@ async function saveSettings() {
   if (val("kSecret")) await api.setKey("klingSecret", val("kSecret"));
   if (val("fbToken")) await api.setKey("facebook", val("fbToken"));
   if (val("falKey")) await api.setKey("fal", val("falKey"));
-  for (const id of ["gKey", "cKey", "kAccess", "kSecret", "fbToken", "falKey"]) ($<HTMLInputElement>(id)).value = "";
+  if (val("ytKey")) await api.setKey("youtube", val("ytKey"));
+  for (const id of ["gKey", "cKey", "kAccess", "kSecret", "fbToken", "falKey", "ytKey"]) ($<HTMLInputElement>(id)).value = "";
   await loadSettings();
   window.dispatchEvent(new Event("settings-saved"));
   $("setMsg").textContent = "✅ Saved"; setTimeout(() => ($("setMsg").textContent = ""), 2000);
@@ -205,3 +214,4 @@ api.info().then((i: { version: string; machineId: string; templates: { id: strin
 loadSettings();
 void initMusic();
 void initEditor();
+void initGrow();

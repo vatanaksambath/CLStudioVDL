@@ -1,4 +1,5 @@
 // Types for the AI Music Video feature (shared by main process and UI).
+import type { SongLicense } from "./grow";
 
 export type Aspect = "9:16" | "16:9" | "1:1";
 export type VideoProviderId = "kling" | "veo" | "flow" | "kenburns";
@@ -112,6 +113,7 @@ export interface PostItem {
   id: string;
   project: string;
   kind: "full" | "hook" | "edit";
+  from?: "editor" | "short";   // for kind "edit": made in the Video Editor, or cut by Grow → Auto Shorts
   video: string;
   aspect?: string;             // shape of this video (edits and second-shape music videos carry their own)
   duration?: number;
@@ -140,6 +142,8 @@ export interface MusicProject {
   outputs: { full?: string; hook?: string; alt?: string };
   render: MusicRenderSettings;
   formats?: Aspect[];          // [main] or [main, second]; missing = [render.aspect]
+  license?: SongLicense;       // where the song came from and which plan (monetization proof)
+  brandId?: string;            // brand kit used for this project
 }
 
 /** The shapes of a project: index 0 = main video (render.aspect), index 1 = optional second video. */

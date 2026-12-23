@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { MusicService, type Variant } from "./music/service";
+import { GrowService, type GrowSource } from "./grow/service";
+import type { BrandKit, CalendarItem, CompilationItem, Platform, ReleaseMeta, ShortMoment, TrendItem, VideoIdea } from "../shared/grow";
 import { testConnection, type ConnectionId } from "./connections";
 import Anthropic from "@anthropic-ai/sdk";
 import { EditorService } from "./editor/service";
@@ -27,6 +29,7 @@ let queue: JobQueue;
 let music: MusicService;
 let editor: EditorService;
 let assistant: EditAssistant;
+let grow: GrowService;
 const logs: LogLine[] = [];
 
 function log(msg: string, level: LogLine["level"] = "info"): void {
@@ -71,7 +74,7 @@ function registerIpc(): void {
     return s;
   });
   ipcMain.handle("settings:setKey", (_e, which: SecretName, value: string) => {
-    if (!["gemini", "claude", "klingAccess", "klingSecret", "facebook"].includes(which)) throw new Error("Unknown key");
+    if (!["gemini", "claude", "klingAccess", "klingSecret", "facebook", "fal", "youtube"].includes(which)) throw new Error("Unknown key");
     return setApiKey(which, value);
   });
   ipcMain.handle("dialog:folder", async () => {
@@ -183,11 +186,44 @@ function registerIpc(): void {
   ipcMain.handle("conn:test", (_e, which: ConnectionId) => testConnection(which, { music, flow: () => driver.status() }));
   ipcMain.handle("posts:list", () => music.posts());
   ipcMain.handle("posts:update", (_e, id: string, patch: Partial<PostItem>) => music.updatePost(id, patch));
-  ipcMain.handle("posts:approve", (_e, id: string) => music.approvePost(id));
+  // approve = safety check first; a failed check blocks, warnings need the user's OK (acceptWarnings)
+  ipcMain.handle("posts:approve", (_e, id: string, acceptWarnings?: boolean) => grow.approve(id, !!acceptWarnings));
+  ipcMain.handle("posts:safety", (_e, id: string) => grow.safety(id));
+  ipcMain.handle("posts:safetyAll", () => grow.safetyReports());
   ipcMain.handle("posts:reject", (_e, id: string) => music.rejectPost(id));
   ipcMain.handle("posts:remove", (_e, id: string) => music.removePost(id));
   ipcMain.handle("fb:check", () => music.fb().check());
   ipcMain.handle("fb:times", () => suggestTimesET());
+
+  // ---------- grow ----------
+  ipcMain.handle("grow:trends", (_e, o: { youtube: boolean; niche: boolean; google: boolean; manual?: string }) => grow.trends(o));
+  ipcMain.handle("grow:ideas", (_e, items: TrendItem[], count: number) => grow.ideas(items, count));
+  ipcMain.handle("grow:ideaToMusic", (_e, idea: VideoIdea, brandId?: string) => grow.ideaToMusic(idea, brandId));
+  ipcMain.handle("grow:postPack", (_e, src: GrowSource, isShort?: boolean) => grow.postPack(src, isShort));
+  ipcMain.handle("grow:thumbnails", (_e, src: GrowSource, o: Parameters<GrowService["thumbnails"]>[1]) => grow.thumbnails(src, o));
+  ipcMain.handle("grow:moments", (_e, src: GrowSource, n: number, min: number, max: number) => grow.moments(src, n, min, max));
+  ipcMain.handle("grow:shorts", (_e, src: GrowSource, m: ShortMoment[], o: Parameters<GrowService["makeShorts"]>[2]) => grow.makeShorts(src, m, o));
+  ipcMain.handle("grow:queueClip", (_e, file: string, title: string, src: GrowSource) => grow.queueClip(file, title, src));
+  ipcMain.handle("grow:compSources", () => grow.compilationSources());
+  ipcMain.handle("grow:compile", (_e, o: { title: string; items: CompilationItem[]; aspect: "16:9" | "9:16" | "1:1"; fade: number; nowPlaying: boolean; repeat: number; brandId?: string }) => grow.compilation(o));
+  ipcMain.handle("grow:subtitles", (_e, src: GrowSource, langs: string[], burn?: string) => grow.subtitles(src, langs, burn));
+  ipcMain.handle("grow:release", (_e, id: string, meta: ReleaseMeta, cover?: string) => grow.release(id, meta, cover));
+  ipcMain.handle("grow:brands", () => grow.listBrands());
+  ipcMain.handle("grow:saveBrand", (_e, k: Partial<BrandKit> & { name: string }) => grow.saveBrand(k));
+  ipcMain.handle("grow:removeBrand", (_e, id: string) => grow.removeBrand(id));
+  ipcMain.handle("grow:applyBrand", (_e, musicId: string, brandId: string) => grow.applyBrand(musicId, brandId));
+  ipcMain.handle("grow:brandVideos", (_e, musicId: string) => grow.brandVideos(musicId));
+  ipcMain.handle("grow:calendar", () => grow.listCalendar());
+  ipcMain.handle("grow:planWeek", (_e, o: { start: string; days: number; perDay: number; platforms: Platform[]; ideas: VideoIdea[] }) => grow.planWeek(o));
+  ipcMain.handle("grow:updateCal", (_e, id: string, p: Partial<CalendarItem>) => grow.updateCalendar(id, p));
+  ipcMain.handle("grow:removeCal", (_e, id: string) => grow.removeCalendar(id));
+  ipcMain.handle("grow:calSongs", (_e, ids: string[], write: boolean) => grow.calendarSongs(ids, write));
+  ipcMain.handle("grow:calVideos", (_e, ids: string[]) => grow.calendarVideos(ids));
+  ipcMain.handle("grow:calReview", (_e, ids: string[]) => grow.toReview(ids));
+  ipcMain.handle("grow:refreshStats", () => grow.refreshStats());
+  ipcMain.handle("grow:stats", () => grow.statsView());
+  ipcMain.handle("grow:cancel", () => grow.cancel());
+  ipcMain.handle("dialog:anyVideo", pick("Video", ["mp4", "mov", "webm", "mkv", "m4v"], true));
 
   ipcMain.handle("story:toQueue", (_e, plan: StoryPlan, dna?: string) =>
     queue.add(planToJobs(plan, safeName(plan.seriesTitle), dna)));
@@ -217,6 +253,13 @@ app.whenReady().then(async () => {
     },
     model: () => getSettings().ai.claudeModel,
     log,
+  });
+  grow = new GrowService({
+    settings: getSettings, keys: getApiKeys, secret: getSecret, music, editor,
+    dataDir: app.getPath("userData"), fontsDir: path.join(app.getAppPath(), "assets", "fonts"), log,
+    emit: (ch, data) => ui?.webContents.send(ch, data),
+    // test-only endpoints (the UI test runs local fake servers); unset in normal use
+    youtubeBase: process.env.FAS_YT_BASE, trendsUrl: process.env.FAS_TRENDS_URL, graphBase: process.env.FAS_GRAPH_BASE,
   });
   registerIpc();
   if (process.env.FAS_E2E) {

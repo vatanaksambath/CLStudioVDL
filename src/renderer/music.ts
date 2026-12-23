@@ -2,6 +2,7 @@
 import type { Api } from "../preload/preload";
 import { openEdit } from "./editor";
 import type { Aspect, LyricLine, MusicProject, MusicRenderSettings, PostItem, Scene, SceneMedia } from "../shared/music";
+import type { SafetyReport } from "../shared/grow";
 import { projectFormats } from "../shared/music";
 
 const api = (window as unknown as { api: Api }).api;
@@ -33,6 +34,13 @@ async function refreshList(select?: string) {
   const id = select ?? cur?.id ?? list[0]?.id;
   if (id) { sel.value = id; await load(id); } else { cur = null; show(); }
 }
+
+/** open a project in the Music Video tab (used by Grow) */
+export async function openMusic(id: string) {
+  document.querySelector<HTMLButtonElement>('.tab[data-tab="music"]')!.click();
+  await refreshList(id);
+}
+export const currentMusicId = () => cur?.id;
 
 async function load(id: string) { cur = await api.music.get(id); lyr = cur.lyrics ? [...cur.lyrics] : []; show(); }
 
@@ -416,6 +424,13 @@ function flash(el: string | HTMLElement, text = "✅ Saved") {
 
 // ------------------------------------------------------------ 📮 review & post
 let times: { label: string; iso: string }[] = [];
+let reports: Record<string, SafetyReport> = {};
+const ICON = { ok: "✅", warn: "⚠", fail: "⛔", info: "ℹ" } as const;
+function safetyHtml(r?: SafetyReport) {
+  if (!r) return `<div class="safety"><button data-act="check" class="copy">🛡 Check before posting</button></div>`;
+  return `<div class="safety"><div class="row"><b>🛡 Monetization check</b><span class="muted small">${new Date(r.checkedAt).toLocaleTimeString()}</span><button data-act="check" class="copy">↻ Check again</button></div>
+    ${r.items.map(i => `<div class="ci ${i.level}">${ICON[i.level]} <b>${esc(i.label)}:</b> ${esc(i.detail)}</div>`).join("")}</div>`;
+}
 function toLocalInput(iso?: string) { if (!iso) return ""; const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
 function renderPosts(items: PostItem[]) {
   $("rbadge").textContent = items.filter(i => i.status === "pending").length ? String(items.filter(i => i.status === "pending").length) : "";
@@ -423,7 +438,7 @@ function renderPosts(items: PostItem[]) {
     <div class="post" data-id="${i.id}">
       <video src="${fileUrl(i.video, false)}" controls preload="metadata"></video>
       <div>
-        <div class="row"><span class="st ${i.status}">${i.status}</span><b>${esc(i.title)}</b><span class="muted small">${i.kind === "hook" ? "Reel (chorus clip)" : i.kind === "edit" ? "Video Editor" : "Full song"}${i.aspect ? ` ${i.aspect}` : ""} · ${new Date(i.createdAt).toLocaleString()}</span></div>
+        <div class="row"><span class="st ${i.status}">${i.status}</span><b>${esc(i.title)}</b><span class="muted small">${i.kind === "hook" ? "Reel (chorus clip)" : i.kind === "edit" ? (i.from === "short" ? "Short (Grow)" : "Video Editor") : "Full song"}${i.aspect ? ` ${i.aspect}` : ""} · ${new Date(i.createdAt).toLocaleString()}</span></div>
         ${i.error ? `<div class="err">${esc(i.error)}</div>` : ""}
         ${i.postId ? `<div class="small">Facebook id ${esc(i.postId)}${i.scheduledAt ? ` · scheduled ${new Date(i.scheduledAt).toLocaleString()}` : ""}</div>` : ""}
         <label>Caption<textarea rows="6" data-f="caption" ${i.status === "pending" || i.status === "failed" ? "" : "disabled"}>${esc(i.caption)}</textarea></label>
@@ -435,6 +450,7 @@ function renderPosts(items: PostItem[]) {
         </div>
         <div class="row"><button class="primary" data-act="approve">✅ Approve &amp; post</button><button data-act="reject">Reject</button><button data-act="remove">🗑</button></div>` :
         `<div class="row"><button data-act="remove">🗑 Remove from list</button></div>`}
+        ${i.status === "pending" || i.status === "failed" ? safetyHtml(reports[i.id]) : ""}
       </div>
     </div>`).join("") || `<p class="muted">No videos waiting. Render a music video and click <b>Send to Review</b>.</p>`;
 }
@@ -464,8 +480,19 @@ $("rvList").addEventListener("click", async e => {
     const when = card.querySelector<HTMLInputElement>('[data-f="scheduledAt"]')!.value;
     if (!confirm(when ? `Schedule this video on your Facebook Page for ${new Date(when).toLocaleString()}?` : "Post this video on your Facebook Page now?")) return;
     b.disabled = true;
-    await run("Facebook", () => api.posts.approve(id));
+    // the safety check runs first: a ⛔ blocks, ⚠ warnings need a second OK
+    const r = await run("Facebook", () => api.posts.approve(id, false));
+    if (r) {
+      reports[id] = r.report;
+      if (!r.posted) {
+        const w = r.report.items.filter(i => i.level === "warn").map(i => `⚠ ${i.label}: ${i.detail}`).join("\n\n");
+        if (confirm(`Before posting, please read:\n\n${w}\n\nPost anyway?`)) { const r2 = await run("Facebook", () => api.posts.approve(id, true)); if (r2) reports[id] = r2.report; }
+        renderPosts(await api.posts.list());
+      }
+    } else { reports = await api.posts.safetyAll(); renderPosts(await api.posts.list()); }
+    b.disabled = false;
   }
+  if (b.dataset.act === "check") { b.disabled = true; await savePostFields(card); const r = await run("Check", () => api.posts.safety(id)); if (r) reports[id] = r; renderPosts(await api.posts.list()); }
   if (b.dataset.act === "reject") await api.posts.reject(id);
   if (b.dataset.act === "remove" && confirm("Remove from the list? (the video file is kept)")) await api.posts.remove(id);
 });
@@ -482,11 +509,13 @@ async function toEditor(v: 0 | 1) {
 }
 $("mToEditor").onclick = () => toEditor(0);
 $("mToEditor1").onclick = () => toEditor(1);
+$("mToKit").onclick = () => { if (cur) window.dispatchEvent(new CustomEvent("grow-kit", { detail: cur.id })); };
 
 export async function initMusic() {
   settingsCache = await api.getSettings().catch(() => null);
   window.addEventListener("settings-saved", async () => { settingsCache = await api.getSettings().catch(() => settingsCache); if (cur) showScenes(); });
   times = await api.posts.times().catch(() => []);
+  reports = await api.posts.safetyAll().catch(() => ({}));
   renderPosts(await api.posts.list());
   await refreshList();
   window.addEventListener("resize", drawWave);

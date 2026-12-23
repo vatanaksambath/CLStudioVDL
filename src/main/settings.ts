@@ -5,8 +5,10 @@ import path from "node:path";
 import { app, safeStorage } from "electron";
 import type { SecretName, Settings } from "../shared/types";
 import { DEFAULT_GEN, DEFAULT_RENDER } from "../shared/music";
+import { DEFAULT_GROW } from "../shared/grow";
 
-type Stored = Omit<Settings, "ai" | "music" | "facebook"> & {
+type Stored = Omit<Settings, "ai" | "music" | "facebook" | "grow"> & {
+  grow: Omit<Settings["grow"], "hasYoutubeKey">;
   ai: Omit<Settings["ai"], "hasGeminiKey" | "hasClaudeKey">;
   music: Omit<Settings["music"], "hasKlingKeys" | "hasFalKey">;
   facebook: Omit<Settings["facebook"], "hasToken">;
@@ -27,6 +29,7 @@ function defaults(): Stored {
     music: { ...DEFAULT_GEN },
     musicRender: { ...DEFAULT_RENDER },
     facebook: { pageId: "", graphVersion: "v24.0", discloseAi: true },
+    grow: { ...DEFAULT_GROW },
     secrets: {},
   };
 }
@@ -39,7 +42,7 @@ function read(): Stored {
   try {
     const j = JSON.parse(fs.readFileSync(file(), "utf8")) as Partial<Stored>;
     cache = { ...d, ...j, queue: { ...d.queue, ...j.queue }, ai: { ...d.ai, ...j.ai },
-      music: { ...d.music, ...j.music }, musicRender: { ...d.musicRender, ...j.musicRender }, facebook: { ...d.facebook, ...j.facebook },
+      music: { ...d.music, ...j.music }, musicRender: { ...d.musicRender, ...j.musicRender }, facebook: { ...d.facebook, ...j.facebook }, grow: { ...d.grow, ...j.grow },
       secrets: { ...j.secrets } };
   } catch { cache = d; }
   if (process.env.FAS_FLOW_URL) cache.flowUrl = process.env.FAS_FLOW_URL;
@@ -68,6 +71,7 @@ export function getSettings(): Settings {
     ai: { ...s.ai, hasGeminiKey: !!secrets.gemini, hasClaudeKey: !!secrets.claude },
     music: { ...s.music, hasKlingKeys: !!(secrets.klingAccess && secrets.klingSecret), hasFalKey: !!(secrets.fal || process.env.FAL_KEY) },
     facebook: { ...s.facebook, hasToken: !!secrets.facebook },
+    grow: { ...s.grow, hasYoutubeKey: !!(secrets.youtube || process.env.YOUTUBE_API_KEY) },
   };
 }
 
@@ -80,12 +84,18 @@ export function updateSettings(patch: Partial<Settings>): Settings {
     music: { ...s.music, ...(patch.music ? stripFlag(stripFlag(patch.music, "hasKlingKeys"), "hasFalKey") : {}) },
     musicRender: { ...s.musicRender, ...patch.musicRender },
     facebook: { ...s.facebook, ...(patch.facebook ? stripFlag(patch.facebook, "hasToken") : {}) },
+    grow: { ...s.grow, ...(patch.grow ? stripFlag(patch.grow, "hasYoutubeKey") : {}) },
     secrets: s.secrets,
   };
   next.music.concurrency = Math.min(4, Math.max(1, Math.round(next.music.concurrency)));
   next.music.maxScenes = Math.min(80, Math.max(1, Math.round(next.music.maxScenes)));
   next.music.formats = (next.music.formats ?? []).filter((a, i, all) => ["9:16", "16:9", "1:1"].includes(a) && all.indexOf(a) === i).slice(0, 2);
   if (!next.music.formats.length) next.music.formats = ["9:16"];
+  next.grow.region = (next.grow.region || "US").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2) || "US";
+  next.grow.youtubeChannelId = (next.grow.youtubeChannelId ?? "").trim();
+  next.grow.languages = (next.grow.languages ?? []).filter((l, i, a) => typeof l === "string" && a.indexOf(l) === i).slice(0, 10);
+  next.grow.postTimes = (next.grow.postTimes ?? []).map(t => t.trim()).filter(t => /^([01]?\d|2[0-3]):[0-5]\d$/.test(t)).slice(0, 3);
+  if (!next.grow.postTimes.length) next.grow.postTimes = [...DEFAULT_GROW.postTimes];
   next.queue.concurrency = Math.min(4, Math.max(1, Math.round(next.queue.concurrency)));
   next.queue.maxAttempts = Math.min(5, Math.max(1, Math.round(next.queue.maxAttempts)));
   write(next);
@@ -111,7 +121,7 @@ export function getApiKeys(): { geminiKey?: string; claudeKey?: string } {
 export function getSecret(which: SecretName): string | undefined {
   const env: Partial<Record<SecretName, string | undefined>> = {
     klingAccess: process.env.KLING_ACCESS_KEY, klingSecret: process.env.KLING_SECRET_KEY, facebook: process.env.FB_PAGE_TOKEN,
-    gemini: process.env.GEMINI_API_KEY, claude: process.env.ANTHROPIC_API_KEY, fal: process.env.FAL_KEY,
+    gemini: process.env.GEMINI_API_KEY, claude: process.env.ANTHROPIC_API_KEY, fal: process.env.FAL_KEY, youtube: process.env.YOUTUBE_API_KEY,
   };
   return dec(read().secrets[which]) || env[which];
 }

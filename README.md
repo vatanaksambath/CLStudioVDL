@@ -10,7 +10,8 @@ Desktop app (Electron) that turns one idea into a batch of videos in **Google Fl
 6. **🎵 Music Video**: song kit for Suno → beats → lyric timing → scenes → pictures (**Nano Banana Pro**) → animation (**Google Flow / Veo**) → **lip-sync singing scenes** → render **two videos from one song: portrait 9:16 (TikTok, Reels, Shorts) + landscape 16:9 (YouTube)** → Review & Post
 7. **✂ Video Editor**: a timeline editor for everyday editing, plus **Claude inside the editor**, who can do the whole edit from one message
 
-8. **⚙ Settings → Connections**: connect your own accounts and keys (Google Flow, Gemini, Claude, fal.ai, Kling, Facebook Page) and press **Test** on each.
+8. **🚀 Grow**: trends → ideas → post kit (SEO, thumbnails, Shorts, subtitles) → compilations → calendar → analytics, with brand kits and a monetization check before every post (see below)
+9. **⚙ Settings → Connections**: connect your own accounts and keys (Google Flow, Gemini, Claude, fal.ai, Kling, Facebook Page, YouTube Data API, Google Trends) and press **Test** on each.
 
 Screenshots of every screen: [`docs/screenshots/`](docs/screenshots) (made by `npm run test:ui`).
 
@@ -38,10 +39,12 @@ Pushing to `main` (or a `v*` tag) builds the Windows `.exe` and macOS `.dmg` in 
 | `src/main/license.ts` | Machine ID + license check (server comes in week 4) |
 | `src/main/music/` | Music video: beats, lyrics, storyboard, pictures, Kling/Veo/Flow animation, lip-sync, render, Facebook |
 | `src/main/editor/` | Video Editor: timeline model + operations, ffmpeg render (long videos), captions, Claude assistant |
-| `src/renderer/` | UI (`editor.ts` = Video Editor tab, `music.ts` = Music Video tab) |
+| `src/main/grow/` | Grow: trends, ideas, SEO post kit, thumbnails, Shorts, compilations, subtitles, calendar, analytics, safety check, brand kits, release export |
+| `src/renderer/` | UI (`editor.ts` = Video Editor tab, `music.ts` = Music Video + Review tabs, `grow.ts` = Grow tab) |
 
 ## Environment variables (dev/testing)
-`FAS_FLOW_URL` (Flow address), `FAS_SELECTORS_URL` (remote Flow map), `FAS_LICENSE_URL` (license server), `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`.
+`FAS_FLOW_URL` (Flow address), `FAS_SELECTORS_URL` (remote Flow map), `FAS_LICENSE_URL` (license server), `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `FAL_KEY`, `YOUTUBE_API_KEY`.
+Test-only: `FAS_YT_BASE`, `FAS_TRENDS_URL`, `FAS_GRAPH_BASE` point YouTube / Google Trends / Facebook Graph at local fake servers.
 
 ## Roadmap
 - Week 2: test on the real Flow (frames→video, model/aspect settings), story → queue polish
@@ -115,3 +118,23 @@ Open the **Claude** tab beside the preview and say what you want in plain words 
 The preview updates live while Claude works, and **one click on ↶ undoes everything Claude did in that reply**. Claude never posts anything; posting is always your approval in Review & Post.
 
 Claude needs a Claude API key (Settings → Connections). For local development you can also sign in with the `ant` CLI: `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`. The model is set in Settings (`claudeModel`).
+
+## 🚀 Grow: make the page earn
+
+Everything a faceless music / story page needs after the video is made. **Nothing posts from here**: videos go to Review & Post and wait for your OK.
+
+| Part | What it does | Needs |
+|---|---|---|
+| 💡 **Ideas & trends** | YouTube trending music (US), the top videos of your niche in the last 30 days, Google Trends searches, and TikTok trends you paste (TikTok has no public trends API). Shows the hot words, then writes original video ideas (title, song theme, genre, 3-second hook, why it fits). **Make this song** opens a new Music Video project with the idea. | YouTube Data API key (free); Gemini or Claude key for AI ideas (templates without) |
+| 📦 **Post kit** | For any music video (either shape) or any video file: **3 titles to A/B test**, YouTube description with **chapters** from the song parts, tags (fit to YouTube's 500-character limit), hashtags (#Shorts added for Shorts), pinned comment, Facebook and TikTok captions, the AI line. Saved as `kit/post-kit.txt`. | Gemini or Claude key for AI (templates without) |
+| 🖼 **Thumbnails** | 2-3 variants in different layouts: YouTube 1280×720 (under 2 MB) and Reels/Shorts cover 1080×1920, from the scene pictures, the best video frames, or a new Nano Banana Pro picture (asks first: paid). Big text, brand logo and handle. | – |
+| ✂ **Auto Shorts** | Finds the best 15-60 s moments (the choruses with their build-up, or the loudest parts of any video), cuts them **1080×1920** with lyric captions, a hook title and fades, and sends them to Review. | – |
+| 🌍 **Subtitles** | `.srt` in English + Spanish, Portuguese, French, German, Khmer, Thai… for YouTube, and a copy of the video with **two-language lyrics** burned in (Latin-script languages). | Gemini or Claude key |
+| 🎞 **Compilation** | 30-60 min playlist videos from your songs and clips: any shapes mixed (blurred fill), loudness matched, fades, "♪ title" at each song, repeat the list, brand logo/intro/outro, **chapters** in the file and as text for the description. | – |
+| 🗓 **Calendar** | Plans days × videos per day at US Eastern prime times (Settings) per platform, then in batches: ① music projects (+ song text for Suno) ② the videos (asks first: uses paid credits / your Flow account) ③ Facebook videos to Review with their planned time. YouTube/TikTok/Instagram: post yourself with the Post kit. | – |
+| 📊 **Analytics** | Followers and views from YouTube (Data API) and your Facebook Page (video insights: views, average watch time), progress to 1,000 subscribers / 10,000 followers, top videos by views per day, gains since the last refresh, and **what works** (Shorts vs long, post time, weekday, titles with questions…). Earnings are not in these APIs: YouTube Studio → Earn, Meta Business Suite → Monetization. | YouTube key + channel ID, Facebook Page token |
+| 🎨 **Brand kits** | Character (name, look, up to 3 reference pictures), the look of every video, lyric colors, watermark handle, logo (corner, size), intro and outro clips, hashtags. Apply to a project (new pictures and renders use it), add logo/intro/outro to finished videos, use in compilations and thumbnails. | – |
+| 🛡 **Monetization check** | Runs before every post in Review: AI label, **song license** (Suno free plan = blocked, no commercial rights), **already posted?** (frame fingerprints: a re-upload of your own video is caught), clips that were not made in the app, engagement bait, too many hashtags, quality. ⛔ blocks posting, ⚠ needs your second OK. | – |
+| 📀 **Release** | Files for a music distributor (DistroKid, TuneCore…): WAV 16-bit/44.1 kHz, 3000×3000 cover, lyrics + timed `.lrc`, metadata JSON/CSV, the license record and a how-to. Refused for Suno free-plan songs. | – |
+
+Song rights are recorded per song (made with, plan, date, song link) in Post kit; new songs get the Suno plan from Settings → Grow.

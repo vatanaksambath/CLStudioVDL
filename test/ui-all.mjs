@@ -32,6 +32,61 @@ run("-f", "lavfi", "-i", "mandelbrot=s=720x1280:r=30", "-t", "12", "-c:v", "libx
 const music = path.join(tmp, "calm_music.mp3");
 run("-f", "lavfi", "-i", "sine=f=330:d=60", "-f", "lavfi", "-i", "sine=f=495:d=60", "-filter_complex", "[0][1]amix=inputs=2,volume=0.5", "-c:a", "libmp3lame", music);
 
+// ---------- fake YouTube Data API + Google Trends feed (the app reaches them through FAS_YT_BASE / FAS_TRENDS_URL) ----------
+const RSS = `<?xml version="1.0"?><rss><channel>
+<item><title>winter solstice</title><ht:approx_traffic>200,000+</ht:approx_traffic><ht:news_item_title>Longest night traditions</ht:news_item_title></item>
+<item><title>cozy cabin</title><ht:approx_traffic>100,000+</ht:approx_traffic></item>
+<item><title>rain sounds for sleep</title><ht:approx_traffic>50,000+</ht:approx_traffic></item></channel></rss>`;
+const ytVideo = (id, title, views, extra = {}) => ({ id, snippet: { title, channelTitle: "Some Channel", publishedAt: extra.at ?? "2026-12-01T19:00:00Z", tags: extra.tags },
+  statistics: { viewCount: String(views), likeCount: String(Math.round(views / 30)), commentCount: String(Math.round(views / 400)) }, contentDetails: { duration: extra.dur ?? "PT3M20S" } });
+function youtube(url, res) {
+  const u = new URL(url, "http://x"), j = o => res.end(JSON.stringify(o));
+  res.setHeader("content-type", "application/json");
+  if (u.pathname.endsWith("/channels")) return j({ items: [{ snippet: { title: "Bamboo Zara" }, statistics: { subscriberCount: "612", viewCount: "184000", videoCount: "6" }, contentDetails: { relatedPlaylists: { uploads: "UUzara" } } }] });
+  if (u.pathname.endsWith("/playlistItems")) return j({ items: ["z1", "z2", "z3", "z4", "z5", "z6"].map(v => ({ contentDetails: { videoId: v } })) });
+  if (u.pathname.endsWith("/search")) return j({ items: [{ id: { videoId: "n1" } }, { id: { videoId: "n2" } }] });
+  if (u.searchParams.get("chart") === "mostPopular") return j({ items: [
+    ytVideo("p1", "Snowfall Love Song (Official Lyric Video)", 8_400_000, { tags: ["winter love song", "acoustic"] }),
+    ytVideo("p2", "Cozy Winter Acoustic Mix", 2_100_000), ytVideo("p3", "Campfire Night Song", 950_000)] });
+  const id = u.searchParams.get("id") ?? "";
+  if (id.startsWith("n")) return j({ items: [ytVideo("n1", "Building a Bamboo House Alone in the Jungle", 3_200_000), ytVideo("n2", "Bamboo Raft River Journey", 760_000)] });
+  return j({ items: [
+    ytVideo("z1", "Never Alone (Jungle Song)", 52000, { at: "2026-12-02T00:30:00Z", dur: "PT45S" }), ytVideo("z2", "Rain on the Bamboo Roof?", 38000, { at: "2026-12-05T23:10:00Z", dur: "PT38S" }),
+    ytVideo("z3", "River Raft Song", 31000, { at: "2026-12-08T00:05:00Z", dur: "PT52S" }), ytVideo("z4", "Jungle Treehouse Full Song", 4100, { at: "2026-12-10T15:00:00Z", dur: "PT3M40S" }),
+    ytVideo("z5", "Building Song (Full Video)", 2600, { at: "2026-12-12T14:00:00Z", dur: "PT3M05S" }), ytVideo("z6", "Calm Jungle Night", 1900, { at: "2026-12-14T13:30:00Z", dur: "PT4M10S" })] });
+}
+// structured answers (ideas, post kit, translations) for the Claude path of the Grow tab
+function structured(b) {
+  const sys = typeof b.system === "string" ? b.system : JSON.stringify(b.system), user = b.messages[0].content;
+  if (/growth strategist/.test(sys)) {
+    const n = Number(/exactly (\d+) ideas/.exec(user)?.[1] ?? 5);
+    const base = [
+      ["Snow Falls on the Bamboo House", "a tender winter love song: the first snow on a jungle mountain and the house she built", "acoustic folk pop, soft female vocal", "snowflakes landing on a bamboo roof, she looks up and smiles", "Rides 'winter love song' (8.4M views this week) and 'cozy cabin' searches", "music"],
+      ["Longest Night in the Jungle", "a calm solstice lullaby about lighting a fire on the longest night", "ambient folk, warm and slow", "a single lantern glows in the dark jungle", "Google Trends: winter solstice 200K+ searches today", "music"],
+      ["I Built a Raft to Leave", "a brave song about building a bamboo raft and following the river", "country pop, uplifting", "she pushes a finished raft into fast water", "Niche top video 'Bamboo Raft River Journey' 760K views", "story"],
+      ["Rain on My Roof (Sleep Song)", "a soft song with rain on a bamboo roof, made to calm you to sleep", "lo-fi acoustic, rain sounds", "heavy rain drips off the bamboo roof edge", "'rain sounds for sleep' is trending; long watch time", "music"],
+      ["1 Hour of Bamboo Songs", "a playlist of the page's calmest songs for study and sleep", "acoustic folk mix", "slow drone over the misty river", "Long videos earn more ad breaks; cozy mixes trend in winter", "compilation"],
+    ];
+    return { ideas: Array.from({ length: n }, (_, i) => { const [title, songTheme, genre, hook, why, format] = base[i % base.length]; return { title, songTheme, genre, hook, why, format }; }) };
+  }
+  if (/YouTube SEO/.test(sys)) return {
+    titles: ["She Built a Home Where the Wild Things Grow", "Never Alone 🌿 A Jungle Song About Building Your Own Home", "Never Alone – Acoustic Folk Pop Song (Jungle Music Video)"],
+    description: "A woman builds a bamboo home alone in the jungle, and finds she was never alone.\nOriginal acoustic folk pop song with lyrics.\n\nEvery knot, every beam, every sunrise by the river. Subscribe for a new jungle song every week.",
+    tags: ["never alone song", "jungle song", "acoustic folk pop", "bamboo house", "song about home", "uplifting folk song", "female vocal folk", "nature music video", "lyric video", "calm acoustic music", "jungle music video", "off grid song"],
+    hashtags: ["#junglesong", "#acousticfolk", "#bamboo", "#newmusic", "#lyrics"],
+    pinnedComment: "Which line hit you the most: \"under jungle stars\" or \"rain on the roof that I made myself\"? 🌿",
+    facebookCaption: "She built every beam with her own hands. 🌿\nWould you live here?",
+    tiktokCaption: "she built it all by hand 🌿 #junglesong #bamboo #folkmusic #newmusic",
+  };
+  if (/translate song lyrics/.test(sys)) {
+    const lang = /Translate into ([^.]+)\./.exec(user)[1], lines = [...user.matchAll(/^\d+\. (.*)$/gm)].map(m => m[1]);
+    const dict = { Spanish: ["Bambú en mis manos al romper el día", "El río canta suave en mi camino", "Cada nudo que ato, cada viga que alzo", "Construyo mi hogar donde crece lo salvaje", "Bajo estrellas de la selva nunca estoy sola", "Lluvia en el techo que hice yo misma", "Sin muros de piedra, solo la riqueza del bosque", "Y si llega la tormenta, que llegue", "Nunca sola"] };
+    const d = dict[lang] ?? [];
+    return { lines: lines.map(l => { const i = ["Bamboo in my hands", "River singing", "Every knot", "I build my home", "Under jungle stars", "Rain on the roof", "No walls", "And if the storm", "Never alone"].findIndex(k => l.startsWith(k)); return i >= 0 && d[i] ? d[i] : `[${lang}] ${l}`; }) };
+  }
+  return null;
+}
+
 // ---------- scripted test Claude (stands in for the Claude API; real UI -> main process -> tool runner -> timeline) ----------
 let turn = 0;
 const fake = http.createServer((req, res) => {
@@ -42,8 +97,16 @@ const fake = http.createServer((req, res) => {
       res.setHeader("content-type", "application/json");
       return res.end(JSON.stringify({ type: "model", id: decodeURIComponent(req.url.slice(11)), display_name: "Claude (scripted test server)", created_at: "2026-01-01T00:00:00Z" }));
     }
+    if (req.url.startsWith("/youtube/v3/")) return youtube(req.url, res);
+    if (req.url.startsWith("/trends/")) { res.setHeader("content-type", "application/rss+xml"); return res.end(RSS); }
     const b = JSON.parse(body || "{}");
     const last = b.messages?.at(-1);
+    if (b.output_config?.format) {
+      const out = structured(b);
+      res.setHeader("content-type", "application/json");
+      return res.end(JSON.stringify({ id: `msg_${++turn}`, type: "message", role: "assistant", model: b.model, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 },
+        stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(out) }] }));
+    }
     const reply = content => res.end(JSON.stringify({ id: `msg_${++turn}`, type: "message", role: "assistant", model: b.model, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 }, ...content }));
     res.setHeader("content-type", "application/json");
     const results = Array.isArray(last?.content) ? last.content.filter(x => x.type === "tool_result") : [];
@@ -74,6 +137,7 @@ const fakeUrl = `http://127.0.0.1:${fake.address().port}`;
 // ---------- launch ----------
 let xvfb = null;
 const env = { ...process.env, HOME: tmp, XDG_CONFIG_HOME: path.join(tmp, ".config"), ANTHROPIC_BASE_URL: fakeUrl, ANTHROPIC_API_KEY: "test-key",
+  YOUTUBE_API_KEY: "test-yt-key", FAS_YT_BASE: `${fakeUrl}/youtube/v3`, FAS_TRENDS_URL: `${fakeUrl}/trends/rss`,
   NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" };
 if (process.platform === "linux" && !process.env.DISPLAY) {
   xvfb = spawn("Xvfb", [":96", "-screen", "0", "1700x1100x24"], { stdio: "ignore" });
@@ -267,6 +331,155 @@ await step("09 Review & Post (nothing posts without approval)", async () => {
   await shot("09-review-and-post");
 });
 
+
+// ---------------------------------------------------------------- 🚀 Grow
+const stubDialog = files => app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: f }); }, files);
+await step("12 Grow: trends from YouTube + Google + TikTok paste, AI ideas, idea → new song", async () => {
+  await win.evaluate(async () => { const s = await window.api.getSettings();
+    await window.api.setSettings({ ai: { ...s.ai, provider: "claude" }, grow: { ...s.grow, niche: "bamboo house jungle", youtubeChannelId: "UCbambooZara12345", artist: "Bamboo Zara" } }); });
+  await tab("grow");
+  await win.fill("#gManual", "cozy winter cabin\n#bambooart\nsnow day vlog");
+  await win.click("#gFind");
+  await win.waitForFunction(() => document.querySelectorAll("#gTrends .trow").length >= 10);
+  for (const s of ["youtube", "google", "tiktok"]) if (!(await win.locator(`#gTrends .src.${s}`).count())) throw new Error("no trends from " + s);
+  await win.click("#gIdeas");
+  await win.waitForFunction(() => document.querySelectorAll("#gIdeaList .idea").length === 5 && /Written by AI/.test(document.querySelector("#gIdeaMsg").textContent));
+  await win.evaluate(() => document.querySelector("main").scrollTo(0, 0));
+  await shot("12a-grow-trends-ideas");
+  await win.locator('#gIdeaList button[data-make="0"]').click();
+  await win.waitForSelector("#tab-music.active");
+  await win.waitForFunction(() => /Snow Falls on the Bamboo House/.test(document.querySelector("#mIdea")?.value ?? ""));
+});
+
+await step("13 Grow: post kit (titles A/B, description, tags, chapters), thumbnails, auto Shorts", async () => {
+  await win.selectOption("#mProject", musicId);
+  await win.waitForFunction(() => document.querySelector("#mTitle")?.value === "Never Alone");
+  await win.click("#mToKit");
+  await win.waitForSelector("#sub-kit.active");
+  await win.waitForFunction(id => document.querySelector("#kSrc").value === `m:${id}:0` && document.querySelector("#kShort").checked, musicId);  // 48 s portrait = a Short
+  await win.selectOption("#kSrc", `m:${musicId}:1`);   // the 16:9 YouTube video gets chapters
+  if (await win.isChecked("#kShort")) throw new Error("16:9 video should not be a Short");
+  await win.click("#kPack");
+  await win.waitForSelector("#kT2");
+  const desc = await win.inputValue("#kDesc");
+  if (!/Chapters:\n0:00 \S/.test(desc) || !/made with AI/.test(desc)) throw new Error("description: " + desc);
+  await win.evaluate(() => document.querySelector("#kPackOut").scrollIntoView({ block: "start" }));
+  await win.evaluate(() => document.querySelector("main").scrollBy(0, -140));
+  await shot("13a-grow-post-kit");
+  await win.uncheck("#kThAi");
+  await win.selectOption("#kThN", "2");
+  await win.click("#kThumbs");
+  await win.waitForFunction(() => document.querySelectorAll("#kThumbOut img").length === 4, null, { timeout: 120_000 });
+  await win.evaluate(() => Promise.all([...document.querySelectorAll("#kThumbOut img")].map(i => i.decode())));
+  await win.selectOption("#kShN", "2"); await win.selectOption("#kShLen", "15,30");
+  await win.click("#kMoments");
+  await win.waitForFunction(() => document.querySelectorAll("#kMomentList .moment").length >= 1);
+  await win.click("#kCut");
+  await win.waitForFunction(() => document.querySelectorAll("#kShortOut video").length >= 1, null, { timeout: 240_000 });
+  await win.evaluate(async () => { for (const v of document.querySelectorAll("#kShortOut video")) { v.currentTime = 2; await new Promise(r => v.addEventListener("seeked", r, { once: true })); } });
+  await win.locator("#kShortOut button[data-q]").first().click();
+  await win.waitForFunction(() => /In Review/.test(document.querySelector("#kShortOut button[data-q]").textContent));
+  await win.evaluate(() => document.querySelector("#kThumbOut").closest("fieldset").scrollIntoView({ block: "start" }));
+  await win.waitForTimeout(300);
+  await shot("13b-grow-thumbnails-shorts");
+});
+
+await step("14 Grow: subtitles (es/pt/fr + two-language video), song rights, release files, brand kit", async () => {
+  await win.selectOption("#kBurn", "es");
+  await win.click("#kSubs");
+  await win.waitForFunction(() => /Two-language video/.test(document.querySelector("#kSubOut").textContent), null, { timeout: 180_000 });
+  const srt = await win.locator("#kSubOut a").count();
+  if (srt !== 5) throw new Error(`expected en + 3 translated .srt + 1 video, got ${srt}`);
+  await win.selectOption("#kLicPlan", "pro");
+  await win.fill("#kLicUrl", "https://suno.com/song/never-alone-demo");
+  await win.fill("#kLicDate", "2026-12-20");
+  await win.click("#kLicSave");
+  await win.waitForFunction(() => /Saved/.test(document.querySelector("#kLicSt").textContent));
+  await win.click("#kRelease");
+  await win.waitForFunction(() => /7 files/.test(document.querySelector("#kRelOut").textContent), null, { timeout: 120_000 });
+  await win.evaluate(() => document.querySelector("#kLangs").closest("fieldset").scrollIntoView({ block: "start" }));
+  await win.waitForTimeout(300);
+  await shot("14a-grow-subtitles-rights-release");
+  // brand kit with a logo and an intro clip (file dialogs answered by the test)
+  const logo = path.join(tmp, "zara_logo.png");
+  run("-f", "lavfi", "-i", "color=c=0xffc83c:s=240x240:d=1,format=rgba,geq=r='255':g='200':b='60':a='if(lt(hypot(X-120,Y-120),110),255,0)'", "-frames:v", "1", logo);
+  const intro = path.join(tmp, "zara_intro.mp4");
+  run("-f", "lavfi", "-i", "gradients=s=720x1280:r=30:d=2:speed=0.05", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", intro);
+  await win.click('#gSubs button[data-sub="brand"]');
+  await win.click("#bNew");
+  await win.fill("#bName", "BambooZara"); await win.fill("#bHandle", "@BambooZara"); await win.fill("#bChar", "Zara");
+  await win.fill("#bDna", "young Southeast Asian woman, long loose dark hair, white ribbed crop tank top, frayed denim shorts, brown leather tool belt, gloves, boots");
+  await win.fill("#bStyle", "misty jungle river, golden hour, bamboo, warm greens and amber");
+  await win.fill("#bTags", "#BambooZara #junglesong");
+  await stubDialog([logo]); await win.click("#bLogo");
+  await stubDialog([intro]); await win.click("#bIntro");
+  await stubDialog(pics.slice(0, 2)); await win.click("#bRefs");
+  await win.waitForFunction(() => /zara_intro/.test(document.querySelector("#bIntroN").textContent) && /pic1/.test(document.querySelector("#bRefsN").textContent));
+  await shot("14b-grow-brand-form", "#sub-brand");
+  await win.click("#bSave");
+  await win.waitForFunction(() => document.querySelectorAll("#bList .bcard").length === 1);
+  await win.waitForFunction(() => document.querySelector("#bDefault").selectedOptions[0]?.textContent === "BambooZara");
+});
+
+await step("15 Grow: 30-60 min compilation tool with chapters (short test files here)", async () => {
+  await win.click('#gSubs button[data-sub="comp"]');
+  await win.waitForFunction(() => document.querySelectorAll("#cList .citem").length >= 2);
+  await win.fill("#cTitle", "Calm Jungle Songs Playlist 🌿 Bamboo Zara");
+  await stubDialog([broll, vlog]); await win.click("#cAdd");
+  await win.waitForFunction(() => document.querySelectorAll("#cList .citem").length >= 4);
+  // landscape compilation: the song's 16:9 video + the two files
+  await win.evaluate(() => { for (const r of document.querySelectorAll("#cList .citem")) { const c = r.querySelector(".cOn"); const want = /16:9|file/.test(r.textContent); if (c.checked !== want) { c.checked = want; c.dispatchEvent(new Event("change", { bubbles: true })); } } });
+  await win.locator("#cList .cT").nth(-2).fill("River at Dawn"); await win.locator("#cList .cT").nth(-2).dispatchEvent("change");
+  await win.locator("#cList .cT").nth(-1).fill("Treehouse Day 1"); await win.locator("#cList .cT").nth(-1).dispatchEvent("change");
+  await win.selectOption("#cBrand", { label: "BambooZara" });
+  await win.click("#cMake");
+  await win.waitForFunction(() => document.querySelector("#cChap")?.value.split("\n").length === 3, null, { timeout: 400_000 });
+  const chap = await win.inputValue("#cChap");
+  if (!/^0:00 Never Alone\n\d:\d\d River at Dawn\n\d:\d\d Treehouse Day 1$/.test(chap)) throw new Error("chapters: " + chap);
+  await win.evaluate(async () => { const v = document.querySelector("#cOut video"); v.currentTime = 3; await new Promise(r => v.addEventListener("seeked", r, { once: true })); });
+  await win.evaluate(() => document.querySelector("main").scrollTo(0, 0));
+  await win.waitForTimeout(300);
+  await shot("15-grow-compilation");
+});
+
+await step("16 Grow: content calendar (a week at US prime times) and analytics", async () => {
+  await win.click('#gSubs button[data-sub="ideas"]');
+  await win.click("#gToCal");
+  await win.waitForSelector("#sub-cal.active");
+  await win.fill("#calStart", "2026-12-28"); await win.fill("#calDays", "3");
+  await win.click("#calPlan");
+  await win.waitForFunction(() => document.querySelectorAll("#calList .calrow").length === 12);
+  const t = await win.locator("#calList .calrow .mono").allTextContents();
+  if (!t.includes("12:00 PM ET") || !t.includes("7:00 PM ET")) throw new Error("times: " + t.join(","));
+  await win.locator("#calList .calrow").nth(0).locator("button[data-skip]").click();
+  await win.waitForFunction(() => document.querySelector("#calList .calrow .st").textContent === "skipped");
+  await win.evaluate(() => document.querySelectorAll(".calPick").forEach((c, i) => (c.checked = i === 1)));
+  await win.uncheck("#calWrite");
+  await win.click("#calSongs");   // one row → one music project with the idea
+  await win.waitForFunction(() => document.querySelectorAll("#calList button[data-open]").length === 1, null, { timeout: 60_000 });
+  await win.evaluate(() => document.querySelector("main").scrollTo(0, 0));
+  await shot("16a-grow-calendar");
+  await win.click('#gSubs button[data-sub="stats"]');
+  await win.click("#stRefresh");
+  await win.waitForFunction(() => document.querySelectorAll("#stTable tr").length === 7);
+  if (!/Shorts\/Reels/.test(await win.textContent("#stIns"))) throw new Error("insights: " + await win.textContent("#stIns"));
+  await win.waitForTimeout(300);
+  await shot("16b-grow-analytics");
+});
+
+await step("17 Review: monetization check on each video before it can post", async () => {
+  await tab("review");
+  await win.waitForFunction(() => document.querySelectorAll(".post .st.pending").length >= 4);
+  const cards = win.locator(".post");
+  for (let i = 0; i < 2; i++) await cards.nth(i).locator('button[data-act="check"]').click();
+  await win.waitForFunction(() => document.querySelectorAll(".post .safety .ci").length >= 10, null, { timeout: 120_000 });
+  const txt = await win.textContent("#rvList");
+  if (!/Song license/.test(txt) || !/AI label/.test(txt)) throw new Error("safety text: " + txt.slice(0, 400));
+  await win.evaluate(() => document.querySelector("main").scrollTo(0, 0));
+  await win.waitForTimeout(400);
+  await shot("17-review-safety-check");
+});
+
 await step("10 Settings: Connections with Test buttons", async () => {
   await tab("settings");
   await win.click('.conn[data-conn="flow"] button[data-test]');
@@ -277,6 +490,10 @@ await step("10 Settings: Connections with Test buttons", async () => {
   await win.waitForFunction(() => /No fal.ai key/.test(document.querySelector('.conn[data-conn="fal"] .cst')?.textContent ?? ""));
   await win.click('.conn[data-conn="claude"] button[data-test]');
   await win.waitForFunction(() => (document.querySelector('.conn[data-conn="claude"] .cst')?.textContent ?? "").length > 3);
+  await win.click('.conn[data-conn="youtube"] button[data-test]');
+  await win.waitForFunction(() => /Bamboo Zara.*612 subscribers/.test(document.querySelector('.conn[data-conn="youtube"] .cst')?.textContent ?? ""));
+  await win.click('.conn[data-conn="trends"] button[data-test]');
+  await win.waitForFunction(() => /3 trending searches in US/.test(document.querySelector('.conn[data-conn="trends"] .cst')?.textContent ?? ""));
   const defaults = await win.evaluate(() => ({ prov: document.querySelector("#mvProv").value, img: document.querySelector("#mvImgModel").value, f: document.querySelector("#mvFormats").value }));
   if (defaults.prov !== "kenburns" || defaults.img !== "gemini-3-pro-image-preview" || defaults.f !== "9:16,16:9") throw new Error("defaults: " + JSON.stringify(defaults));
   await win.waitForTimeout(300);

@@ -8,6 +8,7 @@ import { MusicService, heightFor } from "../src/main/music/service.ts";
 import { FalLipSync } from "../src/main/music/lipsync.ts";
 import { DEFAULT_GEN, DEFAULT_RENDER, projectFormats } from "../src/shared/music.ts";
 import type { Settings } from "../src/shared/types.ts";
+import { DEFAULT_GROW } from "../src/shared/grow.ts";
 
 function service() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "fas-fmt-"));
@@ -18,6 +19,7 @@ function service() {
     music: { ...DEFAULT_GEN, hasKlingKeys: false, hasFalKey: false },
     musicRender: { ...DEFAULT_RENDER },
     facebook: { pageId: "", graphVersion: "v24.0", discloseAi: true, hasToken: false },
+    grow: { ...DEFAULT_GROW, hasYoutubeKey: false },
   };
   return { root, settings, svc: new MusicService({ settings: () => settings, keys: () => ({}), secret: () => undefined, fontsDir: "", dataDir: root, log: () => {}, emit: () => {} }) };
 }

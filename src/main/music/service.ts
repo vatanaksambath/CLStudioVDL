@@ -88,11 +88,12 @@ export class MusicService {
     const formats = (s.music.formats?.length ? s.music.formats : [s.musicRender.aspect]).slice(0, 2);
     const render = { ...s.musicRender, aspect: formats[0] };
     if (render.aspect !== s.musicRender.aspect) render.height = heightFor(render.aspect, s.musicRender);
-    return this.save({ id, dir: path.join(this.root(), id), createdAt: Date.now(), idea, scenes: [], shots: [], characterRefs: [], outputs: {}, render, formats });
+    const license = s.grow ? { source: "suno" as const, plan: s.grow.sunoPlan, madeOn: stamp } : undefined;
+    return this.save({ id, dir: path.join(this.root(), id), createdAt: Date.now(), idea, scenes: [], shots: [], characterRefs: [], outputs: {}, render, formats, license });
   }
 
   /** Edits from the UI (song text, render settings, scene prompts). Analysis/outputs are not editable here. */
-  patch(id: string, patch: Partial<Pick<MusicProject, "idea" | "song" | "render" | "scenes" | "lyrics" | "formats">>): MusicProject {
+  patch(id: string, patch: Partial<Pick<MusicProject, "idea" | "song" | "render" | "scenes" | "lyrics" | "formats" | "license" | "brandId">>): MusicProject {
     const p = this.get(id);
     if (patch.formats) {
       const f = patch.formats.filter((a, i, all) => ["9:16", "16:9", "1:1"].includes(a) && all.indexOf(a) === i).slice(0, 2);
@@ -114,6 +115,8 @@ export class MusicService {
       p.formats = f;
     }
     if (patch.idea !== undefined) p.idea = patch.idea;
+    if (patch.license !== undefined) p.license = patch.license ?? undefined;
+    if (patch.brandId !== undefined) p.brandId = patch.brandId || undefined;
     if (patch.song) p.song = { ...p.song!, ...patch.song };
     if (patch.render) p.render = { ...p.render, ...patch.render } as MusicRenderSettings;
     if (patch.lyrics) p.lyrics = [...patch.lyrics].sort((a, b) => a.start - b.start);
@@ -606,10 +609,10 @@ export class MusicService {
   }
 
   /** Adds any finished video (e.g. a Video Editor export) to Review. It is posted only after approval. */
-  queueFile(video: string, title: string, caption: string, aspect: string, duration: number, project = "editor"): PostItem {
+  queueFile(video: string, title: string, caption: string, aspect: string, duration: number, project = "editor", from: "editor" | "short" = "editor"): PostItem {
     if (!fs.existsSync(video)) throw new Error("Export the video first.");
     const discl = this.d.settings().facebook.discloseAi;
-    const item: PostItem = { id: randomUUID(), project, kind: "edit", video, title, caption: discl && !/made with ai/i.test(caption) ? `${caption.trim()}\n\n🎬 Made with AI video tools.` : caption, status: "pending", createdAt: Date.now(), aspect, duration };
+    const item: PostItem = { id: randomUUID(), project, kind: "edit", video, title, caption: discl && !/made with ai/i.test(caption) ? `${caption.trim()}\n\n🎬 Made with AI video tools.` : caption, status: "pending", createdAt: Date.now(), aspect, duration, from };
     this.savePosts([item, ...this.posts()]);
     this.d.log(`Added to Review: ${path.basename(video)}. It will be posted only after you approve it.`);
     return item;

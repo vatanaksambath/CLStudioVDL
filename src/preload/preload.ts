@@ -4,6 +4,9 @@ import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type { Job, LogLine, NewJob, SecretName, Settings, StoryRequest } from "../shared/types";
 import type { LyricLine, MusicProject, PostItem } from "../shared/music";
 import type { EditProject, ExportOptions } from "../shared/editor";
+import type { BrandKit, CalendarItem, CompilationItem, Insight, Platform, PostPack, ReleaseMeta, SafetyReport, ShortMoment, StatsSnapshot, TrendItem, VideoIdea, ChannelStat } from "../shared/grow";
+
+export type GrowSource = { kind: "music"; id: string; variant?: 0 | 1 } | { kind: "file"; file: string; title?: string };
 import type { EditOp } from "../main/editor/ops";
 
 export type EditView = EditProject & { canUndo?: boolean; canRedo?: boolean; duration?: number; preview?: boolean };
@@ -102,11 +105,44 @@ const api = {
     history: (id: string): Promise<{ role: "user" | "assistant"; text: string }[]> => ipcRenderer.invoke("ai:history", id),
     onEvent: (cb: (e: { id: string; kind: string; text: string }) => void) => ipcRenderer.on("editor:chat", (_e, x) => cb(x)),
   },
-  testConnection: (which: "flow" | "gemini" | "claude" | "kling" | "fal" | "facebook"): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke("conn:test", which),
+  grow: {
+    trends: (o: { youtube: boolean; niche: boolean; google: boolean; manual?: string }): Promise<{ items: TrendItem[]; keywords: { word: string; score: number }[]; errors: string[] }> => ipcRenderer.invoke("grow:trends", o),
+    ideas: (items: TrendItem[], count: number): Promise<{ ideas: VideoIdea[]; madeWith: "ai" | "template" }> => ipcRenderer.invoke("grow:ideas", items, count),
+    ideaToMusic: (idea: VideoIdea, brandId?: string): Promise<MusicProject> => ipcRenderer.invoke("grow:ideaToMusic", idea, brandId),
+    postPack: (src: GrowSource, isShort?: boolean): Promise<PostPack & { file: string }> => ipcRenderer.invoke("grow:postPack", src, isShort),
+    thumbnails: (src: GrowSource, o: { text: string; sizes: ("youtube" | "cover")[]; variants: number; aiPicture?: boolean }): Promise<string[]> => ipcRenderer.invoke("grow:thumbnails", src, o),
+    moments: (src: GrowSource, n: number, min: number, max: number): Promise<ShortMoment[]> => ipcRenderer.invoke("grow:moments", src, n, min, max),
+    shorts: (src: GrowSource, m: ShortMoment[], o: { hookText?: string; mode?: "auto" | "crop" | "blur"; captions?: boolean }): Promise<string[]> => ipcRenderer.invoke("grow:shorts", src, m, o),
+    queueClip: (file: string, title: string, src: GrowSource): Promise<PostItem> => ipcRenderer.invoke("grow:queueClip", file, title, src),
+    compSources: (): Promise<(CompilationItem & { shape: string })[]> => ipcRenderer.invoke("grow:compSources"),
+    compile: (o: { title: string; items: CompilationItem[]; aspect: "16:9" | "9:16" | "1:1"; fade: number; nowPlaying: boolean; repeat: number; brandId?: string }): Promise<{ file: string; chaptersText: string; seconds: number; warnings: string[] }> => ipcRenderer.invoke("grow:compile", o),
+    subtitles: (src: GrowSource, langs: string[], burn?: string): Promise<{ srt: string[]; burned?: string }> => ipcRenderer.invoke("grow:subtitles", src, langs, burn),
+    release: (id: string, meta: ReleaseMeta, cover?: string): Promise<{ dir: string; files: string[]; warnings: string[] }> => ipcRenderer.invoke("grow:release", id, meta, cover),
+    brands: (): Promise<BrandKit[]> => ipcRenderer.invoke("grow:brands"),
+    saveBrand: (k: Partial<BrandKit> & { name: string }): Promise<BrandKit> => ipcRenderer.invoke("grow:saveBrand", k),
+    removeBrand: (id: string): Promise<BrandKit[]> => ipcRenderer.invoke("grow:removeBrand", id),
+    applyBrand: (musicId: string, brandId: string): Promise<MusicProject> => ipcRenderer.invoke("grow:applyBrand", musicId, brandId),
+    brandVideos: (musicId: string): Promise<MusicProject> => ipcRenderer.invoke("grow:brandVideos", musicId),
+    calendar: (): Promise<CalendarItem[]> => ipcRenderer.invoke("grow:calendar"),
+    planWeek: (o: { start: string; days: number; perDay: number; platforms: Platform[]; ideas: VideoIdea[] }): Promise<CalendarItem[]> => ipcRenderer.invoke("grow:planWeek", o),
+    updateCal: (id: string, p: Partial<CalendarItem>): Promise<CalendarItem[]> => ipcRenderer.invoke("grow:updateCal", id, p),
+    removeCal: (id: string): Promise<CalendarItem[]> => ipcRenderer.invoke("grow:removeCal", id),
+    calSongs: (ids: string[], write: boolean): Promise<CalendarItem[]> => ipcRenderer.invoke("grow:calSongs", ids, write),
+    calVideos: (ids: string[]): Promise<CalendarItem[]> => ipcRenderer.invoke("grow:calVideos", ids),
+    calReview: (ids: string[]): Promise<CalendarItem[]> => ipcRenderer.invoke("grow:calReview", ids),
+    refreshStats: (): Promise<StatsSnapshot> => ipcRenderer.invoke("grow:refreshStats"),
+    stats: (): Promise<{ latest?: StatsSnapshot; insights: Insight[]; goals: { label: string; have: number; need: number }[]; gained: Record<string, number>; previousAt?: number; channels?: ChannelStat[] }> => ipcRenderer.invoke("grow:stats"),
+    cancel: () => ipcRenderer.invoke("grow:cancel"),
+    pickVideos: (): Promise<string[]> => ipcRenderer.invoke("dialog:anyVideo"),
+    onProgress: (cb: (p: { stage: string; done: number; total: number }) => void) => ipcRenderer.on("grow:progress", (_e, p) => cb(p)),
+  },
+  testConnection: (which: "flow" | "gemini" | "claude" | "kling" | "fal" | "facebook" | "youtube" | "trends"): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke("conn:test", which),
   posts: {
     list: (): Promise<PostItem[]> => ipcRenderer.invoke("posts:list"),
     update: (id: string, p: Partial<PostItem>): Promise<PostItem[]> => ipcRenderer.invoke("posts:update", id, p),
-    approve: (id: string): Promise<PostItem[]> => ipcRenderer.invoke("posts:approve", id),
+    approve: (id: string, acceptWarnings = false): Promise<{ posts: PostItem[]; report: SafetyReport; posted: boolean }> => ipcRenderer.invoke("posts:approve", id, acceptWarnings),
+    safety: (id: string): Promise<SafetyReport> => ipcRenderer.invoke("posts:safety", id),
+    safetyAll: (): Promise<Record<string, SafetyReport>> => ipcRenderer.invoke("posts:safetyAll"),
     reject: (id: string): Promise<PostItem[]> => ipcRenderer.invoke("posts:reject", id),
     remove: (id: string): Promise<PostItem[]> => ipcRenderer.invoke("posts:remove", id),
     onChange: (cb: (items: PostItem[]) => void) => ipcRenderer.on("music:posts", (_e, i) => cb(i)),
