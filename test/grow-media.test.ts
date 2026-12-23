@@ -209,4 +209,14 @@ test("Review gate: failed check blocks posting, warnings need OK, a re-post is c
   const again = music.queuePost(p.id, "full");
   await assert.rejects(grow.approve(again.id, true), /Already posted\?: 100% the same/);
   assert.equal(grow.safetyReports()[again.id].ok, false);
+  // a clip from Repurpose: its own answers about rights, credit and AI count, not the general guesses
+  let rights: "ok" | "fail" = "fail";
+  const grow2 = new GrowService({ settings: () => settings, keys: () => ({}), secret: () => "TOKEN", music, dataDir: f("svcdata2"), fontsDir: fonts, log: () => {}, emit: () => {},
+    clipChecks: p => (p === "studio:clip_1" ? [{ id: "rights", label: "Rights", level: rights, detail: "The permission ended." }, { id: "ai", label: "AI label", level: "ok", detail: "Named." }] : null) });
+  const clip9 = await clip("repurposed.mp4", "1080x1920", 5), post = music.queueFile(clip9, "Bamboo", "Which one would you build?", "9:16", 5, "studio:clip_1", "repurpose"), sent = fbCalls.length;
+  await assert.rejects(grow2.approve(post.id, true), /Not posted\. Fix first: Rights: The permission ended/);
+  assert.equal(fbCalls.length, sent, "nothing sent to Facebook");
+  rights = "ok";
+  const rep = await grow2.safety(post.id);
+  assert.deepEqual([rep.ok, rep.items.filter(i => ["disclose", "license", "original"].includes(i.id)).length, rep.items.slice(0, 2).map(i => i.id).join()], [true, 0, "rights,ai"], JSON.stringify(rep.items));
 });

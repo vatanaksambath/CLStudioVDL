@@ -20,6 +20,7 @@ export const bilibili: SourceAdapter = {
   id: "bilibili", name: "Bilibili public pages", kind: "public", platforms: ["bilibili"], topicPlatforms: ["bilibili"],
   missing: () => null,
   modes: () => ["trending"],
+  async check(c) { return `Bilibili answers: ${videosIn("bilibili", (await biliGet(c, `${c.base("bilibili")}/x/web-interface/popular?pn=1&ps=10`)).data).length} popular videos.`; },
   async discover(q, c) { return videosIn("bilibili", (await biliGet(c, `${c.base("bilibili")}/x/web-interface/popular?pn=1&ps=${Math.min(50, Math.max(10, q.limit))}`, q.signal)).data); },
   async byLink(ref, c, signal) {
     const id = /^av/i.test(ref.id) ? `aid=${ref.id.slice(2)}` : `bvid=${ref.id}`, v = videosIn("bilibili", (await biliGet(c, `${c.base("bilibili")}/x/web-interface/view?${id}`, signal)).data)[0];
@@ -65,6 +66,11 @@ export const feed: SourceAdapter = {
   id: "feed", name: "Your licensed libraries (JSON feeds)", kind: "feed", platforms: ["other"],
   missing: c => (c.studio().feeds.length ? null : "Add the address of a JSON feed in Repurpose → Sources."),
   modes: () => ["trending", "keyword", "hashtag", "creator"],
+  async check(c) {
+    const out: string[] = [];
+    for (const f of c.studio().feeds) out.push(`${f.name}: ${feedItems(await c.http(f.url, { service: f.name, retries: 0 }), f.name).length} videos`);
+    return `${out.join(", ")}.`;
+  },
   async discover(q, c) {
     const out: SourceVideo[] = [], errors: string[] = [];
     for (const f of c.studio().feeds) {

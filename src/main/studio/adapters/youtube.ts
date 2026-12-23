@@ -43,6 +43,8 @@ export const youtube: SourceAdapter = {
   missing: c => (c.secret("youtube") ? null : "Add a free YouTube Data API key in Settings → Connections."),
   modes: () => ["trending", "keyword", "hashtag", "creator"],
 
+  async check(c) { await call(c, "videos?part=id&chart=mostPopular&maxResults=1"); return "The YouTube key works."; },
+
   async discover(q: DiscoverInput, c) {
     if (q.mode === "creator") {
       const who = /(@[^/\s]+|UC[\w-]{20,})/.exec(q.keyword)?.[1] ?? `@${q.keyword.trim().replace(/^@/, "")}`;

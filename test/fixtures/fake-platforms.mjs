@@ -51,6 +51,7 @@ export async function fakePlatforms(o = {}) {
         if (state.limited > 0) { state.limited--; return json(res, { detail: "Too many requests" }, 429, { "Retry-After": "1" }); }
         const A = (id, x) => aweme(id, { base, ...x });
         switch (r) {
+          case "tikhub/user/get_user_info": return json(res, { code: 200, api_key_data: { api_key_name: "test" }, user_data: { email: "x", balance: 4.2 } });
           case "douyin/billboard/fetch_hot_total_video_list": return ok({ code: 0, data: { objs: [{ item_id: "1" }], aweme_list: [A(7411, { likes: 900000 }), A(7412, { likes: 200, sec: 400 }), A(7413)] } });
           case "douyin/search/fetch_video_search_v2": return ok({ business_data: [{ data: { aweme_info: A(7501, { desc: `${body.keyword} 搜索` }) } }, { data: { aweme_info: { ...A(7502), images: [{ url_list: ["x"] }] } } }] });
           case "douyin/search/fetch_challenge_search_v2": return ok({ challenge_list: [{ challenge_info: { cid: "556", cha_name: body.keyword } }] });
@@ -112,7 +113,7 @@ export async function fakePlatforms(o = {}) {
         if (p === "/yt/search") return json(res, { items: [{ id: { videoId: "aaaaaaaaaa1" } }, { id: { videoId: "aaaaaaaaaa2" } }] });
         if (p === "/yt/channels") return json(res, { items: [{ id: "UC1", contentDetails: { relatedPlaylists: { uploads: "UU1" } } }] });
         if (p === "/yt/playlistItems") return json(res, { items: [{ contentDetails: { videoId: "aaaaaaaaaa1" } }] });
-        if (p === "/yt/videos") return json(res, { items: q.id.split(",").filter(id => id !== "deleted0000").map((id, i) => ({ id, snippet: { title: `Bamboo short ${id} #bamboo`, channelId: "UCabcdefghijklmnopqrstuv", channelTitle: "BambooZara", publishedAt: new Date(Date.now() - 86400_000).toISOString(), tags: ["bamboo"], thumbnails: { high: { url: `${base}/files/cover.jpg` } } }, statistics: { viewCount: String(5_000_000 - i * 1000), likeCount: "90000" }, contentDetails: { duration: "PT45S" }, status: { license: i ? "youtube" : "creativeCommon" }, player: { embedWidth: "563", embedHeight: "1000" } })) });
+        if (p === "/yt/videos") return json(res, { items: (q.id ?? "aaaaaaaaaa1").split(",").filter(id => id !== "deleted0000").map((id, i) => ({ id, snippet: { title: `Bamboo short ${id} #bamboo`, channelId: "UCabcdefghijklmnopqrstuv", channelTitle: "BambooZara", publishedAt: new Date(Date.now() - 86400_000).toISOString(), tags: ["bamboo"], thumbnails: { high: { url: `${base}/files/cover.jpg` } } }, statistics: { viewCount: String(5_000_000 - i * 1000), likeCount: "90000" }, contentDetails: { duration: "PT45S" }, status: { license: i ? "youtube" : "creativeCommon" }, player: { embedWidth: "563", embedHeight: "1000" } })) });
       }
       // ---------------------------------------------------------------- Meta
       if (p.startsWith("/graph/")) {

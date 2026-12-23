@@ -182,6 +182,20 @@ const call = (port: number, method: string, p: string, o: { key?: string; body?:
   q.on("error", bad); q.end(o.body === undefined ? undefined : typeof o.body === "string" ? o.body : JSON.stringify(o.body));
 });
 
+test("Test buttons: one small request, and the reason when a source cannot be used", async () => {
+  const { s, settings } = service({ dtkBase: `${fake.base}/dtk5`, feeds: [{ name: "Forest stock", url: `${fake.base}/feed.json` }], instagramUserId: "178" });
+  assert.match(await s.testSource("tikhub"), /key works\. Credit left: \$4\.20\.$/);
+  assert.match(await s.testSource("youtube"), /key works/); assert.match(await s.testSource("bilibili"), /\d+ popular videos/);
+  assert.equal(await s.testSource("meta"), 'Connected: Page "BambooZara" and Instagram @bamboozara.');
+  assert.equal(await s.testSource("feed"), "Forest stock: 2 videos.");
+  await assert.rejects(s.testSource("dtk"), /key/i, "version 5 needs a key");
+  settings.studio.dtkBase = `${fake.base}/dtk4`; assert.match(await s.testSource("dtk"), /version 4/);
+  settings.studio.dtkBase = ""; await assert.rejects(s.testSource("dtk"), /Repurpose → Sources/);
+  assert.match(await s.testSource("direct"), /needs no key/); await assert.rejects(s.testSource("nope"), /Unknown source/);
+  const st = s.state();
+  assert.deepEqual([st.sources.find(x => x.id === "tikhub")!.missing, st.platforms.length, st.platforms.find(p => p.id === "youtube")!.can.files, st.api.running], [null, 9, null, false], "YouTube has no files: Attach file");
+});
+
 test("local API: key, address and origin are checked; errors are JSON with a code", async () => {
   const { s } = service();
   await s.api.start(0);

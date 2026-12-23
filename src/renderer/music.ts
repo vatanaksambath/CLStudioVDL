@@ -461,7 +461,7 @@ function renderPosts(items: PostItem[]) {
     <div class="post" data-id="${i.id}">
       <video src="${fileUrl(i.video, false)}" controls preload="metadata"></video>
       <div>
-        <div class="row"><span class="st ${i.status}">${i.status}</span><b>${esc(i.title)}</b><span class="muted small">${i.kind === "hook" ? "Reel (chorus clip)" : i.kind === "edit" ? (i.from === "short" ? "Short (Grow)" : "Video Editor") : "Full song"}${i.aspect ? ` ${i.aspect}` : ""} · ${new Date(i.createdAt).toLocaleString()}</span></div>
+        <div class="row"><span class="st ${i.status}">${i.status}</span><b>${esc(i.title)}</b><span class="muted small">${i.kind === "hook" ? "Reel (chorus clip)" : i.kind === "edit" ? (i.from === "short" ? "Short (Grow)" : i.from === "repurpose" ? "Repurpose clip" : "Video Editor") : "Full song"}${i.aspect ? ` ${i.aspect}` : ""} · ${new Date(i.createdAt).toLocaleString()}</span></div>
         ${i.error ? `<div class="err">${esc(i.error)}</div>` : ""}
         ${i.postId ? `<div class="small">Facebook id ${esc(i.postId)}${i.scheduledAt ? ` · scheduled ${new Date(i.scheduledAt).toLocaleString()}` : ""}</div>` : ""}
         <label>Caption<textarea rows="6" data-f="caption" ${i.status === "pending" || i.status === "failed" ? "" : "disabled"}>${esc(i.caption)}</textarea></label>

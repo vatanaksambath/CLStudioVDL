@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { RIGHTS_LABEL, RIGHTS_OK, platformName, rightsOk, type QueuePage, type QueueQuery, type RightsInput, type RightsStatus, type SourceFilters, type SourceVideo } from "../../shared/studio";
+import { RIGHTS_LABEL, RIGHTS_OK, defaultCredit, isMyAccount, rightsOk, type QueuePage, type QueueQuery, type RightsInput, type RightsStatus, type SourceFilters, type SourceVideo } from "../../shared/studio";
 import { StudioError } from "./http";
 
 const MAX_ITEMS = 5000;
@@ -41,14 +41,6 @@ export function passes(v: SourceVideo, f: SourceFilters, now = Date.now()): bool
   if (f.cc_only && !/creative commons|\bcc[ -]?(by|0)\b/i.test(v.license_hint ?? "")) return false;
   return true;
 }
-
-const norm = (s: string) => s.toLowerCase().replace(/^@/, "").replace(/\s+/g, " ").trim();
-/** Is the author one of the user's own accounts (name, @handle, id or profile link)? */
-export function isMyAccount(v: SourceVideo, accounts: string[]): boolean {
-  const mine = new Set(accounts.map(a => norm(a.replace(/\/+$/, "").split("/").pop() ?? a)));
-  return [v.author.name, v.author.id ?? "", v.author.url?.replace(/\/+$/, "").split("/").pop() ?? ""].some(x => x && mine.has(norm(x)));
-}
-export const defaultCredit = (v: SourceVideo) => (v.platform === "upload" ? "" : `Video: ${v.author.id && /^[\w.]+$/.test(v.author.id) && !/^\d+$/.test(v.author.id) ? `@${v.author.id}` : v.author.name} (${platformName(v.platform)})`);
 
 export class Library {
   private items: Map<string, SourceVideo>;

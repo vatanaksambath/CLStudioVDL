@@ -41,6 +41,13 @@ export const meta: SourceAdapter = {
   },
   modes: p => (p === "instagram" ? ["hashtag", "creator"] : ["creator"]),        // Meta has no public trending list or keyword search
 
+  async check(c) {
+    const page = c.facebook().pageId, ig = c.studio().instagramUserId, out: string[] = [];
+    if (page) out.push(`Page "${String((await graph(c, `${page}?fields=id,name`)).name ?? page)}"`);
+    if (ig) out.push(`Instagram @${String((await graph(c, `${ig}?fields=username`)).username ?? ig)}`);
+    return out.length ? `Connected: ${out.join(" and ")}.` : "The token is saved. Add the Page ID or the Instagram account ID.";
+  },
+
   async discover(q: DiscoverInput, c) {
     const n = Math.min(50, q.limit);
     if (q.platform === "facebook") {

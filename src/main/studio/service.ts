@@ -122,6 +122,15 @@ export class StudioService {
     };
   }
 
+  /** "Test" in Repurpose → Sources and in Settings: one small request that costs nothing. */
+  async testSource(id: string): Promise<string> {
+    const a = (this.d.adapters ?? ADAPTERS).find(x => x.id === id);
+    if (!a) throw new StudioError("not_found", "Unknown source.", { retryable: false });
+    const missing = a.missing(this.ctx);
+    if (missing) throw new StudioError("not_ready", missing, { retryable: false });
+    return a.check ? a.check(this.ctx) : "Ready: this source needs no key.";
+  }
+
   // ------------------------------------------------------------ finding videos
   /** Preview pictures load in the background, so the list appears at once. */
   private pictures(items: SourceVideo[]) { void this.discovery.thumbs(items).then(n => { if (n) this.d.emit("studio:library", null); }).catch(() => undefined); }

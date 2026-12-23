@@ -4,6 +4,9 @@ import path from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { MusicService, type Variant } from "./music/service";
 import { GrowService, type GrowSource } from "./grow/service";
+import { StudioService, type DownloadRequest } from "./studio/service";
+import { errorInfo } from "./studio/http";
+import type { ClipPatch, QueueQuery, RepurposeOptions, RightsInput, SourcePlatform, TrendQuery } from "../shared/studio";
 import type { BrandKit, CalendarItem, CompilationItem, Platform, ReleaseMeta, ShortMoment, TrendItem, VideoIdea } from "../shared/grow";
 import { testConnection, type ConnectionId } from "./connections";
 import Anthropic from "@anthropic-ai/sdk";
@@ -34,6 +37,7 @@ let music: MusicService;
 let editor: EditorService;
 let assistant: EditAssistant;
 let grow: GrowService;
+let studio: StudioService;
 const logs: LogLine[] = [];
 
 function log(msg: string, level: LogLine["level"] = "info"): void {
@@ -78,7 +82,7 @@ function registerIpc(): void {
     return s;
   });
   ipcMain.handle("settings:setKey", (_e, which: SecretName, value: string) => {
-    if (!["gemini", "claude", "klingAccess", "klingSecret", "facebook", "fal", "youtube"].includes(which)) throw new Error("Unknown key");
+    if (!["gemini", "claude", "klingAccess", "klingSecret", "facebook", "fal", "youtube", "tikhub", "dtk"].includes(which)) throw new Error("Unknown key");
     return setApiKey(which, value);
   });
   ipcMain.handle("dialog:folder", async () => {
@@ -198,7 +202,7 @@ function registerIpc(): void {
   ipcMain.handle("music:estimate", (_e, id: string) => music.estimate(id));
   ipcMain.handle("music:render", (_e, id: string, q: "draft" | "final", which?: "all" | "main" | "alt") => music.render(id, q, which));
   ipcMain.handle("music:queuePost", (_e, id: string, kind: "full" | "hook" | "alt") => music.queuePost(id, kind));
-  ipcMain.handle("conn:test", (_e, which: ConnectionId) => testConnection(which, { music, flow: () => driver.status() }));
+  ipcMain.handle("conn:test", (_e, which: ConnectionId) => testConnection(which, { music, flow: () => driver.status(), source: id => studio.testSource(id) }));
   ipcMain.handle("posts:list", () => music.posts());
   ipcMain.handle("posts:update", (_e, id: string, patch: Partial<PostItem>) => music.updatePost(id, patch));
   // approve = safety check first; a failed check blocks, warnings need the user's OK (acceptWarnings)
@@ -241,6 +245,41 @@ function registerIpc(): void {
   ipcMain.handle("grow:cancel", () => grow.cancel());
   ipcMain.handle("dialog:anyVideo", pick("Video", ["mp4", "mov", "webm", "mkv", "m4v"], true));
 
+  // ---------- repurpose ----------
+  // the window gets errors as one text: what happened and what to do next
+  const st = <A extends unknown[]>(name: string, fn: (...a: A) => unknown) => ipcMain.handle(`studio:${name}`, async (_e, ...a: unknown[]) => {
+    try { return await fn(...(a as A)); } catch (e) { const i = errorInfo(e); throw new Error(i.hint ? `${i.message} ${i.hint}` : i.message); }
+  });
+  st("state", () => studio.state());
+  st("trends", (q: TrendQuery) => studio.trends(q));
+  st("links", (text: string) => studio.links(text));
+  st("topics", (p: SourcePlatform | "all", region: string) => studio.topics(p, region));
+  st("queue", (q: QueueQuery) => studio.queue(q));
+  st("rights", (ids: string[], r: RightsInput) => studio.setRights(ids, r));
+  st("upload", (files: string[]) => studio.upload(files));
+  st("attach", (id: string, file: string) => studio.attach(id, file));
+  st("remove", (ids: string[]) => studio.removeSources(ids));
+  st("saveWatch", (w: Parameters<StudioService["saveWatch"]>[0]) => studio.saveWatch(w));
+  st("removeWatch", (id: string) => studio.removeWatch(id));
+  st("runWatch", (id: string) => studio.runWatch(id));
+  st("download", (ids: string[], r?: DownloadRequest, batch?: boolean) => studio.download(ids, r, batch));
+  st("repurpose", (ids: string[], o?: Partial<RepurposeOptions>) => studio.repurpose(ids, o));
+  st("job", (id: string) => studio.job(id));
+  st("cancelJob", (id: string) => studio.jobs.cancel(id));
+  st("retryJob", (id: string) => studio.jobs.retry(id));
+  st("removeJob", (id: string) => studio.jobs.remove(id));
+  st("patchClip", (id: string, p: ClipPatch) => studio.patchClip(id, p));
+  st("renderClip", (id: string) => studio.renderClip(id));
+  st("cancelClip", (id: string) => studio.jobs.cancelClip(id));
+  st("recording", (id: string, data: Uint8Array, ext: string) => studio.saveRecording(id, data, ext));
+  st("zip", (jobId: string) => studio.zip(jobId));
+  st("toReview", (clipId: string) => studio.toReview(clipId));
+  st("toEditor", (clipId: string) => studio.toEditor(clipId));
+  st("test", (id: string) => studio.testSource(id));
+  st("apiKey", () => studio.apiKey());
+  st("newApiKey", () => studio.newApiKey());
+  st("setApi", (on: boolean, port?: number) => studio.setApi(on, port));
+
   ipcMain.handle("story:toQueue", (_e, plan: StoryPlan, dna?: string) =>
     queue.add(planToJobs(plan, safeName(plan.seriesTitle), dna)));
 }
@@ -276,6 +315,14 @@ app.whenReady().then(async () => {
     emit: (ch, data) => ui?.webContents.send(ch, data),
     // test-only endpoints (the UI test runs local fake servers); unset in normal use
     youtubeBase: process.env.FAS_YT_BASE, trendsUrl: process.env.FAS_TRENDS_URL, graphBase: process.env.FAS_GRAPH_BASE,
+    clipChecks: project => studio.postChecks(project),
+  });
+  const fake = process.env.FAS_STUDIO_BASE;       // test only: one local server that plays all platforms
+  studio = new StudioService({
+    settings: getSettings, updateSettings, keys: getApiKeys, secret: getSecret, setSecret: (n, v) => void setApiKey(n, v),
+    dataDir: path.join(app.getPath("userData"), "studio"), fontsDir: FONTS_DIR(), faceFile: path.join(app.getAppPath(), "assets", "vision", "facefinder"), version: app.getVersion(),
+    queueFile: (...a) => music.queueFile(...a), editor, log, emit: (ch, data) => ui?.webContents.send(ch, data),
+    ...(fake ? { bases: { youtube: `${fake}/yt`, graph: `${fake}/graph`, bilibili: `${fake}/bili`, bilibiliSearch: `${fake}/bilisearch`, tiktokWeb: `${fake}/ttweb`, youtubeWeb: `${fake}/ytweb` } } : {}),
   });
   registerIpc();
   if (process.env.FAS_E2E) {
@@ -284,8 +331,16 @@ app.whenReady().then(async () => {
     return;
   }
   createUi();
+  void studio.start();
   log(`Ready. Flow map version ${sel.version}.`);
 });
 
+// stop running downloads and renders cleanly: they can be continued after the next start ("Retry")
+let stopping = false;
+app.on("before-quit", e => {
+  if (stopping || !studio) return;
+  e.preventDefault(); stopping = true;
+  void Promise.race([studio.stop(), new Promise(r => setTimeout(r, 4000))]).catch(() => undefined).then(() => app.quit());
+});
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
 app.on("activate", () => { if (!ui) createUi(); });

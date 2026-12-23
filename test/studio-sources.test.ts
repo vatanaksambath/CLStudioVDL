@@ -13,9 +13,9 @@ import { tikhub } from "../src/main/studio/adapters/tikhub.ts";
 import { dtk, dtkVersion } from "../src/main/studio/adapters/dtk.ts";
 import { meta } from "../src/main/studio/adapters/meta.ts";
 import { Discovery } from "../src/main/studio/discover.ts";
-import { Library, isMyAccount, passes } from "../src/main/studio/library.ts";
+import { Library, passes } from "../src/main/studio/library.ts";
 import { nextRun, Scheduler, WatchStore } from "../src/main/studio/schedule.ts";
-import { DEFAULT_STUDIO, rightsOk, type SourceVideo, type StudioSettings } from "../src/shared/studio.ts";
+import { DEFAULT_STUDIO, isMyAccount, rightsOk, type SourceVideo, type StudioSettings } from "../src/shared/studio.ts";
 import type { AiJson } from "../src/main/grow/ai.ts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "fas-studio Zara's វីដេអូ-"));

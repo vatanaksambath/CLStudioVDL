@@ -58,6 +58,13 @@ export const dtk: SourceAdapter = {
   missing: c => (base(c) ? null : "Add the address of your own Douyin_TikTok_Download_API server in Repurpose → Sources."),
   modes: p => (p === "douyin" ? ["creator"] : p === "tiktok" ? ["keyword", "hashtag", "creator"] : []),
 
+  async check(c) {
+    versions.delete(base(c));
+    if (await dtkVersion(c) === 4) return "Your server works (version 4): it opens links and creators.";
+    await c.http(`${base(c)}/api/v1/auth/me`, { headers: headers(c), service: SERVICE, retries: 0, timeoutMs: 8000 });
+    return "Your server works (version 5): links, creators, TikTok search and Douyin hot topics.";
+  },
+
   async discover(q: DiscoverInput, c) {
     const v = await dtkVersion(c, q.signal), n = Math.min(35, Math.max(5, q.limit)), kw = encodeURIComponent(q.keyword.trim().replace(/^#/, ""));
     const who = /^https?:/.test(q.keyword) ? q.keyword : q.platform === "douyin" ? `https://www.douyin.com/user/${q.keyword}` : `https://www.tiktok.com/@${q.keyword.replace(/^@/, "")}`;

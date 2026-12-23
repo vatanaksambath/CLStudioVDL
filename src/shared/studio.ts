@@ -74,6 +74,15 @@ export interface SourceVideo {
   duplicate_of: string | null;   // id of a source with the same picture content
 }
 
+const norm = (s: string) => s.toLowerCase().replace(/^@/, "").replace(/\s+/g, " ").trim();
+/** Is the author one of the user's own accounts (name, @handle, id or profile link)? */
+export function isMyAccount(v: SourceVideo, accounts: string[]): boolean {
+  const mine = new Set(accounts.map(a => norm(a.replace(/\/+$/, "").split("/").pop() ?? a)));
+  return [v.author.name, v.author.id ?? "", v.author.url?.replace(/\/+$/, "").split("/").pop() ?? ""].some(x => x && mine.has(norm(x)));
+}
+/** Credit line the app suggests. */
+export const defaultCredit = (v: SourceVideo) => (v.platform === "upload" ? "" : `Video: ${v.author.id && /^[\w.]+$/.test(v.author.id) && !/^\d+$/.test(v.author.id) ? `@${v.author.id}` : v.author.name} (${platformName(v.platform)})`);
+
 export type DiscoveryMode = "trending" | "keyword" | "hashtag" | "creator" | "niche";
 export interface SourceFilters {
   min_views?: number; min_likes?: number;

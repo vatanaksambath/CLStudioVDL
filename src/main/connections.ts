@@ -10,12 +10,12 @@ import { NANO_BANANA_PRO } from "../shared/music";
 import { googleTrends, youtubeTrending } from "./grow/trends";
 import { youtubeStats } from "./grow/analytics";
 
-export type ConnectionId = "flow" | "gemini" | "claude" | "kling" | "fal" | "facebook" | "youtube" | "trends";
+export type ConnectionId = "flow" | "gemini" | "claude" | "kling" | "fal" | "facebook" | "youtube" | "trends" | "tikhub" | "dtk";
 export interface ConnectionResult { ok: boolean; message: string }
 
 const plain = (e: unknown) => String((e as Error).message ?? e).replace(/^Error: /, "").slice(0, 240);
 
-export async function testConnection(which: ConnectionId, d: { music: MusicService; flow: () => Promise<FlowStatus> }): Promise<ConnectionResult> {
+export async function testConnection(which: ConnectionId, d: { music: MusicService; flow: () => Promise<FlowStatus>; source: (id: string) => Promise<string> }): Promise<ConnectionResult> {
   const s = getSettings();
   try {
     switch (which) {
@@ -66,6 +66,7 @@ export async function testConnection(which: ConnectionId, d: { music: MusicServi
         const t = await googleTrends(s.grow.markets[0] ?? "US", { trendsUrl: process.env.FAS_TRENDS_URL });
         return { ok: t.length > 0, message: t.length ? `Google Trends works: ${t.length} trending searches in ${s.grow.markets[0] ?? "US"} now (e.g. "${t[0].title}").` : "Google Trends answered but had no trends." };
       }
+      case "tikhub": case "dtk": return { ok: true, message: await d.source(which) };
       case "facebook": {
         const p = await d.music.fb().check();
         return { ok: true, message: `Connected to the Page "${p.name}".` };

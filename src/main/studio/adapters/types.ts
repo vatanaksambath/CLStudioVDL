@@ -27,6 +27,8 @@ export interface SourceAdapter {
   /** null = can be used now; text = what is missing, in plain words. */
   missing(c: AdapterContext, p?: SourcePlatform): string | null;
   modes(p: SourcePlatform): DiscoverInput["mode"][];
+  /** "Test" button: one small request that costs nothing. Answers with a short sentence. */
+  check?(c: AdapterContext): Promise<string>;
   discover?(q: DiscoverInput, c: AdapterContext): Promise<SourceVideo[]>;
   byLink?(ref: LinkRef, c: AdapterContext, signal?: AbortSignal): Promise<SourceVideo>;
   topics?(p: SourcePlatform, region: string, c: AdapterContext, signal?: AbortSignal): Promise<HotTopic[]>;

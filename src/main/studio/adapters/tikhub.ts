@@ -78,6 +78,10 @@ export const tikhub: SourceAdapter = {
   id: "tikhub", name: "TikHub", kind: "paid-service", platforms: ["douyin", "kuaishou", "xiaohongshu", "bilibili", "tiktok", "instagram"], topicPlatforms: ["douyin", "kuaishou", "bilibili", "tiktok"],
   missing: c => (c.secret("tikhub") ? null : "Add your TikHub key in Repurpose → Sources (tikhub.io, paid per request)."),
   modes: () => ["trending", "keyword", "hashtag", "creator"],
+  async check(c) {
+    const left = first(await api(c, "tikhub/user/get_user_info", {}), "user_data.balance", "balance", "data.user_data.balance"), n = Number(left);
+    return `The TikHub key works${left !== undefined && left !== null && left !== "" && Number.isFinite(n) ? `. Credit left: $${n.toFixed(2)}` : ""}.`;
+  },
   async discover(q, c): Promise<SourceVideo[]> { return videosIn(q.platform, await find(q, c)); },
   async byLink(ref, c, signal) {
     const v = videosIn(ref.platform, await one(ref.platform, ref.id, ref.url, c, signal))[0];

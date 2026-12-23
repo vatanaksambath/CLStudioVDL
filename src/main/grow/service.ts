@@ -3,7 +3,7 @@
 // Nothing here posts anything: videos only go to Review, and Review posts only after the user approves each one.
 import fs from "node:fs";
 import path from "node:path";
-import type { BrandKit, CalendarItem, CompilationItem, Platform, PostPack, ReleaseMeta, SafetyReport, ShortMoment, StatsSnapshot, TrendItem, VideoIdea } from "../../shared/grow";
+import type { BrandKit, CalendarItem, CheckItem, CompilationItem, Platform, PostPack, ReleaseMeta, SafetyReport, ShortMoment, StatsSnapshot, TrendItem, VideoIdea } from "../../shared/grow";
 import type { MusicProject, PostItem } from "../../shared/music";
 import { projectFormats } from "../../shared/music";
 import type { SecretName, Settings } from "../../shared/types";
@@ -39,6 +39,8 @@ export interface GrowDeps {
   fetchImpl?: typeof fetch;                 // tests
   youtubeBase?: string; trendsUrl?: string; graphBase?: string;
   aiJson?: AiJson;                          // tests
+  /** Rights, credit, AI label and own value of a Repurpose clip (null = the post is not from there). */
+  clipChecks?(project: string): CheckItem[] | null;
 }
 
 /** What a post-kit tool works on: a music project's video (main or second shape) or any video file. */
@@ -481,6 +483,8 @@ export class GrowService {
     const [m, hashes] = await Promise.all([probe(item.video).catch(() => undefined), frameHashes(item.video).catch(() => [])]);
     const rep = checkPost(item, { discloseAi: s.facebook.discloseAi, license: project?.license, isMusic: !!project, hashes,
       posted: this.prints.all().filter(x => x.kind === "posted"), outsideShare, outsideFiles, width: m?.width ?? 0, height: m?.height ?? 0, duration: m?.duration ?? item.duration ?? 0 });
+    const own = item.from === "repurpose" ? this.d.clipChecks?.(item.project) : null;      // Repurpose knows more about its clips than the general check
+    if (own) { rep.items = [...own, ...rep.items.filter(i => !["disclose", "license", "original"].includes(i.id))]; rep.ok = !rep.items.some(i => i.level === "fail"); }
     const file = path.join(this.d.dataDir, "safety.json");
     let all: Record<string, SafetyReport> = {};
     try { all = JSON.parse(fs.readFileSync(file, "utf8")); } catch { /* first one */ }

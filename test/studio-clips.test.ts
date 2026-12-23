@@ -254,6 +254,10 @@ test("own video, Khmer voice and captions: two clips, change one, checklist, ZIP
   assert.deepEqual(["rights", "credit", "ai", "captions", "value", "length", "sound", "watched"].map(k => level(a, k)), ["ok", "ok", "ok", "ok", "ok", "ok", "ok", "warn"], JSON.stringify(a.checks));
 
   // post text: no new render. Trim: a new render is asked for, the export waits for it.
+  // what Review & Post asks about a clip made here
+  assert.equal(s.postChecks("some-music-project"), null);
+  assert.deepEqual(s.postChecks(`studio:${a.clip_id}`)!.map(c => [c.id, c.level]), [["rights", "ok"], ["credit", "ok"], ["ai", "ok"], ["value", "ok"]]);
+  assert.match(s.postChecks("studio:clip_gone_001_a")![0].detail, /was removed/);
   const files = a.outputs.map(o => o.file);
   let c = await s.patchClip(a.clip_id, { caption_draft: "New text", hashtags: ["x", "#y"], reviewed: true }); assert.deepEqual([c.needs_render, c.hashtags, level(c, "watched")], [false, ["#x", "#y"], "ok"]);
   assert.deepEqual([(await s.patchClip(b.clip_id, { reviewed: true })).reviewed, blocking(b.checks)], [true, []]);

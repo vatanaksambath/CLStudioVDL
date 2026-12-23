@@ -189,7 +189,7 @@ export class JobManager {
       for (const c of i.clips) if (c.status === "failed") { c.status = "planned"; c.error = null; }
       i.status = "queued"; i.stage = "waiting"; i.error = null; i.progress_pct = 0; n++;
     }
-    if (!n) throw new StudioError("conflict", "Nothing to retry: no video in this job failed or was stopped.", { retryable: false });
+    if (!n) throw new StudioError("conflict", "Nothing to retry: every video in this job is done or still needs its rights confirmed.", { retryable: false });
     this.touch(j, true);
     this.start(j);
     return j;
