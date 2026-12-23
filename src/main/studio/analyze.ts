@@ -64,7 +64,7 @@ export async function listen(file: string, info: SourceInfo): Promise<Signals> {
 
 // ------------------------------------------------------------ choosing clips
 export interface PlanInput {
-  duration: number; count: number; length: 15 | 30 | 60 | "smart"; min: number; max: number;
+  duration: number; count: number; length: number | "smart"; min: number; max: number;
   signals: Signals;
   speech?: { start: number; end: number; text: string }[];      // transcript lines
   picks?: { start: number; end: number }[];                     // moments chosen by the AI, best first

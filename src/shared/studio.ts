@@ -1,6 +1,6 @@
 // Repurpose Studio: source videos and their rights, download / clip jobs, clip plans, export presets.
 // SourceVideo, StudioJob and StudioClip use snake_case names because they are also the JSON of the local REST API (docs/API.md).
-import type { CheckItem } from "./grow";
+import { LANGUAGES, type CheckItem } from "./grow";
 
 // ------------------------------------------------------------ platforms
 export type SourcePlatform = "douyin" | "kuaishou" | "xiaohongshu" | "bilibili" | "tiktok" | "instagram" | "facebook" | "youtube" | "upload" | "other";
@@ -207,6 +207,17 @@ export function cleanOptions(o: Partial<RepurposeOptions> & { preset?: string } 
   };
 }
 
+/** Languages for captions, hooks and voice. "" = as in the video. */
+export const CLIP_LANGUAGES: { code: string; name: string }[] = [
+  { code: "", name: "Same as the video" }, { code: "en", name: "English" }, { code: "km", name: "Khmer" }, { code: "zh", name: "Chinese (Simplified)" },
+  ...LANGUAGES.filter(l => l.code !== "km").map(l => ({ code: l.code, name: l.name })),
+];
+/** Voices of Gemini's text-to-speech (names and descriptions as Google lists them). */
+export const VOICES: { id: string; name: string }[] = [
+  { id: "Kore", name: "Kore (firm)" }, { id: "Aoede", name: "Aoede (breezy)" }, { id: "Leda", name: "Leda (youthful)" }, { id: "Zephyr", name: "Zephyr (bright)" }, { id: "Sulafat", name: "Sulafat (warm)" },
+  { id: "Puck", name: "Puck (upbeat)" }, { id: "Charon", name: "Charon (informative)" }, { id: "Fenrir", name: "Fenrir (excitable)" }, { id: "Orus", name: "Orus (firm)" }, { id: "Achird", name: "Achird (friendly)" },
+];
+
 export interface TimedText { start: number; end: number; text: string }      // seconds from the start of the clip
 export interface ClipDisclosure { ai_voice: boolean; ai_edited: boolean; paid_partnership: boolean }
 export interface ClipOutput { preset: ClipPreset; file: string; url: string; size_mb: number }
@@ -232,12 +243,14 @@ export interface StudioClip {
   attribution: string;
   disclosure: ClipDisclosure;
   reviewed: boolean;             // a person watched it and ticked the checklist
+  needs_render: boolean;         // changed after the last render: the files still show the old version
   checks: CheckItem[];
+  loudness_lufs: number | null;
   thumbnail_file: string | null;
   error: string | null;
 }
-/** What the user may change on a finished clip before the export; anything but texts and ticks needs a new render. */
-export type ClipPatch = Partial<Pick<StudioClip, "start_sec" | "end_sec" | "hook_title" | "caption_draft" | "hashtags" | "layout" | "focus" | "captions" | "narration_text" | "narration_file" | "attribution" | "disclosure" | "reviewed">>;
+/** What the user may change on a finished clip before the export. Post text and ticks are saved at once; the rest needs a new render. */
+export type ClipPatch = Partial<Pick<StudioClip, "start_sec" | "end_sec" | "hook_title" | "caption_draft" | "hashtags" | "focus" | "captions" | "narration_text" | "narration_file" | "attribution" | "disclosure" | "reviewed">> & { layout?: ClipLayout | "auto" };
 
 // ------------------------------------------------------------ jobs
 export type StudioJobType = "download" | "batch_download" | "download_and_repurpose" | "batch_download_and_repurpose" | "repurpose";

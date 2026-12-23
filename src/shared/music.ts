@@ -113,7 +113,7 @@ export interface PostItem {
   id: string;
   project: string;
   kind: "full" | "hook" | "edit";
-  from?: "editor" | "short";   // for kind "edit": made in the Video Editor, or cut by Grow → Auto Shorts
+  from?: "editor" | "short" | "repurpose";   // for kind "edit": made in the Video Editor, cut by Grow → Auto Shorts, or a Repurpose clip
   video: string;
   aspect?: string;             // shape of this video (edits and second-shape music videos carry their own)
   duration?: number;

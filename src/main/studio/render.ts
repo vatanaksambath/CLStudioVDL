@@ -31,6 +31,8 @@ export function timeline(span: Span, silences: Span[], o: Pick<RepurposeOptions,
   const parts = (o.tighten ? tighten(span, silences) : [span]).map(src => { const frames = Math.max(1, Math.round((src.end - src.start) * fps)), p = { src, at, frames }; at += frames / fps; return p; });
   return { fps, intro, outro, parts, total: at + outro };
 }
+/** When the voice starts, and how long it may speak. */
+export const voiceRoom = (t: Timeline) => { const at = t.intro ? 0.1 : VOICE_AT; return { at, seconds: Math.max(1, t.total - t.outro - at - 0.3) }; };
 /** Source time -> time in the clip. null = this moment is not in the clip. */
 export function toClip(t: Timeline, src: number): number | null {
   const p = t.parts.find(q => src >= q.src.start - 1e-6 && src <= q.src.end + 1e-6);
@@ -137,7 +139,8 @@ export function brollTimes(total: number, intro: number, outro: number, n: numbe
   return out;
 }
 
-export async function renderClip(j: ClipJob): Promise<{ files: { preset: ClipPreset; file: string }[]; seconds: number; timeline: Timeline }> {
+export interface RenderResult { files: { preset: ClipPreset; file: string }[]; seconds: number; timeline: Timeline; lufs: number | null }
+export async function renderClip(j: ClipJob): Promise<RenderResult> {
   const { info, options: o, signal } = j, presets = o.presets.map(presetSpec), fps = outFps(info.fps, Math.min(...presets.map(p => p.fps)));
   const tl = timeline(j.span, j.signals.silences, o, fps, !!j.hook), len = j.span.end - j.span.start;
   fs.rmSync(j.work, { recursive: true, force: true });
@@ -179,7 +182,7 @@ export async function renderClip(j: ClipJob): Promise<{ files: { preset: ClipPre
   const pip = o.pip && fs.existsSync(o.pip.file) ? { ...o.pip, m: await probe(o.pip.file) } : null;
   // a reaction filmed while watching the whole video stays in sync with it
   const pipAt = pip && pip.m.kind === "video" && pip.m.duration > info.duration * 0.8 ? Math.min(j.span.start, Math.max(0, pip.m.duration - 1)) : 0;
-  await mix(j, tl, pip && pip.sound && pip.m.hasAudio ? { file: pip.file, from: pipAt } : null);
+  const lufs = await mix(j, tl, pip && pip.sound && pip.m.hasAudio ? { file: pip.file, from: pipAt } : null);
   step(45, 55)(1);
 
   // 3. texts + one file per preset
@@ -222,18 +225,18 @@ export async function renderClip(j: ClipJob): Promise<{ files: { preset: ClipPre
   await thumbnail(await probe(files[0].file), Math.min(1.2, tl.total / 2), j.cover, 360);
   fs.rmSync(j.work, { recursive: true, force: true });
   j.onProgress?.(100);
-  return { files, seconds: tl.total, timeline: tl };
+  return { files, seconds: tl.total, timeline: tl, lufs };
 }
 
-/** base.mkv sound + voice + music + reaction -> sound.wav, set to the loudness the apps play at. */
-async function mix(j: ClipJob, tl: Timeline, pip: { file: string; from: number } | null): Promise<void> {
+/** base.mkv sound + voice + music + reaction -> sound.wav, set to the loudness the apps play at. Returns the loudness that was reached (null = no sound). */
+async function mix(j: ClipJob, tl: Timeline, pip: { file: string; from: number } | null): Promise<number | null> {
   const o = j.options, total = tl.total.toFixed(4), args = ["-i", "base.mkv"], g: string[] = [], out: string[] = [];
   const stereo = `aresample=${SR},aformat=sample_fmts=fltp:channel_layouts=stereo`;
   let k = 1;
   const music = o.music && fs.existsSync(o.music) ? o.music : null, keys = (j.narration ? 1 : 0) + (music && j.narration ? 1 : 0);
   if (j.narration) {
     args.push("-i", path.resolve(j.narration));
-    const ms = Math.round((tl.intro ? 0.1 : VOICE_AT) * 1000);
+    const ms = Math.round(voiceRoom(tl).at * 1000);
     g.push(`[${k}:a]${stereo},adelay=${ms}|${ms},apad,atrim=end=${total},asplit=${keys + 1}[voice]${Array.from({ length: keys }, (_, i) => `[k${i}]`).join("")}`);
     out.push("[voice]"); k++;
   }
@@ -253,4 +256,5 @@ async function mix(j: ClipJob, tl: Timeline, pip: { file: string; from: number }
   const l = await measureLoudness(path.join(j.work, "mix.wav"), j.signal);
   const level = l ? `loudnorm=I=${LOUDNESS.lufs}:TP=${LOUDNESS.peak}:LRA=11:measured_I=${l.i}:measured_TP=${l.tp}:measured_LRA=${l.lra}:measured_thresh=${l.thresh}:offset=${l.offset}:linear=true,` : "";
   await ffmpeg(["-i", "mix.wav", "-af", `${level}aresample=${SR},aformat=sample_fmts=s16`, "-c:a", "pcm_s16le", "sound.wav"], { cwd: j.work, signal: j.signal });
+  return l ? (await measureLoudness(path.join(j.work, "sound.wav"), j.signal))?.i ?? null : null;
 }

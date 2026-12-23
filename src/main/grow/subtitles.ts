@@ -12,7 +12,8 @@ import type { AiJson } from "./ai";
 
 export interface TimedLine { start: number; end: number; text: string }
 
-export const langName = (code: string) => LANGUAGES.find(l => l.code === code)?.name ?? code;
+const MORE_NAMES: Record<string, string> = { en: "English", zh: "Chinese (Simplified)" };
+export const langName = (code: string) => LANGUAGES.find(l => l.code === code)?.name ?? MORE_NAMES[code] ?? code;
 
 export const TranslateSchema = z.object({ lines: z.array(z.string()).describe("The translated lines, same count and order as the input.") });
 export const TRANSLATE_SYSTEM = `You translate song lyrics and video captions for subtitles.
@@ -20,11 +21,11 @@ Keep the meaning, feeling and imagery; natural, singable wording in the target l
 Return exactly one translated line per input line, in the same order. Do not merge or split lines. Keep names as they are.`;
 
 /** Translates in chunks of 50 lines; a chunk with the wrong line count is retried once, then fails clearly. */
-export async function translateLines(lines: string[], code: string, ai: AiJson): Promise<string[]> {
+export async function translateLines(lines: string[], code: string, ai: AiJson, system = TRANSLATE_SYSTEM): Promise<string[]> {
   const out: string[] = [];
   for (let i = 0; i < lines.length; i += 50) {
     const chunk = lines.slice(i, i + 50);
-    const ask = () => ai(TranslateSchema, TRANSLATE_SYSTEM, `Translate into ${langName(code)}. ${chunk.length} lines:\n${chunk.map((l, k) => `${k + 1}. ${l}`).join("\n")}`);
+    const ask = () => ai(TranslateSchema, system, `Translate into ${langName(code)}. ${chunk.length} lines:\n${chunk.map((l, k) => `${k + 1}. ${l}`).join("\n")}`);
     let r = await ask();
     if (r.lines.length !== chunk.length) r = await ask();
     if (r.lines.length !== chunk.length) throw new Error(`The ${langName(code)} translation came back with ${r.lines.length} lines instead of ${chunk.length}. Try again.`);
