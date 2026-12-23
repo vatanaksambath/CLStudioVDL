@@ -3,6 +3,22 @@
 Every version is published on the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases) with a portable Windows app (no install needed).
 Read the [User guide](docs/USER_GUIDE.md) to get started.
 
+## v1.0.1 (2026-12-23)
+
+### Fixed
+- Thumbnails, Shorts, compilations and two-language subtitles now work when a folder or file name has an apostrophe (for example `Zara's videos`). Before, they stopped with an "ffmpeg failed" message.
+
+### Safer releases
+- Every version is now tested on a real Windows computer before it is published: the app must start, export a video with a title, and make thumbnails and a compilation.
+
+New here? Everything the app can do is listed under [v1.0.0](https://github.com/vatanaksambath/CLStudioVDL/releases/tag/v1.0.0).
+
+### Download
+- `CLStudioVDL-1.0.1-portable.exe`: one file, no install. Double-click to start.
+- `CLStudioVDL-1.0.1-win-x64.zip`: unzip anywhere, then open `CLStudioVDL.exe` (starts faster than the one-file version).
+- Windows 10 or 11, 64-bit. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app is not code-signed yet).
+- Updating from 1.0.0: use the new file instead of the old one. Your settings, keys and projects stay.
+
 ## v1.0.0 (2026-12-23)
 
 The first public release.

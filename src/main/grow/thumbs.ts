@@ -2,7 +2,7 @@
 // and for Reels / Shorts / TikTok covers (1080x1920). Uses the scene pictures, or the best frames of the video.
 import fs from "node:fs";
 import path from "node:path";
-import { ffmpeg, mediaDuration } from "../music/ffmpeg";
+import { ffmpeg, mediaDuration, filterPath } from "../music/ffmpeg";
 
 export type ThumbSize = "youtube" | "cover";
 export const THUMB_SIZES: Record<ThumbSize, [number, number, string]> = {
@@ -84,7 +84,6 @@ export function thumbAss(text: string, W: number, H: number, v: number, color: s
   return [...lines, ...ev].join("\n") + "\n";
 }
 
-const esc = (p: string) => p.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
 
 export async function makeThumbnails(inp: ThumbInput): Promise<{ file: string; size: ThumbSize; variant: number }[]> {
   if (!inp.text.trim()) throw new Error("Write the thumbnail text (2-6 words work best).");
@@ -111,7 +110,7 @@ export async function makeThumbnails(inp: ThumbInput): Promise<{ file: string; s
         g += `;[2:v]scale=${lw}:-2,format=rgba[lg];[g][lg]overlay=${L.align === 3 ? `${m}:${m}` : `W-w-${m}:${m}`}:format=auto[gl]`;
         last = "[gl]";
       }
-      g += `;${last}subtitles='${esc(ass)}':fontsdir='${esc(inp.fontsDir)}',format=yuvj420p[o]`;
+      g += `;${last}subtitles=${filterPath(ass)}:fontsdir=${filterPath(inp.fontsDir)},format=yuvj420p[o]`;
       const file = path.join(inp.outDir, `thumb_${size}_${"ABC"[v]}.jpg`);
       for (const q of [2, 4, 7]) {
         await ffmpeg([...args, "-filter_complex", g, "-map", "[o]", "-frames:v", "1", "-q:v", String(q), file], { signal: inp.signal });

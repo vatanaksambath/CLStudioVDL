@@ -22,7 +22,7 @@ import { DEFAULT_GROW } from "../src/shared/grow.ts";
 import type { Settings } from "../src/shared/types.ts";
 
 const fonts = path.resolve("assets/fonts");
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "fas-growm-"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "fas-growm Zara's វីដេអូ-"));
 const f = (n: string) => path.join(root, n);
 const chapterCount = (file: string) => (spawnSync(ffmpegPath(), ["-hide_banner", "-i", file], { encoding: "utf8" }).stderr.match(/Chapter #/g) ?? []).length;
 

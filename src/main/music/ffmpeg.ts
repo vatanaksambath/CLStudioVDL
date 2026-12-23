@@ -17,6 +17,12 @@ export function ffmpegPath(): string {
   return (cached = "ffmpeg");
 }
 
+/**
+ * A file path as a quoted filter option, e.g. `subtitles=${filterPath(f)}`. ffmpeg reads the text twice (filter graph, then option),
+ * so ":" (as in C:\\) and "'" (as in "Zara's videos") need both levels of escaping.
+ */
+export const filterPath = (p: string) => `'${p.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'\\''")}'`;
+
 export interface RunOpts { signal?: AbortSignal; onProgress?: (sec: number) => void; cwd?: string }
 
 /** Runs ffmpeg; rejects with the last lines of stderr on failure. */

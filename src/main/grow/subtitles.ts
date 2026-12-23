@@ -6,7 +6,7 @@ import { z } from "zod";
 import { LANGUAGES } from "../../shared/grow";
 import type { LyricLine, MusicRenderSettings } from "../../shared/music";
 import { toSrt } from "../music/render";
-import { ffmpeg } from "../music/ffmpeg";
+import { ffmpeg, filterPath } from "../music/ffmpeg";
 import { probe } from "../editor/media";
 import type { AiJson } from "./ai";
 
@@ -52,7 +52,6 @@ export function writeSrt(lines: TimedLine[], file: string): string {
   return file;
 }
 
-const esc = (p: string) => p.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
 const assText = (s: string) => s.replace(/\\/g, "/").replace(/[{}]/g, "").replace(/\n/g, "\\N");
 const assTime = (t: number) => { const cs = Math.max(0, Math.round(t * 100)); return `${Math.floor(cs / 360000)}:${String(Math.floor((cs % 360000) / 6000)).padStart(2, "0")}:${String(Math.floor((cs % 6000) / 100)).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}`; };
 
@@ -81,7 +80,7 @@ export async function burnDual(video: string, orig: TimedLine[], tr: string[], c
   const ass = out.replace(/\.mp4$/i, ".ass");
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(ass, dualAss(orig, tr, v.width, v.height, r));
-  await ffmpeg(["-i", video, "-vf", `subtitles='${esc(ass)}':fontsdir='${esc(fontsDir)}',format=yuv420p`, "-c:v", "libx264", "-preset", "medium", "-crf", "19",
+  await ffmpeg(["-i", video, "-vf", `subtitles=${filterPath(ass)}:fontsdir=${filterPath(fontsDir)},format=yuv420p`, "-c:v", "libx264", "-preset", "medium", "-crf", "19",
     "-c:a", "copy", "-movflags", "+faststart", out], { signal });
   fs.rmSync(ass, { force: true });
   return out;

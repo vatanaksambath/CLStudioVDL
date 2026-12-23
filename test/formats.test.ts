@@ -11,7 +11,7 @@ import type { Settings } from "../src/shared/types.ts";
 import { DEFAULT_GROW } from "../src/shared/grow.ts";
 
 function service() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "fas-fmt-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "fas-fmt Zara's វីដេអូ-"));
   const settings: Settings = {
     outputDir: root, flowUrl: "", selectorsUrl: "", clipSeconds: 8, licenseKey: "",
     queue: { concurrency: 1, maxAttempts: 1, delayMinMs: 0, delayMaxMs: 0 },
@@ -55,7 +55,7 @@ test("switching shapes swaps the media; dropping the second shape clears it", ()
 });
 
 test("fal lip-sync: bad key and missing key give plain messages", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fas-fal-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fas-fal Zara's វីដេអូ-"));
   const v = path.join(dir, "v.mp4"), a = path.join(dir, "a.mp3");
   fs.writeFileSync(v, "x"); fs.writeFileSync(a, "y");
   const bad = new FalLipSync({ apiKey: "K", model: "fal-ai/sync-lipsync/v2", baseUrl: "https://fal.test",

@@ -39,7 +39,7 @@ function writeWav(file: string, bpm: number, seconds: number) {
 }
 
 test("full pipeline renders a music video with lyrics and posts only after approval", { timeout: 300_000 }, async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "fas-music-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "fas-music Zara's វីដេអូ-"));
   const settings: Settings = {
     outputDir: root, flowUrl: "", selectorsUrl: "", clipSeconds: 8, licenseKey: "",
     queue: { concurrency: 1, maxAttempts: 1, delayMinMs: 0, delayMaxMs: 0 },

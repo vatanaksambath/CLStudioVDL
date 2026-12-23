@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Chapter, CompilationItem, CompilationResult } from "../../shared/grow";
-import { ffmpeg } from "../music/ffmpeg";
+import { ffmpeg, filterPath } from "../music/ffmpeg";
 import { probe } from "../editor/media";
 import { chaptersText } from "./seo";
 
@@ -21,7 +21,6 @@ export interface CompileInput {
   onProgress?: (done: number, total: number) => void;
 }
 
-const esc = (p: string) => p.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
 const assText = (s: string) => s.replace(/\\/g, "/").replace(/[{}]/g, "");
 
 export function compileSize(aspect: CompileInput["aspect"], height: number): [number, number] {
@@ -58,7 +57,7 @@ export async function renderCompilation(c: CompileInput): Promise<CompilationRes
     if (c.nowPlaying && it.title) {
       const ass = path.join(work, `np_${i}.ass`);
       fs.writeFileSync(ass, nowPlayingAss(it.title, W, H));
-      g += `,subtitles='${esc(ass)}':fontsdir='${esc(c.fontsDir)}'`;
+      g += `,subtitles=${filterPath(ass)}:fontsdir=${filterPath(c.fontsDir)}`;
     }
     g += ",format=yuv420p[v]";
     const af = `loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo${fade > 0 ? `,afade=t=in:st=0:d=${fade},afade=t=out:st=${Math.max(0, dur - fade).toFixed(3)}:d=${fade}` : ""}`;

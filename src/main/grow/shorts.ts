@@ -5,7 +5,7 @@ import path from "node:path";
 import type { ShortMoment } from "../../shared/grow";
 import type { AudioAnalysis, LyricLine, MusicRenderSettings } from "../../shared/music";
 import { DEFAULT_RENDER } from "../../shared/music";
-import { decodeAudio, ffmpeg } from "../music/ffmpeg";
+import { decodeAudio, ffmpeg, filterPath } from "../music/ffmpeg";
 import { buildAss } from "../music/render";
 import { probe } from "../editor/media";
 
@@ -96,7 +96,6 @@ export interface ShortInput {
   signal?: AbortSignal;
 }
 
-const esc = (p: string) => p.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
 
 /** One 1080x1920 clip. A landscape source is cropped to the middle ("crop") or fitted over a blurred copy ("blur"). */
 export async function cutShort(s: ShortInput): Promise<string> {
@@ -117,7 +116,7 @@ export async function cutShort(s: ShortInput): Promise<string> {
     const r: MusicRenderSettings = { ...DEFAULT_RENDER, ...s.render, aspect: "9:16", height: H, lyricPosition: "lower", showTitle: !!s.hookText, handle: s.handle ?? "" };
     const ass = path.join(work, `${path.basename(s.out, ".mp4")}.ass`);
     fs.writeFileSync(ass, buildAss(lines, r, { title: s.hookText, duration: len }));
-    g += `,subtitles='${esc(ass)}':fontsdir='${esc(s.fontsDir)}'`;
+    g += `,subtitles=${filterPath(ass)}:fontsdir=${filterPath(s.fontsDir)}`;
   }
   g += ",format=yuv420p[v]";
   const audio = v.hasAudio ? ["-map", "0:a:0", "-af", `afade=t=in:st=0:d=0.3,afade=t=out:st=${Math.max(0, len - 1).toFixed(2)}:d=1`, "-c:a", "aac", "-b:a", "192k"] : ["-an"];

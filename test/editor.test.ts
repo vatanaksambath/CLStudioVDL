@@ -11,7 +11,7 @@ import { ffmpegPath, mediaDuration } from "../src/main/music/ffmpeg.ts";
 import type { EditProject } from "../src/shared/editor.ts";
 
 const ff = (...a: string[]) => execFileSync(ffmpegPath(), ["-v", "error", "-y", ...a]);
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fas-edit-"));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fas-edit Zara's វីដេអូ-"));
 const fonts = path.resolve("assets/fonts");
 
 function project(): EditProject {
