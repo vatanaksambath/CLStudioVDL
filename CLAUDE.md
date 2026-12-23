@@ -1,0 +1,28 @@
+# CLStudioVDL: notes for Claude
+
+Electron + TypeScript desktop app (AI music videos, story videos, video editor, growth tools). Users are Khmer/SEA creators; write UI text, release notes and guides in short, simple English.
+
+## Owner's standing rule: release every update
+After every finished update, publish a GitHub Release that people can download, with what changed:
+1. Bump `version` in `package.json` (patch = fixes, minor = new features).
+2. Add `## vX.Y.Z (YYYY-MM-DD)` at the top of `CHANGELOG.md`: "New in this version" in plain words. `node scripts/release-notes.mjs` must print it.
+3. Update `docs/USER_GUIDE.md` when screens or steps change. New screenshots: `npm run test:ui` (writes `docs/screenshots/`).
+4. Test: `npx tsc`, `npm test`, `npm run test:e2e`, `npm run test:ui` (Linux needs Xvfb; the UI test starts its own fake AI server).
+5. Commit, push `main`, then push the tag `vX.Y.Z`. `.github/workflows/release.yml` builds `CLStudioVDL-X.Y.Z-portable.exe`, `CLStudioVDL-X.Y.Z-win-x64.zip` and `CLStudioVDL-User-Guide.pdf` and publishes the release with the changelog section.
+6. Without Actions, build locally (works on Linux, no Wine): get the Windows ffmpeg once with
+   `cd node_modules/ffmpeg-static && npm_config_platform=win32 npm_config_arch=x64 node install.js`, then
+   `npm run dist:win` and `xvfb-run -a npm run guide:pdf`, then
+   `gh release create vX.Y.Z --title "CLStudioVDL X.Y.Z" --notes "$(node scripts/release-notes.mjs)" release/*.exe release/*.zip release/CLStudioVDL-User-Guide.pdf`.
+7. Tell the owner the release link and what changed. If a video was made, give its caption and hashtags too.
+
+## Build facts
+- esbuild bundles everything into `dist/` (`scripts/build.mjs`). Only `ffmpeg-static` is a runtime dependency; all other packages are devDependencies on purpose (smaller app).
+- ffmpeg and `assets/fonts` are unpacked from `app.asar` (`asarUnpack`) because ffmpeg cannot read inside it.
+- Renderer CSP forbids inline scripts and handlers: use delegated listeners. Icons come from `lucide` via `icon()` in `src/renderer/ui.ts`. Use `toast` / `ask` / `showError` there, never `alert` or `confirm` (the UI test fails on native dialogs).
+- Keep the Claude model setting the project already uses.
+
+## Safety rules (do not change without the owner)
+- Nothing is posted without the user's approval in Review & Post. No auto-posting.
+- No unofficial Suno wrappers or logins (ban risk). No re-upload or detection-evasion features.
+- Users' keys are encrypted locally and sent only to their own service. Never ask for keys in chat.
+- Paid generations (Nano Banana Pro, Veo API, Kling, fal.ai) only after the user agrees.

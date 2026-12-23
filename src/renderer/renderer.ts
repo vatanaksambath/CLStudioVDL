@@ -4,6 +4,9 @@ import type { StoryPlan } from "../main/story/story";
 import { initMusic } from "./music";
 import { initEditor } from "./editor";
 import { initGrow } from "./grow";
+import { initHome, settingsMarkets, showSettingsMarkets } from "./home";
+import { GUIDE_URL, newer, releaseUrl } from "../shared/app";
+import { applyMode, applyTheme, attempt, emptyState, hydrateIcons, showError, showShortcuts, toast } from "./ui";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -35,7 +38,7 @@ async function refreshFlow() {
   $("stMap").textContent = s.selectorsVersion;
 }
 $("flowOpen").onclick = () => api.flowOpen().then(refreshFlow);
-$("flowInspect").onclick = () => api.flowInspect().catch((e: Error) => alert(e.message));
+$("flowInspect").onclick = () => api.flowInspect().catch((e: Error) => showError("Inspect Flow", e));
 setInterval(refreshFlow, 4000); refreshFlow();
 
 // ---------- queue ----------
@@ -46,7 +49,7 @@ $("qAdd").onclick = async () => {
   const kind = val("qKind") as JobKind;
   if (!prompts.length) return;
   if (kind === "frames2video" && images.length && images.length !== prompts.length && images.length !== 1)
-    return alert(`You picked ${images.length} pictures for ${prompts.length} prompts. Pick one picture, or one per prompt.`);
+    return void toast(`You picked ${images.length} pictures for ${prompts.length} prompts. Pick one picture, or one per prompt.`, "warn");
   await api.queueAdd(prompts.map((prompt, i) => ({
     project: val("qProject") || "MyProject", name: `P${String(i + 1).padStart(3, "0")}`, kind, prompt,
     imagePath: kind === "frames2video" ? images[images.length === 1 ? 0 : i] : undefined,
@@ -71,7 +74,7 @@ function renderJobs(jobs: Job[]) {
       <td>${j.outputPath ? `<button data-open="${esc(j.outputPath)}">▶</button>` : ""}
           ${j.status === "failed" || j.status === "cancelled" ? `<button data-retry="${j.id}">↻</button>` : ""}
           ${j.status === "queued" || j.status === "running" ? `<button data-cancel="${j.id}">✕</button>` : `<button data-remove="${j.id}">🗑</button>`}</td>
-    </tr>`).join("");
+    </tr>`).join("") || `<tr><td colspan="5" class="emptycell">${emptyState("list", "The queue is empty", "Write a story in Story Studio and send its shots here, or paste prompts above. Each prompt becomes one Flow clip, made with your Google account.")}</td></tr>`;
 }
 $("qBody").addEventListener("click", e => {
   const b = (e.target as HTMLElement).closest("button");
@@ -153,7 +156,7 @@ async function loadSettings() {
   $("fbSt2").textContent = s.facebook.pageId && s.facebook.hasToken ? `Page ${s.facebook.pageId} · token ✅` : "Page ID / token not set";
   const g = s.grow;
   $("ytSt").textContent = g.hasYoutubeKey ? "✅ saved" : "not set";
-  set("ytChan", g.youtubeChannelId); set("gRegion", g.region); set("sNiche", g.niche); set("sSuno", g.sunoPlan); set("sArtist", g.artist);
+  set("ytChan", g.youtubeChannelId); showSettingsMarkets(g.markets); set("sNiche", g.niche); set("sSuno", g.sunoPlan); set("sArtist", g.artist);
   set("sLangs", g.languages.join(", ")); set("sTimes", g.postTimes.join(", "));
 }
 // Connections: Test buttons (save first, so a key just pasted is tested)
@@ -164,15 +167,15 @@ document.querySelector(".conns")!.addEventListener("click", async e => {
   const which = b.dataset.test as Parameters<typeof api.testConnection>[0] | undefined;
   if (!which) return;
   const row = b.closest<HTMLElement>(".conn")!, st = row.querySelector<HTMLElement>(".cst")!;
-  if (which === "youtube" || which === "trends" || row.querySelector<HTMLInputElement>("input[type=password]")?.value || (which === "kling" && (val("kAccess") || val("kSecret")))) await saveSettings();
+  if (which === "youtube" || which === "trends" || row.querySelector<HTMLInputElement>("input[type=password]")?.value || (which === "kling" && (val("kAccess") || val("kSecret")))) await saveSettings(true);
   b.disabled = true; st.className = "cst"; st.textContent = "Checking…";
   try { const r = await api.testConnection(which); st.className = `cst ${r.ok ? "ok" : "bad"}`; st.textContent = `${r.ok ? "✅" : "⚠"} ${r.message}`; }
   catch (err) { st.className = "cst bad"; st.textContent = "❌ " + (err as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ""); }
   finally { b.disabled = false; }
 });
 $("outPick").onclick = async () => { const d = await api.pickFolder(); if (d) ($<HTMLInputElement>("outDir")).value = d; };
-$("saveSet").onclick = () => saveSettings();
-async function saveSettings() {
+$("saveSet").onclick = () => void attempt("Save settings", () => saveSettings());
+async function saveSettings(quiet = false) {
   const patch: Partial<Settings> = {
     outputDir: val("outDir"), clipSeconds: num("clipS"), licenseKey: val("lic"),
     queue: { concurrency: num("conc"), maxAttempts: num("att"), delayMinMs: num("dMin") * 1000, delayMaxMs: Math.max(num("dMin"), num("dMax")) * 1000 },
@@ -182,7 +185,7 @@ async function saveSettings() {
       maxScenes: num("mvMax"), concurrency: num("mvConc"), klingModel: val("mvKModel"), klingMode: val("mvKMode") as "std" | "pro",
       klingBaseUrl: val("mvKUrl"), veoModel: val("mvVeo"), lipSync: ($<HTMLInputElement>("mvLip")).checked, hasKlingKeys: false },
     facebook: { pageId: val("fbPage").trim(), graphVersion: val("fbVer").trim() || "v24.0", discloseAi: ($<HTMLInputElement>("fbAi")).checked, hasToken: false },
-    grow: { ...(await api.getSettings()).grow, niche: val("sNiche").trim(), region: val("gRegion").trim().toUpperCase() || "US", youtubeChannelId: val("ytChan").trim(),
+    grow: { ...(await api.getSettings()).grow, niche: val("sNiche").trim(), markets: settingsMarkets(), region: settingsMarkets()[0] ?? "US", youtubeChannelId: val("ytChan").trim(),
       sunoPlan: val("sSuno") as Settings["grow"]["sunoPlan"], artist: val("sArtist").trim(),
       languages: val("sLangs").split(/[,\s]+/).filter(Boolean), postTimes: val("sTimes").split(/[,\s]+/).filter(Boolean) },
   };
@@ -195,9 +198,11 @@ async function saveSettings() {
   if (val("falKey")) await api.setKey("fal", val("falKey"));
   if (val("ytKey")) await api.setKey("youtube", val("ytKey"));
   for (const id of ["gKey", "cKey", "kAccess", "kSecret", "fbToken", "falKey", "ytKey"]) ($<HTMLInputElement>(id)).value = "";
+  if (settingsMarkets().length) localStorage.setItem("mkSet", "1");
   await loadSettings();
   window.dispatchEvent(new Event("settings-saved"));
   $("setMsg").textContent = "✅ Saved"; setTimeout(() => ($("setMsg").textContent = ""), 2000);
+  if (!quiet) toast("Settings saved.");
 }
 
 $("fbTest").onclick = async () => {
@@ -211,7 +216,30 @@ api.info().then((i: { version: string; machineId: string; templates: { id: strin
   $("sTemplate").innerHTML = i.templates.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join("");
   $("foot").innerHTML = `v${esc(i.version)} · ${esc(i.license.plan)}<br>Machine ${esc(i.machineId)}`;
 });
+// theme, Simple / Pro mode, shortcuts help
+applyTheme(); applyMode(); hydrateIcons();
+$("themeBtn").onclick = () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach(b => b.addEventListener("click", () => {
+  applyMode(b.dataset.mode as "simple" | "pro");
+  toast(b.dataset.mode === "pro" ? "Pro mode: all options are shown." : "Simple mode: advanced options are hidden.", "info", { ms: 2500 });
+}));
+$("kbdBtn").onclick = () => showShortcuts();
+$("guideBtn").onclick = () => void api.openUrl(GUIDE_URL);
+// updates: "what's new" after an update, and a note when a newer version is on GitHub
+async function checkUpdate(manual: boolean) {
+  const cur = (await api.info()).version as string, latest = await api.latestRelease();
+  if (latest && newer(latest.version, cur)) toast(`Version ${latest.version} is ready to download (you have ${cur}).`, "info", { title: "New version", ms: 15000, action: { label: "Download", run: () => void api.openUrl(latest.url) } });
+  else if (manual) toast(latest ? `You have the newest version (${cur}).` : "Could not check for updates (offline, or no release yet).", latest ? "ok" : "warn");
+}
+$("updBtn").onclick = () => void checkUpdate(true);
+void api.info().then((i: { version: string }) => {
+  const seen = localStorage.getItem("lastVersion");
+  if (seen && seen !== i.version && newer(i.version, seen)) toast(`Updated to ${i.version}.`, "ok", { title: "What's new", ms: 12000, action: { label: "See what's new", run: () => void api.openUrl(releaseUrl(i.version)) } });
+  localStorage.setItem("lastVersion", i.version);
+  setTimeout(() => { if (!document.getElementById("onb")) void checkUpdate(false); }, 15000);
+});
 loadSettings();
 void initMusic();
 void initEditor();
 void initGrow();
+void attempt("Home", () => initHome());

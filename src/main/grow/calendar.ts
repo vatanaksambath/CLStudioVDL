@@ -5,7 +5,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { CalendarItem, Platform, VideoIdea } from "../../shared/grow";
 import type { PostItem } from "../../shared/music";
-import { etToUtc } from "../music/facebook";
+import { zonedTime } from "../../shared/markets";
 
 export class CalendarStore {
   constructor(private dataDir: string) {}
@@ -31,15 +31,16 @@ export class CalendarStore {
 }
 
 export interface WeekPlan {
-  start: Date;                  // first day (its New York date is used)
+  start: Date;                  // first day (its date in the main market's time zone is used)
   days: number;                 // 1-14
   perDay: number;               // videos per day (1-3)
-  times: string[];              // "HH:MM" Eastern Time, used in order
+  times: string[];              // "HH:MM" in `tz`, used in order
+  tz?: string;                  // time zone of the times (main market); default New York
   platforms: Platform[];        // each video is planned for these platforms (one row each)
   ideas: VideoIdea[];
 }
 
-/** Spreads ideas over the days at US-friendly times (Eastern Time). Ideas are reused in order if there are fewer. */
+/** Spreads ideas over the days at the main market's posting times. Ideas are reused in order if there are fewer. */
 export function planWeek(w: WeekPlan): Omit<CalendarItem, "id">[] {
   if (!w.ideas.length) throw new Error("Find or write some ideas first.");
   const days = Math.min(14, Math.max(1, Math.round(w.days))), per = Math.min(3, Math.max(1, Math.round(w.perDay)));
@@ -55,7 +56,7 @@ export function planWeek(w: WeekPlan): Omit<CalendarItem, "id">[] {
     for (let i = 0; i < per; i++) {
       const idea = w.ideas[k++ % w.ideas.length];
       const [h, m] = times[i % times.length];
-      const when = etToUtc(w.start, d, h, m).toISOString();
+      const when = zonedTime(w.start, d, h, m, w.tz ?? "America/New_York").toISOString();
       for (const platform of platforms)
         out.push({ when, platform, title: idea.title, idea: idea.songTheme, genre: idea.genre, status: "idea", note: idea.hook });
     }

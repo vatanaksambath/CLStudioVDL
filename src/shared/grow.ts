@@ -4,6 +4,7 @@
 export interface TrendItem {
   source: "youtube" | "google" | "tiktok" | "manual";
   title: string;
+  markets?: string[];       // countries where it trends (YouTube / Google), e.g. ["US","DE"]
   detail?: string;          // channel, traffic, views…
   url?: string;
   score: number;            // 0..100, higher = hotter
@@ -32,7 +33,9 @@ export interface PostPack {
   tiktokCaption: string;
   warnings: string[];       // limits that were fixed or need a look
   madeWith: "ai" | "template";
+  localized?: LocalizedText[]; // title + description in the target markets' languages (YouTube Studio → Translations)
 }
+export interface LocalizedText { lang: string; name: string; title: string; description: string }
 
 export interface BrandCharacter { name: string; dna: string; refs: string[] }
 export interface BrandKit {
@@ -116,17 +119,18 @@ export interface ReleaseMeta {
 
 export interface GrowSettings {
   niche: string;            // e.g. "jungle bamboo building, nature songs"
-  region: string;           // YouTube / Trends region, "US"
+  region: string;           // main market (= markets[0]), kept for older settings files
+  markets: string[];        // target countries, main market first (high-CPM markets: US, GB, DE…)
   youtubeChannelId: string;
   sunoPlan: SongPlanTier;   // default plan for new songs' license record
   artist: string;           // release export
   languages: string[];      // subtitle languages
   defaultBrand: string;     // brand kit id
-  postTimes: string[];      // "HH:MM" Eastern Time
+  postTimes: string[];      // "HH:MM" in the main market's time zone
 }
 
 export const DEFAULT_GROW: GrowSettings = {
-  niche: "", region: "US", youtubeChannelId: "", sunoPlan: "pro", artist: "", languages: ["es", "pt", "fr"], defaultBrand: "",
+  niche: "", region: "US", markets: ["US", "GB", "CA", "AU", "DE"], youtubeChannelId: "", sunoPlan: "pro", artist: "", languages: ["de", "fr", "es"], defaultBrand: "",
   postTimes: ["12:00", "19:00"],
 };
 
@@ -135,6 +139,8 @@ export const LANGUAGES: { code: string; name: string; latin: boolean }[] = [
   { code: "es", name: "Spanish", latin: true }, { code: "pt", name: "Portuguese (Brazil)", latin: true },
   { code: "fr", name: "French", latin: true }, { code: "de", name: "German", latin: true },
   { code: "it", name: "Italian", latin: true }, { code: "id", name: "Indonesian", latin: true },
+  { code: "nl", name: "Dutch", latin: true }, { code: "nb", name: "Norwegian", latin: true },
+  { code: "sv", name: "Swedish", latin: true }, { code: "da", name: "Danish", latin: true }, { code: "fi", name: "Finnish", latin: true },
   { code: "fil", name: "Filipino (Tagalog)", latin: true }, { code: "vi", name: "Vietnamese", latin: true },
   { code: "km", name: "Khmer", latin: false }, { code: "th", name: "Thai", latin: false },
   { code: "hi", name: "Hindi", latin: false }, { code: "ar", name: "Arabic", latin: false },

@@ -62,7 +62,7 @@ export class MusicService {
     return fs.readdirSync(this.root()).flatMap(id => {
       try {
         const p = this.get(id);
-        return [{ id, title: p.song?.title ?? p.idea.slice(0, 60), createdAt: p.createdAt, hasAudio: !!p.audio, hasVideo: !!p.outputs.full }];
+        return [{ id, title: p.song?.title ?? (p.idea.split("\n")[0] || p.idea).slice(0, 60), createdAt: p.createdAt, hasAudio: !!p.audio, hasVideo: !!p.outputs.full }];
       } catch { return []; }
     }).sort((a, b) => b.createdAt - a.createdAt);
   }

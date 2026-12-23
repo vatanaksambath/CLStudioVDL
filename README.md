@@ -1,5 +1,8 @@
 # CLStudioVDL
 
+> **Download:** get the newest portable Windows app (no install) on the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases).
+> **How to use it:** read the [User guide](docs/USER_GUIDE.md). **What changed:** see the [changelog](CHANGELOG.md).
+
 Desktop app (Electron) that turns one idea into a batch of videos in **Google Flow**, using the user's **own** Google AI Pro/Ultra account:
 
 1. **Story Studio**: an idea in Khmer or English → Gemini or Claude writes episodes, shots, Flow prompts, voiceover, captions and hashtags
@@ -23,9 +26,16 @@ npm run typecheck
 npm test             # all unit + render tests (npm test -- editor  runs only matching files)
 npm run test:e2e     # real app vs. test/fixtures/fake-flow.html (needs ffmpeg; xvfb on Linux)
 npm run test:ui      # drives every screen of the real app with Playwright, saves docs/screenshots
-npm run dist         # installer in release/
+npm run dist:win     # portable .exe + .zip for Windows in release/ (also works on Linux, see CLAUDE.md)
+npm run guide:pdf    # release/CLStudioVDL-User-Guide.pdf from docs/USER_GUIDE.md
 ```
-Pushing to `main` (or a `v*` tag) builds the Windows `.exe` and macOS `.dmg` in GitHub Actions (download them from the run's Artifacts).
+
+## Release (every update)
+1. Bump `version` in `package.json` and add a `## vX.Y.Z (date)` section to [`CHANGELOG.md`](CHANGELOG.md) (what's new, in simple words).
+2. Push `main`, then the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. The **release** workflow tests the app, builds the portable `.exe`, the `.zip` and the user guide PDF on Windows, and publishes the GitHub Release with the changelog section as the notes. (Or run it from the Actions tab: it releases the version in `package.json`.)
+
+The app checks the newest release on start and tells users when an update is ready. Pushes to `main` also build test copies (Windows and macOS) in the **build** workflow's Artifacts.
 
 ## Layout
 | Path | What |

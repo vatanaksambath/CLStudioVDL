@@ -14,7 +14,8 @@ import { probe } from "../editor/media";
 import { generateImage } from "../music/images";
 import { hasAi, makeAiJson, type AiJson, type AiKeys } from "./ai";
 import { googleTrends, keywords, parseManual, suggestIdeas, youtubeNiche, youtubeTrending } from "./trends";
-import { buildPostPack, packText } from "./seo";
+import { buildPostPack, localizePack, packText } from "./seo";
+import { mainZone, marketLanguages, marketsOf } from "../../shared/markets";
 import { makeThumbnails, type ThumbSize } from "./thumbs";
 import { cutShort, energyCurve, findMoments } from "./shorts";
 import { renderCompilation } from "./compile";
@@ -84,14 +85,28 @@ export class GrowService {
     const g = this.d.settings().grow, key = this.d.secret("youtube") ?? "";
     const deps = { fetchImpl: this.f, youtubeBase: this.d.youtubeBase, trendsUrl: this.d.trendsUrl };
     const items: TrendItem[] = [], errors: string[] = [];
-    const jobs: [boolean, string, () => Promise<TrendItem[]>][] = [
-      [o.youtube, "YouTube trending music", () => youtubeTrending(key, g.region, deps)],
-      [o.niche && !!g.niche.trim(), "YouTube niche", () => youtubeNiche(key, g.niche, g.region, deps)],
-      [o.google, "Google Trends", () => googleTrends(g.region, deps)],
-    ];
-    await Promise.all(jobs.filter(j => j[0]).map(async ([, name, fn]) => {
-      try { items.push(...await fn()); } catch (e) { errors.push(`${name}: ${(e as Error).message.replace(/^[^:]+: /, "")}`); }
+    // every target market (max 6: the niche search costs 100 of the 10,000 free YouTube units per day)
+    const ms = marketsOf(g.markets?.length ? g.markets : [g.region]).slice(0, 6);
+    const jobs: { on: boolean; name: string; code: string; run: () => Promise<TrendItem[]> }[] = ms.flatMap(m => [
+      { on: o.youtube, name: "YouTube trending music", code: m.code, run: () => youtubeTrending(key, m.code, deps) },
+      { on: o.niche && !!g.niche.trim(), name: "YouTube niche", code: m.code, run: () => youtubeNiche(key, g.niche, m.code, deps, Date.now(), m.langs[0] ?? "en") },
+      { on: o.google, name: "Google Trends", code: m.code, run: () => googleTrends(m.code, deps) },
+    ]);
+    const found: TrendItem[] = [];
+    await Promise.all(jobs.filter(j => j.on).map(async j => {
+      try { found.push(...(await j.run()).map(t => ({ ...t, markets: [j.code] }))); }
+      catch (e) { errors.push(`${j.name}: ${(e as Error).message.replace(/^[^:]+: /, "")}`); }
     }));
+    // the same video / search in several markets = one row listing those markets (a bonus for travelling well)
+    const merged = new Map<string, TrendItem>();
+    for (const t of found) {
+      const k = `${t.source}|${t.url ?? t.title.toLowerCase()}`, have = merged.get(k);
+      if (!have) merged.set(k, { ...t });
+      else { have.markets = [...new Set([...(have.markets ?? []), ...(t.markets ?? [])])]; have.score = Math.max(have.score, t.score); }
+    }
+    for (const t of merged.values()) { if ((t.markets?.length ?? 0) > 1) t.score = Math.round(t.score * (1 + 0.1 * (t.markets!.length - 1))); items.push(t); }
+    // an error repeated for every market is shown once
+    const errs = [...new Set(errors)]; errors.length = 0; errors.push(...errs);
     if (o.manual?.trim()) items.push(...parseManual(o.manual));
     items.sort((a, b) => b.score - a.score);
     this.d.log(`Trends: ${items.length} found${errors.length ? ` (${errors.length} source(s) failed)` : ""}.`);
@@ -99,7 +114,8 @@ export class GrowService {
   }
 
   async ideas(items: TrendItem[], count: number): Promise<{ ideas: VideoIdea[]; madeWith: "ai" | "template" }> {
-    const r = await suggestIdeas(items, this.d.settings().grow.niche, count, this.ai());
+    const g = this.d.settings().grow;
+    const r = await suggestIdeas(items, g.niche, count, this.ai(), g.markets);
     if (r.madeWith === "template") this.d.log("Ideas made without AI (add a Gemini or Claude key for better ideas).", "warn");
     return r;
   }
@@ -185,7 +201,16 @@ export class GrowService {
     const r = await this.resolve(src);
     const brand = r.project?.brandId ? this.brands.get(r.project.brandId) : undefined;
     const pack = await buildPostPack({ title: r.title, idea: r.idea, song: r.project?.song, lyrics: r.project?.lyrics, duration: r.duration,
-      brandHashtags: brand?.hashtags, handle: brand?.handle || r.project?.render.handle, discloseAi: this.d.settings().facebook.discloseAi, isShort }, this.ai());
+      brandHashtags: brand?.hashtags, handle: brand?.handle || r.project?.render.handle, discloseAi: this.d.settings().facebook.discloseAi, isShort,
+      markets: this.d.settings().grow.markets }, this.ai());
+    // title + description in the target markets' languages (YouTube Studio → Translations)
+    const langs = marketLanguages(this.d.settings().grow.markets ?? []);
+    if (langs.length) {
+      const ai = this.ai();
+      if (!ai) pack.warnings.push(`Titles and descriptions in ${langs.map(langName).join(", ")} need a Gemini or Claude key (Settings → Connections).`);
+      else try { pack.localized = await localizePack(pack, langs, ai); }
+      catch (e) { pack.warnings.push(`Translations of the title/description failed: ${(e as Error).message}`); }
+    }
     fs.mkdirSync(r.dir, { recursive: true });
     const base = path.join(r.dir, isShort ? "post-kit-short" : "post-kit");
     fs.writeFileSync(`${base}.json`, JSON.stringify(pack, null, 2));
@@ -334,9 +359,10 @@ export class GrowService {
     return items;
   }
   planWeek(o: { start: string; days: number; perDay: number; platforms: Platform[]; ideas: VideoIdea[] }): CalendarItem[] {
-    const start = o.start ? new Date(`${o.start}T12:00:00`) : new Date();
+    const start = o.start ? new Date(`${o.start}T12:00:00Z`) : new Date();
     if (Number.isNaN(start.getTime())) throw new Error("Pick a start date.");
-    this.calendar.add(planWeek({ start, days: o.days, perDay: o.perDay, times: this.d.settings().grow.postTimes, platforms: o.platforms, ideas: o.ideas }));
+    const g = this.d.settings().grow;
+    this.calendar.add(planWeek({ start, days: o.days, perDay: o.perDay, times: g.postTimes, tz: mainZone(g.markets ?? []), platforms: o.platforms, ideas: o.ideas }));
     return this.listCalendar();
   }
   updateCalendar(id: string, patch: Partial<CalendarItem>): CalendarItem[] { this.calendar.update(id, patch); return this.listCalendar(); }

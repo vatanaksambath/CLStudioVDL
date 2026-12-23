@@ -13,4 +13,7 @@ await Promise.all([
   build({ ...common, entryPoints: ["src/renderer/renderer.ts"], outfile: "dist/renderer/renderer.js", platform: "browser", format: "iife" }),
 ]);
 for (const f of ["index.html", "styles.css"]) fs.copyFileSync(`src/renderer/${f}`, `dist/renderer/${f}`);
+// UI font (Inter, OFL) next to the page: no network needed
+fs.mkdirSync("dist/renderer/fonts", { recursive: true });
+for (const f of ["inter-latin-wght-normal.woff2", "inter-latin-ext-wght-normal.woff2"]) fs.copyFileSync(`node_modules/@fontsource-variable/inter/files/${f}`, `dist/renderer/fonts/${f}`);
 console.log("built dist/");

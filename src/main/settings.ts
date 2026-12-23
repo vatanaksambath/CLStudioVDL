@@ -6,6 +6,7 @@ import { app, safeStorage } from "electron";
 import type { SecretName, Settings } from "../shared/types";
 import { DEFAULT_GEN, DEFAULT_RENDER } from "../shared/music";
 import { DEFAULT_GROW } from "../shared/grow";
+import { market } from "../shared/markets";
 
 type Stored = Omit<Settings, "ai" | "music" | "facebook" | "grow"> & {
   grow: Omit<Settings["grow"], "hasYoutubeKey">;
@@ -91,7 +92,11 @@ export function updateSettings(patch: Partial<Settings>): Settings {
   next.music.maxScenes = Math.min(80, Math.max(1, Math.round(next.music.maxScenes)));
   next.music.formats = (next.music.formats ?? []).filter((a, i, all) => ["9:16", "16:9", "1:1"].includes(a) && all.indexOf(a) === i).slice(0, 2);
   if (!next.music.formats.length) next.music.formats = ["9:16"];
-  next.grow.region = (next.grow.region || "US").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2) || "US";
+  // target markets: known countries only, main market first; region follows the main market
+  const ms = (Array.isArray(next.grow.markets) ? next.grow.markets : []).map(c => String(c).toUpperCase()).filter((c, i, a) => !!market(c) && a.indexOf(c) === i).slice(0, 12);
+  const legacy = (next.grow.region || "").toUpperCase();
+  next.grow.markets = ms.length ? ms : market(legacy) && legacy !== "US" ? [legacy, ...DEFAULT_GROW.markets.filter(c => c !== legacy)] : [...DEFAULT_GROW.markets];
+  next.grow.region = next.grow.markets[0];
   next.grow.youtubeChannelId = (next.grow.youtubeChannelId ?? "").trim();
   next.grow.languages = (next.grow.languages ?? []).filter((l, i, a) => typeof l === "string" && a.indexOf(l) === i).slice(0, 10);
   next.grow.postTimes = (next.grow.postTimes ?? []).map(t => t.trim()).filter(t => /^([01]?\d|2[0-3]):[0-5]\d$/.test(t)).slice(0, 3);

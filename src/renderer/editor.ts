@@ -5,6 +5,7 @@ import type { AudioClip, Clip, EditProject, MediaItem, TextItem } from "../share
 import { TRANSITIONS, FILTERS, NO_ADJUST } from "../shared/editor";
 import type { EditOp } from "../main/editor/ops";
 import { at, clipLen, duration, layout } from "../main/editor/timeline";
+import { AUDIO_EXT, IMAGE_EXT, VIDEO_EXT, ask, dropFiles, openTab, showError, showShortcuts, toast } from "./ui";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -23,7 +24,7 @@ const V = () => $<HTMLVideoElement>("eVideo"), I = () => $<HTMLImageElement>("eI
 const audios = new Map<string, HTMLAudioElement>();
 
 async function run<T>(label: string, fn: () => Promise<T>): Promise<T | undefined> {
-  try { return await fn(); } catch (e) { const m = errMsg(e); if (!/stopped|cancelled/i.test(m)) alert(`${label}: ${m}`); return undefined; }
+  try { return await fn(); } catch (e) { showError(label, e); return undefined; }
 }
 const dur = () => (cur ? duration(cur) : 0);
 
@@ -208,7 +209,7 @@ function showProject() {
       const cap = await askCaption();
       if (cap === null) return;
       await api.editor.queuePost(p.id, p.name, cap);
-      alert("Added to Review & Post. It is posted only after you approve it there.");
+      toast("Added to Review & Post. It is posted only after you approve it there.", "ok", { action: { label: "Open Review & Post", run: () => openTab("review") } });
     });
   }
 }
@@ -448,10 +449,15 @@ $("eUndo").onclick = undo; $("eRedo").onclick = redo;
 $("eZoom").addEventListener("input", () => { pps = gn("eZoom"); showTimeline(); });
 $("eProject").addEventListener("change", () => gv("eProject") && load(gv("eProject")));
 $("eNew").onclick = () => run("New edit", async () => { const p = await api.editor.create("New edit", gv("eNewAspect") as EditProject["canvas"]["aspect"]); await refreshList(p.id); });
-$("eDel").onclick = () => cur && confirm(`Delete the edit "${cur.name}"? Your original media files are not deleted.`) && run("Delete", async () => { await api.editor.remove(cur!.id); cur = null; await refreshList(); });
-$("eImport").onclick = () => run("Import", async () => {
+$("eDel").onclick = async () => { if (cur && (await ask(`Delete the edit "${cur.name}"?`, "Your original media files are not deleted.", { ok: "Delete", danger: true }))) await run("Delete", async () => { await api.editor.remove(cur!.id); cur = null; await refreshList(); }); };
+$("eKeys").onclick = () => showShortcuts();
+$("eImport").onclick = () => importFiles();
+// drop videos, pictures or songs from the computer onto the media bin or the player
+for (const el of [document.querySelector<HTMLElement>(".ebin")!, document.querySelector<HTMLElement>(".estage")!])
+  dropFiles(el, [...VIDEO_EXT, ...IMAGE_EXT, ...AUDIO_EXT], f => void importFiles(f), "videos, pictures or songs");
+const importFiles = (given?: string[]) => run("Import", async () => {
   if (!cur) { const p = await api.editor.create("New edit", gv("eNewAspect") as EditProject["canvas"]["aspect"]); await refreshList(p.id); }
-  const files = await api.pickMedia();
+  const files = given ?? await api.pickMedia();
   if (!files.length) return;
   status("Importing…");
   cur = await api.editor.importMedia(cur!.id, files);
@@ -461,12 +467,12 @@ $("eAddText").onclick = () => cur && op({ type: "add_text", text: { text: "YOUR 
 $("eSil").onclick = () => cur && run("Silences", async () => {
   status("Finding silences…");
   const s = await api.editor.silences(cur!.id); status("");
-  if (!s.length) { alert("No silences found."); return; }
+  if (!s.length) { toast("No silences found.", "info"); return; }
   const total = s.reduce((a, r) => a + r.end - r.start, 0);
-  if (confirm(`Found ${s.length} quiet parts (${total.toFixed(1)} s). Cut them out?`)) await op({ type: "remove_ranges", ranges: s });
+  if (await ask(`Cut out ${s.length} quiet parts?`, `Together they are ${total.toFixed(1)} seconds.`, { ok: "Cut them" })) await op({ type: "remove_ranges", ranges: s });
 });
 $("eCaps").onclick = () => cur && run("Captions", async () => {
-  if (cur!.texts.some(x => x.kind === "caption") && !confirm("Replace the existing captions?")) return;
+  if (cur!.texts.some(x => x.kind === "caption") && !(await ask("Replace the existing captions?", "", { ok: "Replace" }))) return;
   const r = await api.editor.captions(cur!.id, gv("eCapStyle"));
   cur = { ...r.project, canUndo: true }; show();
 });

@@ -3,6 +3,7 @@
 // - Google Trends daily trending searches (public RSS feed, no key)
 // - TikTok has no public trends API: paste songs/hashtags from TikTok Creative Center → Trends
 // Then AI (or a simple template without AI) turns the trends into song + video ideas for your page.
+import { marketsOf } from "../../shared/markets";
 import { z } from "zod";
 import type { TrendItem, VideoIdea } from "../../shared/grow";
 import type { AiJson } from "./ai";
@@ -44,12 +45,12 @@ export async function youtubeTrending(key: string, region = "US", d: TrendDeps =
 }
 
 /** Most-viewed videos of the last 30 days for your niche words. Costs ~101 quota units (10,000 free per day). */
-export async function youtubeNiche(key: string, niche: string, region = "US", d: TrendDeps = {}, now = Date.now()): Promise<TrendItem[]> {
+export async function youtubeNiche(key: string, niche: string, region = "US", d: TrendDeps = {}, now = Date.now(), lang = "en"): Promise<TrendItem[]> {
   if (!key) throw new Error("Add a YouTube Data API key in Settings → Connections.");
   if (!niche.trim()) return [];
   const f = d.fetchImpl ?? fetch, base = d.youtubeBase ?? YT;
   const after = new Date(now - 30 * 86400_000).toISOString();
-  const s = await getJson(f, `${base}/search?part=snippet&type=video&order=viewCount&maxResults=25&relevanceLanguage=en&regionCode=${encodeURIComponent(region)}&publishedAfter=${encodeURIComponent(after)}&q=${encodeURIComponent(niche)}&key=${encodeURIComponent(key)}`, "YouTube search");
+  const s = await getJson(f, `${base}/search?part=snippet&type=video&order=viewCount&maxResults=25&relevanceLanguage=${encodeURIComponent(lang)}&regionCode=${encodeURIComponent(region)}&publishedAfter=${encodeURIComponent(after)}&q=${encodeURIComponent(niche)}&key=${encodeURIComponent(key)}`, "YouTube search");
   const ids = ((s.items ?? []) as { id?: { videoId?: string } }[]).map(x => x.id?.videoId).filter(Boolean) as string[];
   if (!ids.length) return [];
   const v = await getJson(f, `${base}/videos?part=snippet,statistics&id=${ids.join(",")}&key=${encodeURIComponent(key)}`, "YouTube");
@@ -120,19 +121,20 @@ export const IdeasSchema = z.object({
   })),
 });
 
-export const IDEAS_SYSTEM = `You are a growth strategist for faceless AI video pages that post original AI music videos and short stories to Facebook, YouTube and TikTok for a US / English-speaking audience.
+export const IDEAS_SYSTEM = `You are a growth strategist for faceless AI video pages that post original AI music videos and short stories to Facebook, YouTube and TikTok for viewers in high ad-rate (high-CPM) countries: the US and other English-speaking countries, and Western/Northern Europe.
 From the trends given, suggest ORIGINAL video ideas that fit the page's niche and can become monetized content:
 - Ride the trend's topic, mood or season, never copy someone else's song, lyrics, characters or brand. No real artist or celebrity names.
 - Mix formats: mostly "music" (an original AI song + music video), some "story" (short episode), one "compilation" idea (a long playlist video of the page's own songs: long watch time earns more on YouTube).
 - Every idea must be filmable with one consistent AI character and look.
-- Advertiser-friendly: no violence, drugs, politics, tragedy or news events about real people.`;
+- Advertiser-friendly: no violence, drugs, politics, tragedy or news events about real people.
+- Prefer ideas that travel across the target markets: strong visuals, universal feelings, few words on screen; songs in English. Say in "why" which markets the idea suits.`;
 
-export async function suggestIdeas(trends: TrendItem[], niche: string, count: number, ai?: AiJson): Promise<{ ideas: VideoIdea[]; madeWith: "ai" | "template" }> {
+export async function suggestIdeas(trends: TrendItem[], niche: string, count: number, ai?: AiJson, markets: string[] = ["US"]): Promise<{ ideas: VideoIdea[]; madeWith: "ai" | "template" }> {
   const n = Math.min(20, Math.max(1, count));
   if (ai) {
-    const list = trends.slice(0, 60).map(t => `- [${t.source}] ${t.title}${t.detail ? ` (${t.detail})` : ""}`).join("\n");
+    const list = trends.slice(0, 60).map(t => `- [${t.source}${t.markets?.length ? ` ${t.markets.join("/")}` : ""}] ${t.title}${t.detail ? ` (${t.detail})` : ""}`).join("\n");
     const kw = keywords(trends).map(k => k.word).join(", ");
-    const r = await ai(IdeasSchema, IDEAS_SYSTEM, `PAGE NICHE: ${niche || "(not set: choose a broad, family-friendly niche)"}\nRISING KEYWORDS: ${kw}\nTRENDS:\n${list || "(none: use evergreen seasonal topics)"}\n\nGive exactly ${n} ideas.`);
+    const r = await ai(IdeasSchema, IDEAS_SYSTEM, `PAGE NICHE: ${niche || "(not set: choose a broad, family-friendly niche)"}\nTARGET MARKETS (main first): ${marketsOf(markets).map(m => `${m.name} (${m.code})`).join(", ") || "United States"}\nRISING KEYWORDS: ${kw}\nTRENDS:\n${list || "(none: use evergreen seasonal topics)"}\n\nGive exactly ${n} ideas.`);
     return { ideas: r.ideas.slice(0, n), madeWith: "ai" };
   }
   return { ideas: templateIdeas(trends, niche, n), madeWith: "template" };

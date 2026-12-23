@@ -3,6 +3,7 @@
 // review queue) and saves a screenshot of each screen.
 // Run: npm run build && node test/ui-all.mjs [screenshotDir]
 import fs from "node:fs";
+const pkgVersion = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 import os from "node:os";
 import path from "node:path";
 import http from "node:http";
@@ -78,6 +79,10 @@ function structured(b) {
     facebookCaption: "She built every beam with her own hands. 🌿\nWould you live here?",
     tiktokCaption: "she built it all by hand 🌿 #junglesong #bamboo #folkmusic #newmusic",
   };
+  if (/translate YouTube titles/.test(sys)) {
+    const langs = [...user.matchAll(/(\w+) \((\w+)\)/g)].map(m => [m[1], m[2]]);
+    return { items: langs.map(([lang, name]) => ({ lang, title: `[${name}] She Built a Home Where the Wild Things Grow`, description: `[${name}] A woman builds a bamboo home alone in the jungle.\n\nChapters:\n0:00 Intro` })) };
+  }
   if (/translate song lyrics/.test(sys)) {
     const lang = /Translate into ([^.]+)\./.exec(user)[1], lines = [...user.matchAll(/^\d+\. (.*)$/gm)].map(m => m[1]);
     const dict = { Spanish: ["Bambú en mis manos al romper el día", "El río canta suave en mi camino", "Cada nudo que ato, cada viga que alzo", "Construyo mi hogar donde crece lo salvaje", "Bajo estrellas de la selva nunca estoy sola", "Lluvia en el techo que hice yo misma", "Sin muros de piedra, solo la riqueza del bosque", "Y si llega la tormenta, que llegue", "Nunca sola"] };
@@ -99,6 +104,10 @@ const fake = http.createServer((req, res) => {
     }
     if (req.url.startsWith("/youtube/v3/")) return youtube(req.url, res);
     if (req.url.startsWith("/trends/")) { res.setHeader("content-type", "application/rss+xml"); return res.end(RSS); }
+    if (req.url === "/gh/releases/latest") {   // "newest release" for the in-app update check: same version as the app
+      res.setHeader("content-type", "application/json");
+      return res.end(JSON.stringify({ tag_name: `v${pkgVersion}`, html_url: "https://github.com/vatanaksambath/CLStudioVDL/releases/latest", body: "notes" }));
+    }
     const b = JSON.parse(body || "{}");
     const last = b.messages?.at(-1);
     if (b.output_config?.format) {
@@ -137,7 +146,7 @@ const fakeUrl = `http://127.0.0.1:${fake.address().port}`;
 // ---------- launch ----------
 let xvfb = null;
 const env = { ...process.env, HOME: tmp, XDG_CONFIG_HOME: path.join(tmp, ".config"), ANTHROPIC_BASE_URL: fakeUrl, ANTHROPIC_API_KEY: "test-key",
-  YOUTUBE_API_KEY: "test-yt-key", FAS_YT_BASE: `${fakeUrl}/youtube/v3`, FAS_TRENDS_URL: `${fakeUrl}/trends/rss`,
+  YOUTUBE_API_KEY: "test-yt-key", FAS_YT_BASE: `${fakeUrl}/youtube/v3`, FAS_TRENDS_URL: `${fakeUrl}/trends/rss`, FAS_UPDATE_URL: `${fakeUrl}/gh/releases/latest`,
   NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" };
 if (process.platform === "linux" && !process.env.DISPLAY) {
   xvfb = spawn("Xvfb", [":96", "-screen", "0", "1700x1100x24"], { stdio: "ignore" });
@@ -150,7 +159,7 @@ const errors = [];
 const win = await app.firstWindow();
 win.on("pageerror", e => errors.push(String(e)));
 win.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
-win.on("dialog", d => { if (d.type() === "alert") errors.push("ALERT: " + d.message()); d.accept(); });
+win.on("dialog", d => { errors.push(`NATIVE ${d.type()}: ${d.message()}`); d.accept(); });   // the app uses its own dialogs now
 await win.setViewportSize({ width: 1600, height: 1000 });
 const finish = async code => { await app.close().catch(() => {}); xvfb?.kill(); fake.close(); process.exit(code); };
 const step = async (name, fn) => {
@@ -160,6 +169,57 @@ const step = async (name, fn) => {
 };
 const shot = (name, sel) => (sel ? win.locator(sel) : win).screenshot({ path: path.join(shots, `${name}.png`) });
 const tab = t => win.click(`button[data-tab="${t}"]`);
+// answer the app's own confirm dialogs (OK) and let clicks pass through toasts
+await win.waitForLoadState("domcontentloaded");
+await win.addStyleTag({ content: "#toasts, .toast { pointer-events: none !important; }" });
+await win.evaluate(() => {
+  window.__asked = [];
+  new MutationObserver(() => {
+    const ok = document.querySelector("#askOk");
+    if (ok && !ok.dataset.auto) { ok.dataset.auto = "1"; window.__asked.push(ok.closest(".modal").querySelector("h3").textContent); setTimeout(() => ok.click(), 60); }
+  }).observe(document.body, { childList: true, subtree: true });
+});
+let postTimes = [];
+const ampm = t => { const [h, m] = t.split(":").map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+
+await step("00 First-run setup guide (countries, AI keys, accounts), Home, light/dark, Simple/Pro", async () => {
+  await win.waitForSelector("#onb .onb");
+  await win.waitForTimeout(400);
+  await shot("00a-setup-welcome");
+  await win.click("#oNext");
+  await win.waitForSelector("#oMk .mchip");
+  await win.click('#oPre button[data-preset="english"]');
+  await win.click('#oMk [data-mk="DE"]'); await win.click('#oMk [data-mk="NO"]');
+  await win.fill("#oNiche", "jungle bamboo building, calm nature songs");
+  await win.waitForFunction(() => document.querySelectorAll("#oBest div").length >= 2 && /Norwegian/.test(document.querySelector("#oMkInfo").textContent));
+  await shot("00b-setup-countries");
+  await win.click("#oNext");
+  await win.waitForSelector("#oGem");
+  await win.click('button[data-otest="claude"]');
+  await win.waitForFunction(() => /✅|⚠|❌/.test(document.querySelector('button[data-otest="claude"]').parentElement.querySelector(".cst:last-child").textContent));
+  await shot("00c-setup-ai-keys");
+  await win.click("#oNext"); await win.waitForSelector("#oFlow");
+  await shot("00d-setup-accounts");
+  await win.click("#oNext"); await win.waitForSelector("#onb .eico");
+  await win.click("#oSkip");
+  await win.waitForSelector("#onb", { state: "detached" });
+  const g = await win.evaluate(async () => (await window.api.getSettings()).grow);
+  if (g.markets.join() !== "US,CA,GB,AU,NZ,IE,DE,NO") throw new Error("markets: " + g.markets);
+  if (g.languages.join() !== "fr,de,nb") throw new Error("languages: " + g.languages);
+  if (g.niche !== "jungle bamboo building, calm nature songs") throw new Error("niche: " + g.niche);
+  postTimes = g.postTimes;
+  if (postTimes.length !== 2 || postTimes.join() === "12:00,19:00") throw new Error("best times were not set: " + postTimes);
+  await win.waitForFunction(() => document.querySelectorAll("#hSetup .check").length === 7 && document.querySelectorAll("#hMarkets .chip").length === 8 && document.querySelector("#hRecent .empty"));
+  await win.waitForTimeout(300);
+  await shot("00e-home");
+  await win.click("#themeBtn"); await win.waitForTimeout(400);
+  if (await win.evaluate(() => document.documentElement.dataset.theme) !== "light") throw new Error("light theme");
+  await shot("00f-home-light");
+  await win.click("#themeBtn");
+  if (!(await win.locator('button[data-tab="log"]').isHidden())) throw new Error("Simple mode should hide the Log page");
+  await win.click('[data-mode="pro"]');
+  await win.waitForSelector('button[data-tab="log"]', { state: "visible" });
+});
 
 await step("01 Flow account screen", async () => { await tab("flow"); await win.waitForTimeout(300); await shot("01-flow-account"); });
 
@@ -363,6 +423,8 @@ await step("13 Grow: post kit (titles A/B, description, tags, chapters), thumbna
   await win.waitForSelector("#kT2");
   const desc = await win.inputValue("#kDesc");
   if (!/Chapters:\n0:00 \S/.test(desc) || !/made with AI/.test(desc)) throw new Error("description: " + desc);
+  const loc = await win.locator("#kPackOut .loc h4").allTextContents();
+  if (loc.length !== 3 || !/French/.test(loc[0]) || !/German/.test(loc[1]) || !/Norwegian/.test(loc[2])) throw new Error("translated titles: " + loc.join(" | "));
   await win.evaluate(() => document.querySelector("#kPackOut").scrollIntoView({ block: "start" }));
   await win.evaluate(() => document.querySelector("main").scrollBy(0, -140));
   await shot("13a-grow-post-kit");
@@ -384,8 +446,8 @@ await step("13 Grow: post kit (titles A/B, description, tags, chapters), thumbna
   await shot("13b-grow-thumbnails-shorts");
 });
 
-await step("14 Grow: subtitles (es/pt/fr + two-language video), song rights, release files, brand kit", async () => {
-  await win.selectOption("#kBurn", "es");
+await step("14 Grow: subtitles (fr/de/nb from the countries + two-language video), song rights, release files, brand kit", async () => {
+  await win.selectOption("#kBurn", "de");
   await win.click("#kSubs");
   await win.waitForFunction(() => /Two-language video/.test(document.querySelector("#kSubOut").textContent), null, { timeout: 180_000 });
   const srt = await win.locator("#kSubOut a").count();
@@ -449,8 +511,9 @@ await step("16 Grow: content calendar (a week at US prime times) and analytics",
   await win.fill("#calStart", "2026-12-28"); await win.fill("#calDays", "3");
   await win.click("#calPlan");
   await win.waitForFunction(() => document.querySelectorAll("#calList .calrow").length === 12);
-  const t = await win.locator("#calList .calrow .mono").allTextContents();
-  if (!t.includes("12:00 PM ET") || !t.includes("7:00 PM ET")) throw new Error("times: " + t.join(","));
+  const t = await win.locator("#calList .calrow .tm").allTextContents();
+  for (const p of postTimes) if (!t.some(x => x.startsWith(`${ampm(p)} New York`))) throw new Error(`times ${postTimes}: ` + t.join(" | "));
+  if (!t.some(x => /London/.test(x))) throw new Error("no London time: " + t.join(" | "));
   await win.locator("#calList .calrow").nth(0).locator("button[data-skip]").click();
   await win.waitForFunction(() => document.querySelector("#calList .calrow .st").textContent === "skipped");
   await win.evaluate(() => document.querySelectorAll(".calPick").forEach((c, i) => (c.checked = i === 1)));
@@ -501,6 +564,28 @@ await step("10 Settings: Connections with Test buttons", async () => {
 });
 await step("11 Log", async () => { await tab("log"); await win.waitForTimeout(300); await shot("11-log"); });
 
+await step("18 Home with projects, plan and setup progress; keyboard shortcuts", async () => {
+  await tab("home");
+  await win.waitForFunction(() => document.querySelectorAll("#hRecent .rec").length >= 2 && document.querySelectorAll("#hUpcoming .up").length >= 1);
+  await win.waitForTimeout(300);
+  await shot("18a-home-with-projects");
+  await win.keyboard.press("?");
+  await win.waitForSelector("#kbd .kbdgrid");
+  await shot("18b-keyboard-shortcuts");
+  await win.keyboard.press("Escape");
+  await win.waitForSelector("#kbd", { state: "detached" });
+  await tab("music");
+  await win.waitForSelector("#mStepper li.done");
+  await win.click('#mStepper li[data-st="5"]');
+  await win.waitForTimeout(500);
+  await shot("18c-music-steps");
+  // update check: the fake GitHub says the newest release is this version
+  await win.click("#updBtn");
+  await win.waitForFunction(() => [...document.querySelectorAll(".toast")].some(t => /newest version/.test(t.textContent ?? "")));
+});
+
+errors.push(...(await win.evaluate(() => window.__uiErrors ?? [])).map(e => "ERROR TOAST: " + e));
+console.log("In-app questions answered OK:", (await win.evaluate(() => window.__asked)).join(" | ") || "none");
 const real = errors.filter(e => !/Autofill|devtools|Electron Security Warning/i.test(e));
 if (real.length) { console.error("Page errors:\n" + real.join("\n")); await finish(1); }
 console.log(`UI test passed. Screenshots in ${shots}`);

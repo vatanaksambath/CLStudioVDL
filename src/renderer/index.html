@@ -8,22 +8,61 @@
 </head>
 <body>
   <aside class="nav">
-    <div class="brand">🎬 <b>CLStudio</b>VDL</div>
-    <button class="tab active" data-tab="flow">① Flow account</button>
-    <button class="tab" data-tab="story">② Story Studio</button>
-    <button class="tab" data-tab="queue">③ Batch queue <span id="qbadge" class="badge"></span></button>
-    <button class="tab" data-tab="music">🎵 Music Video</button>
-    <button class="tab" data-tab="edit">✂ Video Editor</button>
-    <button class="tab" data-tab="grow">🚀 Grow</button>
-    <button class="tab" data-tab="review">📮 Review &amp; Post <span id="rbadge" class="badge"></span></button>
-    <button class="tab" data-tab="settings">⚙ Settings</button>
-    <button class="tab" data-tab="log">📜 Log</button>
-    <div class="foot" id="foot"></div>
+    <div class="brand"><span class="logo"><i data-icon="clapper"></i></span><div><b>CLStudio</b>VDL<small>AI video studio</small></div></div>
+    <button class="tab active" data-tab="home"><i data-icon="home"></i>Home</button>
+    <div class="ngroup">Create</div>
+    <button class="tab" data-tab="music"><i data-icon="music"></i>Music Video</button>
+    <button class="tab" data-tab="story"><i data-icon="book"></i>Story Studio</button>
+    <button class="tab" data-tab="edit"><i data-icon="scissors"></i>Video Editor</button>
+    <div class="ngroup">Grow &amp; publish</div>
+    <button class="tab" data-tab="grow"><i data-icon="rocket"></i>Grow</button>
+    <button class="tab" data-tab="review"><i data-icon="send"></i>Review &amp; Post <span id="rbadge" class="badge"></span></button>
+    <div class="ngroup">Automation</div>
+    <button class="tab" data-tab="flow"><i data-icon="login"></i>Flow account</button>
+    <button class="tab" data-tab="queue"><i data-icon="list"></i>Batch queue <span id="qbadge" class="badge"></span></button>
+    <div class="nfoot">
+      <button class="tab" data-tab="settings"><i data-icon="settings"></i>Settings</button>
+      <button class="tab adv" data-tab="log"><i data-icon="log"></i>Log</button>
+      <div class="modes" title="Simple hides advanced options. Pro shows everything."><button data-mode="simple">Simple</button><button data-mode="pro">Pro</button></div>
+      <div class="nrow"><button id="themeBtn" class="ghost icon" title="Light mode"></button><button id="kbdBtn" class="ghost icon" title="Keyboard shortcuts (?)"><i data-icon="keyboard"></i></button><button id="setupBtn" class="ghost icon" title="Setup guide"><i data-icon="help"></i></button><button id="guideBtn" class="ghost icon" title="User guide (opens in your browser)"><i data-icon="book"></i></button><button id="updBtn" class="ghost icon" title="Check for a new version"><i data-icon="download"></i></button></div>
+      <div class="foot" id="foot"></div>
+    </div>
   </aside>
 
   <main>
+    <!-- HOME -->
+    <section id="tab-home" class="panel active">
+      <div class="hero">
+        <div>
+          <div class="eyebrow" id="hHello">Welcome</div>
+          <h1>Make your next music video</h1>
+          <p class="muted">Song idea → song on Suno → pictures → animation → a video for every screen. The app takes you step by step.</p>
+          <div class="row wrap" style="margin-top:18px"><button id="hNew" class="primary lg"><i data-icon="plus"></i>New music video</button><button id="hIdeas" class="lg"><i data-icon="trending"></i>Find trending ideas</button></div>
+        </div>
+        <div id="hDrop" class="hdrop" role="button" tabindex="0"><i data-icon="upload"></i><b>Drop a song here</b><span>MP3 or WAV from Suno: starts a new music video with it. Or click to choose.</span></div>
+      </div>
+      <div class="hgrid">
+        <div class="card"><div class="chead"><h3><i data-icon="zap"></i>Quick start</h3></div>
+          <div class="qa">
+            <button data-go="story"><i data-icon="book"></i>Story video<span>Episodes with one character, shot prompts for Flow</span></button>
+            <button data-go="edit"><i data-icon="scissors"></i>Edit a video<span>Timeline, text, music, Claude does the edit</span></button>
+            <button data-go="grow" data-sub="kit"><i data-icon="package"></i>Post kit<span>Titles, tags, thumbnails, Shorts, subtitles</span></button>
+            <button data-go="grow" data-sub="cal"><i data-icon="calendar"></i>Plan the week<span>Calendar at the best times for your markets</span></button>
+            <button data-go="grow" data-sub="comp"><i data-icon="layers"></i>Compilation<span>30–60 min playlist video with chapters</span></button>
+            <button data-go="grow" data-sub="stats"><i data-icon="chart"></i>Analytics<span>Views, goals for monetization, what works</span></button>
+          </div></div>
+        <div class="card" id="hSetupCard"><div class="chead"><h3><i data-icon="list"></i>Get set up</h3><span id="hSetupN" class="muted small"></span></div>
+          <div class="meter"><div id="hSetupBar"></div></div><div id="hSetup"></div></div>
+      </div>
+      <div class="hgrid">
+        <div class="card"><div class="chead"><h3><i data-icon="music"></i>Recent music videos</h3><button class="ghost" data-go="music">See all <i data-icon="chevron-right"></i></button></div><div id="hRecent"></div></div>
+        <div class="card"><div class="chead"><h3><i data-icon="calendar"></i>Coming up</h3><button class="ghost" data-go="grow" data-sub="cal">Calendar <i data-icon="chevron-right"></i></button></div><div id="hUpcoming"></div></div>
+      </div>
+      <div class="card"><div class="chead"><h3><i data-icon="globe"></i>Your audience: high-paying countries</h3><button class="ghost" data-go="settings" data-scroll="#mkFs">Change <i data-icon="chevron-right"></i></button></div><div id="hMarkets"></div></div>
+    </section>
+
     <!-- FLOW -->
-    <section id="tab-flow" class="panel active">
+    <section id="tab-flow" class="panel">
       <h1>Connect your Google Flow account</h1>
       <p class="muted">Videos are made with <b>your own</b> Google AI Pro/Ultra credits. Sign in once; the login is remembered.</p>
       <div class="row">
@@ -106,8 +145,13 @@
         <button id="mDelete" title="Delete project">🗑</button>
         <div class="prog grow"><div id="mBar"></div><span id="mStage" class="small muted"></span></div>
         <button id="mStop" disabled>■ Stop</button>
+      <ol class="stepper" id="mStepper" hidden>
+        <li data-st="1"><span class="n">1</span><span class="lbl">Song</span></li><li data-st="2"><span class="n">2</span><span class="lbl">Song file</span></li>
+        <li data-st="3"><span class="n">3</span><span class="lbl">Lyrics timing</span></li><li data-st="4"><span class="n">4</span><span class="lbl">Scenes</span></li>
+        <li data-st="5"><span class="n">5</span><span class="lbl">Edit &amp; export</span></li>
+      </ol>
       </div>
-      <div id="mEmpty" class="card">Click <b>＋ New</b> to start a music video.</div>
+      <div id="mEmpty"></div>
 
       <div id="mBody" hidden>
       <!-- 1 SONG -->
@@ -149,6 +193,7 @@
           <div class="row"><button id="mSaveSong">💾 Save changes</button><button id="mSuno">Open suno.com ↗</button></div>
           <ol id="mSteps" class="steps small"></ol>
         </div>
+        <div class="stepnext"><button class="primary" data-next="2">Next: song file <i data-icon="arrow-right"></i></button></div>
       </details>
 
       <!-- 2 AUDIO -->
@@ -160,9 +205,10 @@
           <canvas id="mWave" height="70"></canvas>
           <div class="row wrap">
             <span id="mAudioInfo"></span>
-            <span class="muted small">Tempo looks wrong? </span><button id="mHalf">÷2</button><button id="mDouble">×2</button>
+            <span class="muted small adv">Tempo looks wrong? </span><button id="mHalf" class="adv">÷2</button><button id="mDouble" class="adv">×2</button>
           </div>
         </div>
+        <div class="stepnext"><button class="primary" data-next="3">Next: lyrics timing <i data-icon="arrow-right"></i></button></div>
       </details>
 
       <!-- 3 LYRICS -->
@@ -173,11 +219,12 @@
           <button id="mAlignAi" class="primary">🎧 Auto-time (Gemini listens)</button>
           <button id="mAlignSpread">Spread evenly</button>
           <button id="mTap">⌨ Tap to sync</button>
-          <button id="mLrcIn">Import .lrc</button><button id="mLrcOut">Export .lrc</button>
+          <button id="mLrcIn" class="adv">Import .lrc</button><button id="mLrcOut" class="adv">Export .lrc</button>
           <button id="mSaveLyr">💾 Save timing</button>
         </div>
         <p id="mTapHelp" class="tapHelp" hidden>Song plays. Press <b>Space</b> when each highlighted line STARTS. <b>Backspace</b> = go back one line. <b>Esc</b> = stop.</p>
         <table class="jobs lyr"><thead><tr><th>Start</th><th>End</th><th>Part</th><th>Line</th><th></th></tr></thead><tbody id="mLyrBody"></tbody></table>
+        <div class="stepnext"><button class="primary" data-next="4">Next: scenes <i data-icon="arrow-right"></i></button></div>
       </details>
 
       <!-- 4 SCENES -->
@@ -194,14 +241,15 @@
         </div>
         <div class="row wrap">
           <button id="mPlanAi" class="primary">🎬 Plan scenes (AI prompts)</button>
-          <button id="mPlanQuick">Plan (quick, no AI)</button>
+          <button id="mPlanQuick" class="adv">Plan (quick, no AI)</button>
           <button id="mImgAll">🖼 Make all pictures</button>
           <button id="mAnimAll">🎞 Animate all</button>
           <button id="mLipAll" title="Matches the mouth of the singing close-ups to the song (fal.ai for Flow/Veo clips, or Kling)">🎤 Lip-sync singing scenes</button>
-          <button id="mVocals" title="Suno: ⋯ → Get Stems → Vocals. Cleaner mouth match.">＋ Vocals stem (optional)</button>
+          <button id="mVocals" class="adv" title="Suno: ⋯ → Get Stems → Vocals. Cleaner mouth match.">＋ Vocals stem (optional)</button>
           <span id="mCost" class="muted small"></span>
         </div>
         <div id="mScenes" class="scenes"></div>
+        <div class="stepnext"><button class="primary" data-next="5">Next: edit &amp; export <i data-icon="arrow-right"></i></button></div>
       </details>
 
       <!-- 5 EDIT -->
@@ -213,7 +261,7 @@
           <fieldset><legend>Format</legend>
             <label>Videos <select id="rFormats"><option value="9:16,16:9">Portrait 9:16 + Landscape 16:9 (2 videos)</option><option value="9:16">Portrait 9:16 only (TikTok, Reels, Shorts)</option><option value="16:9">Landscape 16:9 only (YouTube)</option><option value="16:9,9:16">Landscape 16:9 + Portrait 9:16 (2 videos)</option><option value="1:1">Square 1:1 only</option></select></label>
             <label>Quality <select id="rHeight"><option value="1920">1080p</option><option value="1280">720p</option></select></label>
-            <label>FPS <select id="rFps"><option>30</option><option>24</option><option>60</option></select></label>
+            <label class="adv">FPS <select id="rFps"><option>30</option><option>24</option><option>60</option></select></label>
             <label>Color look <select id="rGrade"><option value="cinematic">Cinematic</option><option value="warm">Warm</option><option value="vivid">Vivid</option><option value="none">None</option></select></label>
             <label>Fade out at end (s) <input id="rFade" type="number" min="0" max="10" step="0.5" /></label>
           </fieldset>
@@ -226,7 +274,7 @@
             <label class="chk"><input id="rTitle" type="checkbox" /> Show song title at start</label>
             <label>Watermark <input id="rHandle" placeholder="@BambooZara" /></label>
           </fieldset>
-          <fieldset><legend>Cutting on the beat</legend>
+          <fieldset class="adv"><legend>Cutting on the beat</legend>
             <label>Verse: cut every <select id="rCutV"><option>2</option><option>4</option><option>8</option><option>16</option></select> beats</label>
             <label>Chorus: cut every <select id="rCutC"><option>1</option><option>2</option><option>4</option><option>8</option></select> beats</label>
             <label class="chk"><input id="rPunch" type="checkbox" /> Flash on chorus bar starts</label>
@@ -258,6 +306,7 @@
         <select id="eRes" title="Export size"><option value="">Project size</option><option value="2160">4K</option><option value="1080">1080p (16:9) / 1920 (9:16)</option><option value="720">720p</option></select>
         <button id="eExport" class="primary">⬆ Export MP4</button>
         <span id="eStatus" class="muted small grow"></span>
+        <button id="eKeys" class="ghost icon" title="Keyboard shortcuts (?)"><i data-icon="keyboard"></i></button>
         <button id="eDel" title="Delete this edit">🗑</button>
       </div>
       <div class="egrid">
@@ -345,7 +394,7 @@
 
     <!-- GROW -->
     <section id="tab-grow" class="panel">
-      <h1>🚀 Grow</h1>
+      <h1>Grow</h1>
       <p class="muted">Find what is trending, turn it into videos, package each video for every platform, plan the week and see what works. Nothing is posted from here: videos go to <b>Review &amp; Post</b> and wait for your OK.</p>
       <div class="subtabs" id="gSubs">
         <button data-sub="ideas" class="active">💡 Ideas &amp; trends</button><button data-sub="kit">📦 Post kit</button><button data-sub="comp">🎞 Compilation</button>
@@ -354,7 +403,7 @@
       <div class="row" id="gBusy" hidden><div class="prog grow"><div id="gBar"></div><span id="gStage"></span></div><button id="gStop">■ Stop</button></div>
 
       <div class="sub active" id="sub-ideas">
-        <fieldset><legend>1. What is hot right now (US / English)</legend>
+        <fieldset><legend>1. What is hot right now in your countries <span id="gMk" class="muted small"></span></legend>
           <div class="row wrap">
             <label class="chk"><input type="checkbox" id="gSrcYt" checked /> YouTube trending music</label>
             <label class="chk"><input type="checkbox" id="gSrcNiche" checked /> YouTube top videos for my niche (30 days)</label>
@@ -476,6 +525,7 @@
         <div id="stKpi" class="cards"></div>
         <div class="grid2"><fieldset><legend>What works best</legend><div id="stIns"></div></fieldset><fieldset><legend>Top videos (views per day)</legend><div id="stBars"></div></fieldset></div>
         <table class="jobs" id="stTable"></table>
+        <fieldset style="margin-top:14px"><legend><i data-icon="globe"></i>Your countries and ad rates</legend><div id="stMarkets"></div></fieldset>
         <p class="muted small">Numbers come from the YouTube Data API (public views, likes, comments) and your Facebook Page insights (views, watch time). Earnings are not available through these APIs: see YouTube Studio → Earn and Meta Business Suite → Monetization.</p>
       </div>
 
@@ -483,6 +533,7 @@
         <div class="row wrap"><label>Default brand for new projects <select id="bDefault"></select></label><button id="bNew">＋ New brand kit</button></div>
         <div id="bList" class="blist"></div>
         <fieldset id="bForm" hidden><legend>Brand kit</legend>
+          <div class="bwrap"><div>
           <input type="hidden" id="bId" />
           <div class="row wrap"><label>Name <input id="bName" placeholder="BambooZara" /></label><label>Watermark <input id="bHandle" placeholder="@BambooZara" /></label>
             <label>Lyrics <input type="color" id="bColor" value="#ffffff" /></label><label>Highlight <input type="color" id="bHi" value="#ffc83c" /></label></div>
@@ -495,13 +546,16 @@
           <label>Look of every video <textarea id="bStyle" rows="2" placeholder="misty jungle river, golden hour, bamboo, warm greens and amber"></textarea></label>
           <label>Hashtags always added <input id="bTags" placeholder="#BambooZara #jungle" /></label>
           <div class="row"><button class="primary" id="bSave">💾 Save brand kit</button><button id="bDel">🗑 Delete</button><button id="bCancel">Close</button></div>
+          </div>
+          <div class="bprev"><div class="bframe" id="bFrame"><img id="bPrevLogo" alt="" hidden /><div class="bcap" id="bPrevCap">Never alone in the <span>jungle</span></div><div class="bh" id="bPrevH"></div></div><span class="muted small">Live preview (9:16)</span></div>
+          </div>
         </fieldset>
       </div>
     </section>
 
     <section id="tab-review" class="panel">
       <h1>Review &amp; Post</h1>
-      <p class="muted">Nothing is posted until you click <b>Approve &amp; post</b> on a video. Connect your Page in Settings.</p>
+      <p class="muted">Nothing is posted until you click <b>Approve &amp; post</b> on a video. Each video is checked for monetization problems first. Connect your Page in Settings.</p>
       <div id="rvList"></div>
     </section>
 
@@ -518,21 +572,21 @@
           <div class="cin"><span id="cKeySt" class="muted small"></span><input id="cKey" type="password" placeholder="paste to set / replace" /></div><span class="cst"></span><button data-test="claude">Test</button></div>
         <div class="conn" data-conn="fal"><div><b>fal.ai (lip-sync)</b><span class="muted small">Makes the singer's mouth match the song on Flow / Veo / your own clips. fal.ai → Dashboard → Keys.</span></div>
           <div class="cin"><span id="falSt" class="muted small"></span><input id="falKey" type="password" placeholder="paste to set / replace" /></div><span class="cst"></span><button data-test="fal">Test</button></div>
-        <div class="conn" data-conn="kling"><div><b>Kling (optional)</b><span class="muted small">Only if you animate with Kling. Kling developer console → API keys.</span></div>
+        <div class="conn adv" data-conn="kling"><div><b>Kling (optional)</b><span class="muted small">Only if you animate with Kling. Kling developer console → API keys.</span></div>
           <div class="cin"><span id="kaSt" class="muted small"></span><input id="kAccess" type="password" placeholder="Access Key" /><span id="ksSt" class="muted small"></span><input id="kSecret" type="password" placeholder="Secret Key" /></div><span class="cst"></span><button data-test="kling">Test</button></div>
         <div class="conn" data-conn="facebook"><div><b>Facebook Page</b><span class="muted small">Posting after your approval in Review &amp; Post. Page ID and token are in the Facebook Page box below.</span></div>
           <div class="cin"><span id="fbSt2" class="muted small"></span></div><span class="cst"></span><button data-test="facebook">Test</button></div>
         <div class="conn" data-conn="youtube"><div><b>YouTube Data API</b><span class="muted small">Trends and your channel's numbers (read only). Google Cloud Console → enable "YouTube Data API v3" → Credentials → API key. Free quota 10,000/day.</span></div>
           <div class="cin"><span id="ytSt" class="muted small"></span><input id="ytKey" type="password" placeholder="paste to set / replace" /><input id="ytChan" placeholder="Channel ID (UC…), YouTube Studio → Settings → Channel → Advanced" /></div><span class="cst"></span><button data-test="youtube">Test</button></div>
         <div class="conn" data-conn="trends"><div><b>Google Trends</b><span class="muted small">Daily trending searches (public feed, no key).</span></div>
-          <div class="cin"><label class="small">Region <input id="gRegion" maxlength="2" style="width:60px" /></label></div><span class="cst"></span><button data-test="trends">Test</button></div>
+          <div class="cin"><span class="muted small">Uses your target countries (below).</span></div><span class="cst"></span><button data-test="trends">Test</button></div>
         <div class="conn" data-conn="tiktok"><div><b>TikTok</b><span class="muted small">No public API for trends or posting. Paste trends from TikTok Creative Center in Grow → Ideas; post with the files and text from Post kit.</span></div>
           <div class="cin"></div><span class="cst">✍ paste</span><span></span></div>
         <div class="conn" data-conn="suno"><div><b>Suno (songs)</b><span class="muted small">Suno has no official API, so the app never logs in to Suno (no ban risk). Make the song on suno.com and drop the MP3/WAV in Music Video step ②.</span></div>
           <div class="cin"></div><span class="cst">📁 files</span><span></span></div>
       </fieldset>
       <div class="grid2">
-        <fieldset><legend>AI for stories</legend>
+        <fieldset class="adv"><legend>AI for stories</legend>
           <label>Provider <select id="aiProv"><option value="gemini">Gemini (free key)</option><option value="claude">Claude (best stories)</option></select></label>
           <label>Gemini model <input id="aiGModel" /></label>
           <label>Claude model <input id="aiCModel" /></label>
@@ -540,10 +594,10 @@
         </fieldset>
         <fieldset><legend>Generation</legend>
           <label>Output folder <span class="row"><input id="outDir" /><button id="outPick">…</button></span></label>
-          <label>Run at the same time (1–4) <input id="conc" type="number" min="1" max="4" /></label>
-          <label>Attempts per prompt <input id="att" type="number" min="1" max="5" /></label>
-          <label>Pause between prompts (seconds) <span class="row"><input id="dMin" type="number" min="0" /> – <input id="dMax" type="number" min="0" /></span></label>
-          <label>Clip length in Flow (seconds) <input id="clipS" type="number" min="4" max="20" /></label>
+          <label class="adv">Run at the same time (1–4) <input id="conc" type="number" min="1" max="4" /></label>
+          <label class="adv">Attempts per prompt <input id="att" type="number" min="1" max="5" /></label>
+          <label class="adv">Pause between prompts (seconds) <span class="row"><input id="dMin" type="number" min="0" /> – <input id="dMax" type="number" min="0" /></span></label>
+          <label class="adv">Clip length in Flow (seconds) <input id="clipS" type="number" min="4" max="20" /></label>
           <label>License key <input id="lic" /></label>
         </fieldset>
       </div>
@@ -557,21 +611,21 @@
             <option value="kling">Kling (official API, your key)</option>
             <option value="kenburns">No AI video: slow zoom (free)</option></select></label>
           <label>Videos for new projects <select id="mvFormats"><option value="9:16,16:9">Portrait 9:16 + Landscape 16:9 (2 videos)</option><option value="9:16">Portrait 9:16 only (TikTok, Reels, Shorts)</option><option value="16:9">Landscape 16:9 only (YouTube)</option><option value="16:9,9:16">Landscape 16:9 + Portrait 9:16 (2 videos)</option><option value="1:1">Square 1:1 only</option></select></label>
-          <div class="row"><label>Clip length (s) <input id="mvClip" type="number" min="4" max="10" /></label>
+          <div class="row adv"><label>Clip length (s) <input id="mvClip" type="number" min="4" max="10" /></label>
             <label>Max scenes <input id="mvMax" type="number" min="1" max="80" /></label>
             <label>At the same time <input id="mvConc" type="number" min="1" max="4" /></label></div>
           <label class="chk"><input id="mvLip" type="checkbox" /> 🎤 Lip-sync: singing close-ups where the character sings with the song</label>
-          <div class="row"><label>Lip-sync with <select id="mvLipProv"><option value="auto">Auto (fal.ai for Flow/Veo clips, Kling for Kling clips)</option><option value="fal">fal.ai (any clip)</option><option value="kling">Kling (Kling clips only)</option></select></label>
+          <div class="row adv"><label>Lip-sync with <select id="mvLipProv"><option value="auto">Auto (fal.ai for Flow/Veo clips, Kling for Kling clips)</option><option value="fal">fal.ai (any clip)</option><option value="kling">Kling (Kling clips only)</option></select></label>
             <label class="grow">fal model <input id="mvFal" placeholder="fal-ai/sync-lipsync/v2" /></label></div>
-          <label>Kling model <input id="mvKModel" /></label>
-          <div class="row"><label>Kling mode <select id="mvKMode"><option value="std">Standard</option><option value="pro">Pro</option></select></label>
+          <label class="adv">Kling model <input id="mvKModel" /></label>
+          <div class="row adv"><label>Kling mode <select id="mvKMode"><option value="std">Standard</option><option value="pro">Pro</option></select></label>
             <label class="grow">Kling API address <input id="mvKUrl" /></label></div>
-          <label>Veo model <input id="mvVeo" /></label>
+          <label class="adv">Veo model <input id="mvVeo" /></label>
           <p class="muted small">Flow clips are 8 s. Only official APIs are used.</p>
         </fieldset>
         <fieldset><legend>Facebook Page</legend>
           <label>Page ID <input id="fbPage" /></label>
-          <label>Graph API version <input id="fbVer" placeholder="v24.0" /></label>
+          <label class="adv">Graph API version <input id="fbVer" placeholder="v24.0" /></label>
           <label>Page access token <span id="fbSt" class="muted small"></span><input id="fbToken" type="password" placeholder="paste to set / replace" /></label>
           <label class="chk"><input id="fbAi" type="checkbox" /> Add "Music and video made with AI" to captions</label>
           <div class="row"><button id="fbTest">Test connection</button><span id="fbMsg" class="small"></span></div>
@@ -579,16 +633,24 @@
         </fieldset>
       </div>
       <div class="grid2" style="margin-top:16px">
+        <fieldset id="mkFs"><legend><i data-icon="globe"></i>Target countries (high ad rates)</legend>
+          <p class="muted small">Trends, ideas, tags, translated titles, subtitles and posting times follow these countries. The first one you pick is the main market: posting times are in its time zone. Ad-rate tiers are a rough guide; real CPM depends on niche and season.</p>
+          <div class="mpresets" id="sMkPresets"></div>
+          <div class="mchips" id="sMarkets"></div>
+          <div id="sMkInfo" class="small muted"></div>
+          <div class="besttimes" id="sBest"></div>
+          <div class="row"><button id="sUseBest"><i data-icon="clock"></i>Use the best times</button></div>
+        </fieldset>
         <fieldset><legend>Grow</legend>
           <label>My niche (for trends and ideas) <input id="sNiche" /></label>
           <div class="row wrap"><label>Suno plan for new songs <select id="sSuno"><option value="pro">Pro</option><option value="premier">Premier</option><option value="free">Free</option><option value="other">Other</option></select></label>
             <label>Artist name (music release) <input id="sArtist" /></label></div>
-          <label>Subtitle languages (codes, comma) <input id="sLangs" placeholder="es, pt, fr" /></label>
-          <label>Post times, US Eastern (comma) <input id="sTimes" placeholder="12:00, 19:00" /></label>
+          <label>Subtitle languages (codes, comma) <input id="sLangs" placeholder="de, fr, es" /></label>
+          <label><span>Post times, <span id="sTz">main market</span> time (comma)</span><input id="sTimes" placeholder="12:00, 19:00" /></label>
           <p class="muted small">Suno: songs made on the free plan may not be used commercially. The plan is saved with each song and checked before posting.</p>
         </fieldset>
       </div>
-      <div class="row"><button id="saveSet" class="primary">Save</button><span id="setMsg" class="muted"></span></div>
+      <div class="row savebar"><button id="saveSet" class="primary lg"><i data-icon="check"></i>Save settings</button><span id="setMsg" class="muted"></span></div>
     </section>
 
     <!-- LOG -->

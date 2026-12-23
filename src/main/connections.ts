@@ -57,14 +57,14 @@ export async function testConnection(which: ConnectionId, d: { music: MusicServi
         const k = getSecret("youtube");
         if (!k) return { ok: false, message: "No YouTube Data API key. Google Cloud Console → enable \"YouTube Data API v3\" → Credentials → API key." };
         const base = process.env.FAS_YT_BASE;
-        const t = await youtubeTrending(k, s.grow.region, { youtubeBase: base });
+        const t = await youtubeTrending(k, s.grow.markets[0] ?? "US", { youtubeBase: base });
         if (!s.grow.youtubeChannelId) return { ok: true, message: `Key works (${t.length} trending videos). Add your channel ID below for your own stats.` };
         const ch = await youtubeStats(k, s.grow.youtubeChannelId, { base });
         return { ok: true, message: `Key works. Channel "${ch.channel.name}": ${ch.channel.followers.toLocaleString()} subscribers.` };
       }
       case "trends": {
-        const t = await googleTrends(s.grow.region, { trendsUrl: process.env.FAS_TRENDS_URL });
-        return { ok: t.length > 0, message: t.length ? `Google Trends works: ${t.length} trending searches in ${s.grow.region} now (e.g. "${t[0].title}").` : "Google Trends answered but had no trends." };
+        const t = await googleTrends(s.grow.markets[0] ?? "US", { trendsUrl: process.env.FAS_TRENDS_URL });
+        return { ok: t.length > 0, message: t.length ? `Google Trends works: ${t.length} trending searches in ${s.grow.markets[0] ?? "US"} now (e.g. "${t[0].title}").` : "Google Trends answered but had no trends." };
       }
       case "facebook": {
         const p = await d.music.fb().check();

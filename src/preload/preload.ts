@@ -13,6 +13,7 @@ export type EditView = EditProject & { canUndo?: boolean; canRedo?: boolean; dur
 
 const api = {
   info: () => ipcRenderer.invoke("app:info"),
+  latestRelease: (): Promise<{ version: string; url: string; notes: string } | null> => ipcRenderer.invoke("app:latest"),
   logs: (): Promise<LogLine[]> => ipcRenderer.invoke("logs:get"),
   onLog: (cb: (l: LogLine) => void) => ipcRenderer.on("log", (_e, l) => cb(l)),
 
@@ -133,6 +134,7 @@ const api = {
     refreshStats: (): Promise<StatsSnapshot> => ipcRenderer.invoke("grow:refreshStats"),
     stats: (): Promise<{ latest?: StatsSnapshot; insights: Insight[]; goals: { label: string; have: number; need: number }[]; gained: Record<string, number>; previousAt?: number; channels?: ChannelStat[] }> => ipcRenderer.invoke("grow:stats"),
     cancel: () => ipcRenderer.invoke("grow:cancel"),
+    bestTimes: (codes: string[], n = 2): Promise<{ time: string; score: number; label: string }[]> => ipcRenderer.invoke("grow:bestTimes", codes, n),
     pickVideos: (): Promise<string[]> => ipcRenderer.invoke("dialog:anyVideo"),
     onProgress: (cb: (p: { stage: string; done: number; total: number }) => void) => ipcRenderer.on("grow:progress", (_e, p) => cb(p)),
   },

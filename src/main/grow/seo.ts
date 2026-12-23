@@ -1,7 +1,9 @@
 // Post kit text: A/B titles, description, tags, hashtags, YouTube chapters, pinned comment and captions.
 // AI writes it when a key is set; otherwise a template fills it from the song. Platform limits are enforced here.
+import { marketLanguages, marketsOf } from "../../shared/markets";
+import { LANGUAGES } from "../../shared/grow";
 import { z } from "zod";
-import type { Chapter, PostPack } from "../../shared/grow";
+import type { Chapter, LocalizedText, PostPack } from "../../shared/grow";
 import type { LyricLine, SongPlan, SongSection } from "../../shared/music";
 import type { AiJson } from "./ai";
 
@@ -16,6 +18,7 @@ export interface PackInput {
   handle?: string;            // @page name for the pinned comment
   discloseAi: boolean;
   isShort?: boolean;          // Shorts / Reels: no chapters, #Shorts tag
+  markets?: string[];         // target countries (main first)
 }
 
 export const fmtTime = (t: number) => {
@@ -118,6 +121,7 @@ export async function buildPostPack(inp: PackInput, ai?: AiJson): Promise<PostPa
       lyric ? `LYRICS (start): ${lyric}` : "",
       `LENGTH: ${fmtTime(inp.duration)} ${inp.isShort ? "(a Short / Reel)" : "(full video)"}`,
       inp.handle ? `PAGE: ${inp.handle}` : "",
+      inp.markets?.length ? `TARGET MARKETS: ${marketsOf(inp.markets).map(m => m.name).join(", ")}. Write in English, and add 3-6 tags in the other languages of these markets (${marketLanguages(inp.markets).map(langName).join(", ") || "none"}).` : "",
     ].filter(Boolean).join("\n");
     const r = await ai(PackSchema, PACK_SYSTEM, user);
     return { ...fitPack(r, inp), madeWith: "ai" };
@@ -150,6 +154,30 @@ export function packText(p: PostPack): string {
     "PINNED COMMENT", p.pinnedComment, "",
     "FACEBOOK CAPTION", p.facebookCaption, "",
     "TIKTOK CAPTION", p.tiktokCaption, "",
+    ...(p.localized ?? []).flatMap(l => [`TITLE + DESCRIPTION IN ${l.name.toUpperCase()} (YouTube Studio → Translations → ${l.name})`, l.title, "", l.description, ""]),
     ...(p.warnings.length ? ["NOTES", ...p.warnings.map(w => `- ${w}`)] : []),
   ].join("\n");
+}
+
+const langName = (code: string) => LANGUAGES.find(l => l.code === code)?.name ?? code;
+
+export const LocalizeSchema = z.object({
+  items: z.array(z.object({
+    lang: z.string().describe("The language code, exactly as given."),
+    title: z.string().describe("The title in that language, under 100 characters, natural for local viewers."),
+    description: z.string().describe("The whole description in that language. Keep every line break, timestamp (0:00) and hashtag as they are."),
+  })),
+});
+export const LOCALIZE_SYSTEM = `You translate YouTube titles and descriptions for local viewers in other countries.
+Keep the meaning and the hook; use the words people in that country would search for. Keep timestamps, hashtags, @handles and line breaks unchanged.
+Never add claims, links or names that are not in the original.`;
+
+/** Title A + description in each language (YouTube Studio → Translations). One AI call; languages it skips are left out. */
+export async function localizePack(pack: Pick<PostPack, "titles" | "description">, langs: string[], ai: AiJson): Promise<LocalizedText[]> {
+  const want = [...new Set(langs)].filter(l => l && l !== "en").slice(0, 8);
+  if (!want.length) return [];
+  const r = await ai(LocalizeSchema, LOCALIZE_SYSTEM, `Languages: ${want.map(l => `${l} (${langName(l)})`).join(", ")}\n\nTITLE:\n${pack.titles[0]}\n\nDESCRIPTION:\n${pack.description}`);
+  return want.map(l => r.items.find(i => i.lang.toLowerCase() === l))
+    .filter((i): i is { lang: string; title: string; description: string } => !!i && !!i.title.trim())
+    .map(i => ({ lang: i.lang.toLowerCase(), name: langName(i.lang.toLowerCase()), title: [...i.title.trim()].slice(0, 100).join(""), description: i.description.trim().slice(0, 5000) }));
 }

@@ -4,6 +4,7 @@ import { openEdit } from "./editor";
 import type { Aspect, LyricLine, MusicProject, MusicRenderSettings, PostItem, Scene, SceneMedia } from "../shared/music";
 import type { SafetyReport } from "../shared/grow";
 import { projectFormats } from "../shared/music";
+import { AUDIO_EXT, IMAGE_EXT, ask, dropFiles, emptyState, icon, showError, toast } from "./ui";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -23,7 +24,7 @@ const media = (s: Scene, v: 0 | 1): SceneMedia => (v === 0 ? s : s.alt ?? { imag
 
 async function run<T>(label: string, fn: () => Promise<T>): Promise<T | undefined> {
   try { return await fn(); }
-  catch (e) { const m = errMsg(e); if (!/stopped|cancelled/i.test(m)) alert(`${label}: ${m}`); return undefined; }
+  catch (e) { showError(label, e); return undefined; }
 }
 
 // ------------------------------------------------------------ projects
@@ -55,7 +56,7 @@ $("mNew").onclick = async () => {
 };
 $("mFolder").onclick = () => cur && api.openPath(cur.dir);
 $("mDelete").onclick = async () => {
-  if (!cur || !confirm(`Delete "${cur.song?.title ?? cur.idea}" and all its files?`)) return;
+  if (!cur || !(await ask(`Delete "${cur.song?.title ?? cur.idea}"?`, "The project and all its files (pictures, clips, videos) are deleted from this computer.", { ok: "Delete", danger: true }))) return;
   await api.music.remove(cur.id); cur = null; await refreshList();
 };
 $("mStop").onclick = () => cur && api.music.cancel(cur.id);
@@ -79,10 +80,37 @@ api.music.onProject(p => {
 });
 
 function show() {
-  $("mEmpty").hidden = !!cur; $("mBody").hidden = !cur;
-  if (!cur) return;
+  $("mEmpty").hidden = !!cur; $("mBody").hidden = !cur; $("mStepper").hidden = !cur;
+  if (!cur) {
+    $("mEmpty").innerHTML = emptyState("music", "Make your first music video", "Write a song idea, make the song on Suno, drop the MP3 here and the app makes the pictures, animation, beat cuts and lyrics.",
+      `<button class="primary lg" data-new>${icon("plus")} New music video</button>`);
+    return;
+  }
   showSong(); showAudio(); showLyrics(); showScenes(); showRender(); showOutputs(); showSteps();
 }
+
+// ------------------------------------------------------------ step bar (wizard)
+function stepDone(p: MusicProject): boolean[] {
+  return [!!p.song, !!p.audio, !!p.lyrics?.length && p.lyrics.some(l => l.start > 0), p.scenes.length > 0 && p.scenes.every(s => s.clipStatus === "done"), !!p.outputs.full];
+}
+function drawStepper() {
+  if (!cur) return;
+  const done = stepDone(cur), open = [1, 2, 3, 4, 5].find(i => ($<HTMLDetailsElement>(`st${i}`)).open);
+  const next = done.findIndex(d => !d) + 1 || 5;
+  document.querySelectorAll<HTMLElement>("#mStepper li").forEach(li => {
+    const i = Number(li.dataset.st);
+    li.classList.toggle("done", done[i - 1]); li.classList.toggle("cur", i === (open ?? next));
+    li.querySelector(".n")!.innerHTML = done[i - 1] ? icon("check") : String(i);
+  });
+}
+function goStep(i: number) {
+  for (let k = 1; k <= 5; k++) ($<HTMLDetailsElement>(`st${k}`)).open = k === i;
+  drawStepper();
+  $(`st${i}`).scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("mStepper").addEventListener("click", e => { const li = (e.target as HTMLElement).closest<HTMLElement>("li[data-st]"); if (li) goStep(Number(li.dataset.st)); });
+document.querySelectorAll<HTMLElement>("[data-next]").forEach(b => b.addEventListener("click", () => goStep(Number(b.dataset.next))));
+for (let k = 1; k <= 5; k++) $(`st${k}`).addEventListener("toggle", drawStepper);
 
 function showSteps() {
   if (!cur) return;
@@ -94,6 +122,7 @@ function showSteps() {
   const count = (v: 0 | 1) => `${p.scenes.filter(s => media(s, v).imageStatus === "done").length} pictures · ${p.scenes.filter(s => media(s, v).clipStatus === "done").length} clips`;
   $("st4s").textContent = p.scenes.length ? `${p.scenes.length} scenes · ${f.length > 1 ? `${f[0]}: ${count(0)} · ${f[1]}: ${count(1)}` : count(0)} · ${p.shots.length} cuts` : "";
   $("st5s").textContent = p.outputs.full ? `✅ rendered${p.outputs.alt ? " (2 videos)" : ""}` : "";
+  drawStepper();
 }
 
 // ------------------------------------------------------------ ① song
@@ -121,7 +150,7 @@ inp("mStyle").addEventListener("input", updateLyricStats);
 api.music.sunoSteps().then(steps => ($("mSteps").innerHTML = steps.map(s => `<li>${esc(s)}</li>`).join("")));
 
 $("mWrite").onclick = () => cur && run("Write song", async () => {
-  if (!inp("mIdea").value.trim()) return alert("Write the song idea first.");
+  if (!inp("mIdea").value.trim()) { toast("Write the song idea first (what the song is about).", "warn"); inp("mIdea").focus(); return; }
   await api.music.writeSong(cur!.id, { idea: inp("mIdea").value, genre: inp("mGenre").value, mood: inp("mMood").value, vocal: inp("mVocal").value,
     targetMinutes: Number(inp("mMin").value) || 3.5, characterDna: inp("mDna").value || undefined });
   await refreshList(cur!.id);
@@ -176,14 +205,7 @@ $<HTMLCanvasElement>("mWave").onclick = e => {
 };
 const importAudio = (file: string) => cur && run("Song file", async () => { await api.music.importAudio(cur!.id, file); await refreshList(cur!.id); ($<HTMLDetailsElement>("st3")).open = true; });
 $("mPickAudio").onclick = async () => { const f = await api.pickAudio(); if (f) await importAudio(f); };
-const drop = $("mDrop");
-drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
-drop.addEventListener("dragleave", () => drop.classList.remove("over"));
-drop.addEventListener("drop", e => {
-  e.preventDefault(); drop.classList.remove("over");
-  const f = e.dataTransfer?.files[0];
-  if (f) void importAudio(api.pathForFile(f));
-});
+dropFiles($("mDrop"), AUDIO_EXT, p => void importAudio(p[0]), "a song file");
 $("mHalf").onclick = () => cur && run("Tempo", () => api.music.retempo(cur!.id, 0.5));
 $("mDouble").onclick = () => cur && run("Tempo", () => api.music.retempo(cur!.id, 2));
 
@@ -223,7 +245,7 @@ $("mLrcOut").onclick = () => cur && run("Export", () => api.music.exportLrc(cur!
 $("mSaveLyr").onclick = () => cur && run("Save", async () => { await api.music.setLyrics(cur!.id, lyr); flash("mSaveLyr"); });
 
 $("mTap").onclick = () => {
-  if (!cur?.audio || !lyr.length) return alert("Load the song and time the lyrics once (Spread evenly) before tap-syncing.");
+  if (!cur?.audio || !lyr.length) return void toast("Load the song and time the lyrics once (Spread evenly) before tap-syncing.", "warn");
   tapping = true; tapIdx = 0; $("mTapHelp").hidden = false;
   const a = $<HTMLAudioElement>("mAudio");
   a.currentTime = Math.max(0, lyr[0].start - 3); void a.play();
@@ -332,27 +354,28 @@ $("mScenes").addEventListener("change", async e => {
 });
 $("mScenes").addEventListener("mouseover", e => { const v = (e.target as HTMLElement).closest("video"); if (v) v.play().catch(() => undefined); });
 $("mScenes").addEventListener("mouseout", e => { const v = (e.target as HTMLElement).closest("video"); if (v) v.pause(); });
-$("mRefs").addEventListener("click", e => {
+$("mRefs").addEventListener("click", async e => {
   const img = (e.target as HTMLElement).closest<HTMLImageElement>("img[data-ref]");
-  if (img && cur && confirm("Remove this reference picture?")) void api.music.removeRef(cur.id, img.dataset.ref!);
+  if (img && cur && (await ask("Remove this reference picture?", "", { ok: "Remove", danger: true }))) void api.music.removeRef(cur.id, img.dataset.ref!);
 });
 $("mAddRef").onclick = async () => { const f = await api.pickImages(); if (f.length && cur) await run("Reference", () => api.music.addRefs(cur!.id, f)); };
+dropFiles($("mRefs").parentElement!, IMAGE_EXT, f => { if (cur) void run("Reference", () => api.music.addRefs(cur!.id, f.slice(0, 3))); }, "character pictures");
 $("mPlanAi").onclick = () => cur && run("Plan scenes", async () => {
-  if (cur!.scenes.some(s => s.image) && !confirm("Re-plan the scenes? Pictures stay only for scenes whose prompt does not change.")) return;
+  if (cur!.scenes.some(s => s.image) && !(await ask("Re-plan the scenes?", "Pictures stay only for scenes whose prompt does not change.", { ok: "Re-plan" }))) return;
   await api.music.plan(cur!.id, true);
 });
 $("mLipAll").onclick = () => cur && run("Lip-sync", async () => {
   const vs = projectFormats(cur!).map((_, i) => i as 0 | 1);
   const n = vs.reduce((a: number, v) => a + cur!.scenes.filter(s => s.sing && media(s, v).clip && media(s, v).lipsyncStatus !== "done").length, 0);
-  if (!n) { alert("No singing clips waiting. Animate the singing scenes first, or tick 🎤 sings on close-up scenes (turn on Lip-sync in Settings and re-plan)."); return; }
-  if (!confirm(`Lip-sync ${n} singing clip(s)? Each one is a paid lip-sync job (fal.ai, or Kling for Kling clips).`)) return;
+  if (!n) { toast("No singing clips waiting. Animate the singing scenes first, or tick 🎤 sings on close-up scenes (turn on Lip-sync in Settings and re-plan).", "warn"); return; }
+  if (!(await ask(`Lip-sync ${n} singing clip(s)?`, "Each one is a paid lip-sync job (fal.ai, or Kling for Kling clips).", { ok: "Lip-sync" }))) return;
   await api.music.lipSync(cur!.id);
 });
 $("mVocals").onclick = async () => { const f = await api.pickAudio(); if (f && cur) await run("Vocals", () => api.music.importVocals(cur!.id, f)); };
 for (const id of ["mFormats", "rFormats"]) $(id).addEventListener("change", () => cur && run("Videos", async () => {
   const f = ($<HTMLSelectElement>(id)).value.split(",") as Aspect[];
   const old = projectFormats(cur!);
-  if (f[0] !== old[0] && cur!.scenes.some(s => s.image) && !confirm(`Make ${f[0]} the main video? Pictures and clips made for ${old[0]} will ${f.includes(old[0]) ? "be kept for the second video" : "no longer be used"}.`)) { showScenes(); return; }
+  if (f[0] !== old[0] && cur!.scenes.some(s => s.image) && !(await ask(`Make ${f[0]} the main video?`, `Pictures and clips made for ${old[0]} will ${f.includes(old[0]) ? "be kept for the second video" : "no longer be used"}.`))) { showScenes(); return; }
   cur = await api.music.patch(cur!.id, { formats: f });
   view = 0; show();
 }));
@@ -362,7 +385,7 @@ $("mPlanQuick").onclick = () => cur && run("Plan scenes", () => api.music.plan(c
 $("mImgAll").onclick = () => cur && run("Pictures", async () => { await saveScenePrompts(); await api.music.images(cur!.id); });
 $("mAnimAll").onclick = () => cur && run("Animate", async () => {
   const est = await api.music.estimate(cur!.id);
-  if (!confirm(`Animate all scenes that have no clip yet?\n\n${est}`)) return;
+  if (!(await ask("Animate all scenes that have no clip yet?", est, { ok: "Animate" }))) return;
   await saveScenePrompts(); await api.music.animate(cur!.id);
 });
 
@@ -396,7 +419,7 @@ $("rDraft").onclick = () => cur && run("Preview", async () => { await saveRender
 $("rFinal").onclick = () => cur && run("Render", async () => {
   await saveRender();
   const missing = projectFormats(cur!).reduce((a: number, _, v) => a + cur!.scenes.filter(s => !media(s, v as 0 | 1).clip && !(v === 1 && s.clip)).length, 0);
-  if (missing && !confirm(`${missing} scene(s) have no animated clip: they will use a slow zoom on the picture. Render anyway?`)) return;
+  if (missing && !(await ask("Render anyway?", `${missing} scene(s) have no animated clip: they will use a slow zoom on the picture.`, { ok: "Render" }))) return;
   await api.music.render(cur!.id, "final");
 });
 function showOutputs() {
@@ -452,7 +475,7 @@ function renderPosts(items: PostItem[]) {
         `<div class="row"><button data-act="remove">🗑 Remove from list</button></div>`}
         ${i.status === "pending" || i.status === "failed" ? safetyHtml(reports[i.id]) : ""}
       </div>
-    </div>`).join("") || `<p class="muted">No videos waiting. Render a music video and click <b>Send to Review</b>.</p>`;
+    </div>`).join("") || emptyState("send", "Nothing to review yet", "Render a music video or export an edit and send it here. Each video waits for your OK and gets a monetization check first.", `<button data-go="music">${icon("music")} Go to Music Video</button>`);
 }
 async function savePostFields(card: HTMLElement) {
   const id = card.dataset.id!;
@@ -478,7 +501,7 @@ $("rvList").addEventListener("click", async e => {
   if (b.dataset.act === "approve") {
     await savePostFields(card);
     const when = card.querySelector<HTMLInputElement>('[data-f="scheduledAt"]')!.value;
-    if (!confirm(when ? `Schedule this video on your Facebook Page for ${new Date(when).toLocaleString()}?` : "Post this video on your Facebook Page now?")) return;
+    if (!(await ask(when ? "Schedule on Facebook?" : "Post on Facebook now?", when ? `This video will be published on your Facebook Page at ${new Date(when).toLocaleString()}.` : "This video will be posted on your Facebook Page now.", { ok: when ? "Schedule" : "Post now" }))) return;
     b.disabled = true;
     // the safety check runs first: a ⛔ blocks, ⚠ warnings need a second OK
     const r = await run("Facebook", () => api.posts.approve(id, false));
@@ -486,7 +509,7 @@ $("rvList").addEventListener("click", async e => {
       reports[id] = r.report;
       if (!r.posted) {
         const w = r.report.items.filter(i => i.level === "warn").map(i => `⚠ ${i.label}: ${i.detail}`).join("\n\n");
-        if (confirm(`Before posting, please read:\n\n${w}\n\nPost anyway?`)) { const r2 = await run("Facebook", () => api.posts.approve(id, true)); if (r2) reports[id] = r2.report; }
+        if (await ask("Before posting, please read", `${w}\n\nPost anyway?`, { ok: "Post anyway" })) { const r2 = await run("Facebook", () => api.posts.approve(id, true)); if (r2) reports[id] = r2.report; }
         renderPosts(await api.posts.list());
       }
     } else { reports = await api.posts.safetyAll(); renderPosts(await api.posts.list()); }
@@ -494,7 +517,7 @@ $("rvList").addEventListener("click", async e => {
   }
   if (b.dataset.act === "check") { b.disabled = true; await savePostFields(card); const r = await run("Check", () => api.posts.safety(id)); if (r) reports[id] = r; renderPosts(await api.posts.list()); }
   if (b.dataset.act === "reject") await api.posts.reject(id);
-  if (b.dataset.act === "remove" && confirm("Remove from the list? (the video file is kept)")) await api.posts.remove(id);
+  if (b.dataset.act === "remove" && (await ask("Remove from the list?", "The video file is kept.", { ok: "Remove" }))) await api.posts.remove(id);
 });
 api.posts.onChange(renderPosts);
 
@@ -502,7 +525,7 @@ api.posts.onChange(renderPosts);
 async function toEditor(v: 0 | 1) {
   if (!cur) return;
   await run("Open in editor", async () => {
-    if (!cur!.audio) { alert("Load the song first (step ②)."); return; }
+    if (!cur!.audio) { toast("Load the song first (step 2).", "warn"); return; }
     const e = await api.editor.fromMusic(cur!.id, v);
     await openEdit(e.id);
   });

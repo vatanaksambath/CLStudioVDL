@@ -1,3 +1,4 @@
+import { LATEST_API, RELEASES_URL } from "../shared/app";
 import fs from "node:fs";
 import path from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
@@ -12,7 +13,7 @@ import type { EditOp } from "./editor/ops";
 import { duration as timelineDuration } from "./editor/timeline";
 import type { ExportOptions } from "../shared/editor";
 import { lyricStats, SUNO_STEPS } from "./music/songwriter";
-import { suggestTimesET } from "./music/facebook";
+import { bestPostTimes, upcomingSlots } from "../shared/markets";
 import { JobQueue } from "./queue";
 import { FlowDriver } from "./flow/driver";
 import { loadSelectors } from "./flow/selectors";
@@ -22,6 +23,9 @@ import { TEMPLATES } from "./story/templates";
 import { machineId, verifyLicense } from "./license";
 import type { Job, LogLine, NewJob, SecretName, Settings, StoryRequest } from "../shared/types";
 import type { LyricLine, MusicProject, PostItem } from "../shared/music";
+
+// fonts for ffmpeg (lyrics, titles). In the installed app they are unpacked next to app.asar, because ffmpeg cannot read inside it.
+const FONTS_DIR = () => path.join(app.getAppPath().replace(/app\.asar$/, "app.asar.unpacked"), "assets", "fonts");
 
 let ui: BrowserWindow | null = null;
 let driver: FlowDriver;
@@ -53,7 +57,7 @@ async function runJob(job: Job, signal: AbortSignal): Promise<string> {
 function createUi(): void {
   ui = new BrowserWindow({
     width: 1220, height: 820, minWidth: 980, minHeight: 640, title: "CLStudioVDL",
-    backgroundColor: "#0f1115",
+    backgroundColor: "#0b0d12", icon: path.join(__dirname, "..", "build", "icon.png"),   // window icon (Windows / Linux)
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true },
   });
   void ui.loadFile(path.join(__dirname, "renderer", "index.html"));
@@ -87,6 +91,17 @@ function registerIpc(): void {
   });
   ipcMain.handle("shell:open", (_e, p: string) => shell.openPath(p));
   ipcMain.handle("shell:show", (_e, p: string) => shell.showItemInFolder(p));
+  // newest release on GitHub (for "a new version is available"); null when offline or none yet
+  ipcMain.handle("app:latest", async () => {
+    const url = process.env.FAS_UPDATE_URL ?? LATEST_API;
+    if (!url) return null;
+    try {
+      const r = await fetch(url, { headers: { Accept: "application/vnd.github+json", "User-Agent": "CLStudioVDL-app" }, signal: AbortSignal.timeout(8000) });
+      if (!r.ok) return null;
+      const j = await r.json() as { tag_name?: string; html_url?: string; body?: string };
+      return j.tag_name ? { version: j.tag_name.replace(/^v/, ""), url: j.html_url ?? RELEASES_URL, notes: (j.body ?? "").slice(0, 3000) } : null;
+    } catch { return null; }
+  });
   ipcMain.handle("shell:external", (_e, url: string) => {
     if (!/^https:\/\//.test(url)) throw new Error("Only https links can be opened.");
     return shell.openExternal(url);
@@ -193,7 +208,8 @@ function registerIpc(): void {
   ipcMain.handle("posts:reject", (_e, id: string) => music.rejectPost(id));
   ipcMain.handle("posts:remove", (_e, id: string) => music.removePost(id));
   ipcMain.handle("fb:check", () => music.fb().check());
-  ipcMain.handle("fb:times", () => suggestTimesET());
+  ipcMain.handle("fb:times", () => { const g = getSettings().grow; return upcomingSlots(g.markets, g.postTimes); });
+  ipcMain.handle("grow:bestTimes", (_e, codes: string[], n: number) => bestPostTimes(codes, n));
 
   // ---------- grow ----------
   ipcMain.handle("grow:trends", (_e, o: { youtube: boolean; niche: boolean; google: boolean; manual?: string }) => grow.trends(o));
@@ -238,11 +254,11 @@ app.whenReady().then(async () => {
   music = new MusicService({
     settings: getSettings, keys: getApiKeys, secret: getSecret,
     flow: () => ({ generate: (prompt, o) => driver.generate(prompt, o), download: (url, dest) => driver.download(url, dest) }),
-    fontsDir: path.join(app.getAppPath(), "assets", "fonts"),
+    fontsDir: FONTS_DIR(),
     dataDir: app.getPath("userData"),
     log, emit: (ch, data) => ui?.webContents.send(ch, data),
   });
-  editor = new EditorService({ settings: getSettings, keys: getApiKeys, fontsDir: path.join(app.getAppPath(), "assets", "fonts"), log,
+  editor = new EditorService({ settings: getSettings, keys: getApiKeys, fontsDir: FONTS_DIR(), log,
     emit: (ch, data) => ui?.webContents.send(ch, data) });
   assistant = new EditAssistant({
     editor,
@@ -256,7 +272,7 @@ app.whenReady().then(async () => {
   });
   grow = new GrowService({
     settings: getSettings, keys: getApiKeys, secret: getSecret, music, editor,
-    dataDir: app.getPath("userData"), fontsDir: path.join(app.getAppPath(), "assets", "fonts"), log,
+    dataDir: app.getPath("userData"), fontsDir: FONTS_DIR(), log,
     emit: (ch, data) => ui?.webContents.send(ch, data),
     // test-only endpoints (the UI test runs local fake servers); unset in normal use
     youtubeBase: process.env.FAS_YT_BASE, trendsUrl: process.env.FAS_TRENDS_URL, graphBase: process.env.FAS_GRAPH_BASE,

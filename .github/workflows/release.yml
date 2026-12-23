@@ -1,0 +1,65 @@
+name: release
+
+# Publishes a GitHub Release: the portable Windows app, the zip and the user guide PDF,
+# with "what's new" from CHANGELOG.md.
+# Start it by pushing a version tag:  git tag v1.0.0 && git push origin v1.0.0
+# or from the Actions tab (Run workflow), which releases the version in package.json.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Version and release notes
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the version in package.json ($v)"; exit 1
+          fi
+          node scripts/release-notes.mjs "v$v" > release-notes.md
+      - name: Build the portable app and the zip
+        run: npm run dist:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"   # unsigned until we buy a code-signing certificate
+      - name: User guide PDF
+        run: npm run guide:pdf
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: CLStudioVDL ${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          body_path: release-notes.md
+          make_latest: true
+          fail_on_unmatched_files: true
+          files: |
+            release/CLStudioVDL-${{ env.VERSION }}-portable.exe
+            release/CLStudioVDL-${{ env.VERSION }}-win-x64.zip
+            release/CLStudioVDL-User-Guide.pdf

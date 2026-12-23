@@ -6,6 +6,8 @@ import { LANGUAGES } from "../shared/grow";
 import type { MusicProject } from "../shared/music";
 import { projectFormats } from "../shared/music";
 import { openMusic } from "./music";
+import { CPM_LABEL, clock, marketLanguages, marketsOf, zonedTime } from "../shared/markets";
+import { IMAGE_EXT, VIDEO_EXT, ask, dropFiles, emptyState, icon, showError, toast } from "./ui";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -15,12 +17,13 @@ const errMsg = (e: unknown) => (e as Error).message.replace(/^Error invoking rem
 const fileUrl = (p?: string) => (p ? "file:///" + encodeURI(p.replace(/\\/g, "/").replace(/^\//, "")).replace(/#/g, "%23") + `?v=${Date.now() % 1e7}` : "");
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const fmtNum = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(Math.round(n)));
-const ET = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
-const ETT = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+const mainTz = () => marketsOf(settings.grow.markets)[0]?.tz ?? "America/New_York";
+const mainCity = () => marketsOf(settings.grow.markets)[0]?.city ?? "New York";
+const dayIn = (t: string) => new Intl.DateTimeFormat("en-US", { timeZone: mainTz(), weekday: "short", month: "short", day: "numeric" }).format(new Date(t));
 
 async function run<T>(label: string, fn: () => Promise<T>): Promise<T | undefined> {
   try { return await fn(); }
-  catch (e) { const m = errMsg(e); if (!/stopped|cancelled|aborted/i.test(m)) alert(`${label}: ${m}`); return undefined; }
+  catch (e) { showError(label, e); return undefined; }
 }
 async function withBtn<T>(b: HTMLButtonElement, label: string, fn: () => Promise<T>) {
   const t = b.textContent; b.disabled = true; b.textContent = "⏳ " + (t ?? "").replace(/^\S+\s/, "");
@@ -77,7 +80,9 @@ $("gFind").onclick = () => withBtn($<HTMLButtonElement>("gFind"), "Trends", asyn
   $("gTrendMsg").innerHTML = `${r.items.length} trends found.` + r.errors.map(e => `<div class="err">⚠ ${esc(e)}</div>`).join("");
   $("gKw").innerHTML = r.keywords.length ? `<span class="muted small">Hot words:</span>` + r.keywords.slice(0, 16).map(k => `<span class="chip">${esc(k.word)}<b>${Math.round(k.score)}</b></span>`).join("") : "";
   $("gTrends").innerHTML = r.items.slice(0, 60).map(t => `<div class="trow"><span class="src ${t.source}">${t.source === "manual" ? "tiktok" : t.source}</span><span class="score">${Math.round(t.score)}</span>
-    <span>${t.url ? `<a href="#" data-url="${esc(t.url)}">${esc(t.title)}</a>` : esc(t.title)}${t.detail ? ` <span class="muted small">· ${esc(t.detail)}</span>` : ""}</span></div>`).join("");
+    <span>${t.url ? `<a href="#" data-url="${esc(t.url)}">${esc(t.title)}</a>` : esc(t.title)}${t.detail ? ` <span class="muted small">· ${esc(t.detail)}</span>` : ""}</span>
+    <span class="mk" title="Trending in">${(t.markets ?? []).join(" · ")}</span></div>`).join("")
+    || emptyState("search", "No trends found", "Tick at least one source, add a YouTube key in Settings, or paste TikTok trends above.");
 });
 $("gTrends").addEventListener("click", e => { const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[data-url]"); if (a) { e.preventDefault(); void api.openUrl(a.dataset.url!); } });
 $("gIdeas").onclick = () => withBtn($<HTMLButtonElement>("gIdeas"), "Ideas", async () => {
@@ -175,6 +180,7 @@ $("kFile").onclick = async () => {
   extraFiles = [...new Set([...extraFiles, ...f])];
   await loadSources(`f:${f[0]}`);
 };
+dropFiles($("sub-kit"), VIDEO_EXT, async f => { extraFiles = [...new Set([...extraFiles, ...f])]; await loadSources(`f:${f[0]}`); toast("Video added to the post kit.", "ok", { ms: 2500 }); }, "a video");
 window.addEventListener("grow-kit", async e => {
   document.querySelector<HTMLButtonElement>('.tab[data-tab="grow"]')!.click();
   showSub("kit");
@@ -195,6 +201,8 @@ function packHtml(p: PostPack & { file: string }) {
     ${field("kPin", "Pinned comment", p.pinnedComment)}
     ${field("kFb", "Facebook caption", p.facebookCaption, 4)}
     ${field("kTt", "TikTok / Instagram caption", p.tiktokCaption, 3)}
+    ${(p.localized ?? []).map((l, i) => `<div class="loc"><h4>${icon("languages")} ${esc(l.name)} <span class="muted small">YouTube Studio → Video → Translations → ${esc(l.name)}</span></h4>
+      ${field(`kLT${i}`, "Title", l.title)}${field(`kLD${i}`, "Description", l.description, 4)}</div>`).join("")}
     <div class="muted small">${p.madeWith === "ai" ? "Written by AI" : "Made from templates (add a Gemini or Claude key for AI)"} · saved to ${esc(p.file)}</div></div>`;
 }
 let packFile = "";
@@ -209,8 +217,8 @@ $("kPackShow").onclick = () => packFile && api.showItem(packFile);
 // 3. thumbnails
 $("kThumbs").onclick = async () => {
   const sizes = [...(inp("kThYt").checked ? ["youtube" as const] : []), ...(inp("kThCover").checked ? ["cover" as const] : [])];
-  if (!sizes.length) return alert("Tick at least one size.");
-  if (inp("kThAi").checked && !confirm("Make a new AI picture with Nano Banana Pro? This uses your Gemini key and costs money (about $0.13 per picture).")) return;
+  if (!sizes.length) return void toast("Tick at least one size.", "warn");
+  if (inp("kThAi").checked && !(await ask("Make a new AI picture?", "Nano Banana Pro uses your Gemini key and costs money (about $0.13 per picture).", { ok: "Make it" }))) return;
   await withBtn($<HTMLButtonElement>("kThumbs"), "Thumbnails", async () => {
     const files = await api.grow.thumbnails(need(), { text: inp("kThText").value, sizes, variants: Number($<HTMLSelectElement>("kThN").value), aiPicture: inp("kThAi").checked });
     $("kThumbOut").innerHTML = files.map(f => `<figure><img src="${fileUrl(f)}" data-show="${esc(f)}" title="Show file" /><span class="small muted">${esc(f.split(/[\\/]/).pop())}</span></figure>`).join("");
@@ -274,7 +282,7 @@ $("kLicSave").onclick = async () => {
 // 6. brand on a project
 $("kBrandApply").onclick = async () => {
   const p = curProject(), id = $<HTMLSelectElement>("kBrand").value;
-  if (!p || !id) return alert("Choose a brand kit (make one in 🎨 Brand kits).");
+  if (!p || !id) return void toast("Choose a brand kit first (make one in Grow → Brand kits).", "warn");
   const np = await run("Brand", () => api.grow.applyBrand(p.id, id));
   if (np) { projects.set(np.id, np); $("kBrandSt").textContent = "✅ Brand applied: character, look, colors, watermark and hashtags. New pictures and renders use it."; }
 };
@@ -331,6 +339,10 @@ $("cAdd").onclick = async () => {
   for (const file of f) compItems.push({ file, title: file.split(/[\\/]/).pop()!.replace(/\.\w+$/, "").replace(/[_-]+/g, " "), shape: "file", on: true });
   renderComp();
 };
+dropFiles($("sub-comp"), VIDEO_EXT, f => {
+  for (const file of f) compItems.push({ file, title: file.split(/[\\/]/).pop()!.replace(/\.\w+$/, "").replace(/[_-]+/g, " "), shape: "file", on: true });
+  renderComp();
+}, "videos");
 $("cMake").onclick = () => withBtn($<HTMLButtonElement>("cMake"), "Compilation", async () => {
   const items = compItems.filter(c => c.on).map(c => ({ file: c.file, title: c.title }));
   const r = await api.grow.compile({ title: inp("cTitle").value.trim() || "Playlist", items, aspect: $<HTMLSelectElement>("cAspect").value as "16:9", fade: Number(inp("cFade").value),
@@ -343,19 +355,25 @@ $("cMake").onclick = () => withBtn($<HTMLButtonElement>("cMake"), "Compilation",
 
 // ------------------------------------------------------------ 8. calendar
 let cal: CalendarItem[] = [];
+// the same post time in up to 2 other countries with a different clock ("6:00 PM London · 7:00 PM Berlin")
+function otherTimes(when: string) {
+  const seen = new Set([clock(when, mainTz())]), out: string[] = [];
+  for (const m of marketsOf(settings.grow.markets).slice(1)) { const c = clock(when, m.tz); if (!seen.has(c) && out.length < 2) { seen.add(c); out.push(`${c} ${esc(m.city)}`); } }
+  return out.join(" · ");
+}
 async function loadCal(items?: CalendarItem[]) {
   cal = items ?? await api.grow.calendar();
   if (!inp("calStart").value) inp("calStart").value = new Date(Date.now() + 86400_000).toISOString().slice(0, 10);
-  $("calTimes").textContent = `Times (US Eastern): ${settings.grow.postTimes.join(", ")}. Change in Settings → Grow.`;
+  $("calTimes").textContent = `Times (${mainCity()}): ${settings.grow.postTimes.join(", ")}, the best hours for ${settings.grow.markets.join(", ")}. Change in Settings → Target countries.`;
   const days = new Map<string, CalendarItem[]>();
-  for (const c of cal) { const d = ET.format(new Date(c.when)); days.set(d, [...(days.get(d) ?? []), c]); }
+  for (const c of cal) { const d = dayIn(c.when); days.set(d, [...(days.get(d) ?? []), c]); }
   $("calList").innerHTML = [...days].map(([d, rows]) => `<div class="calday"><h3>${esc(d)}</h3>${rows.map(c => `<div class="calrow" data-id="${c.id}">
     <input type="checkbox" class="calPick" ${["idea", "making", "ready"].includes(c.status) ? "checked" : ""} />
-    <span class="mono">${ETT.format(new Date(c.when))} ET</span><span>${esc(c.platform)}</span>
+    <span class="tm">${clock(c.when, mainTz())} ${esc(mainCity())}<span class="lt">${otherTimes(c.when)}</span></span><span>${esc(c.platform)}</span>
     <span>${esc(c.title)}${c.note ? ` <span class="muted small">· ${esc(c.note)}</span>` : ""}</span>
     <span class="st ${c.status}">${c.status}</span>
     <span>${c.musicId ? `<button data-open="${esc(c.musicId)}">Open</button>` : ""}${c.status !== "skipped" ? `<button data-skip>Skip</button>` : ""}<button data-del>🗑</button></span></div>`).join("")}</div>`).join("")
-    || `<p class="muted">Nothing planned. Plan a week above.</p>`;
+    || emptyState("calendar", "Nothing planned yet", `Pick ideas and press Plan: videos are spread over the week at the best times for your countries (${esc(settings.grow.markets.join(", "))}).`);
 }
 $("calPlan").onclick = () => withBtn($<HTMLButtonElement>("calPlan"), "Plan", async () => {
   const lines = inp("calIdeas").value.split("\n").map(s => s.trim()).filter(Boolean);
@@ -380,10 +398,10 @@ $("calSongs").onclick = () => withBtn($<HTMLButtonElement>("calSongs"), "Songs",
   $("calMsg").textContent = "✅ Music projects made. Next: make each song on suno.com with the lyrics and style from Music Video step ①, then drop the MP3 in step ②.";
 });
 $("calVideos").onclick = async () => {
-  const ids = picked(); if (!ids.length) return alert("Tick some rows.");
+  const ids = picked(); if (!ids.length) return void toast("Tick some rows first.", "warn");
   const s = settings.music;
   const paid = s.videoProvider === "veo" || s.videoProvider === "kling" || s.imageModel !== "none";
-  if (!confirm(`Make the videos for ${ids.length} row(s)?\n\nThis makes pictures (${s.imageModel}) and clips (${s.videoProvider})${paid ? ", which use your paid AI credits/accounts" : ""}, then renders. Songs must already be loaded (step ②). It can take a long time.`)) return;
+  if (!(await ask(`Make the videos for ${ids.length} row(s)?`, `This makes pictures (${s.imageModel}) and clips (${s.videoProvider})${paid ? ", which use your paid AI credits/accounts" : ""}, then renders. Songs must already be loaded (step 2). It can take a long time.`, { ok: "Make the videos" }))) return;
   await withBtn($<HTMLButtonElement>("calVideos"), "Videos", async () => loadCal(await api.grow.calVideos(ids)));
 };
 $("calReview").onclick = () => withBtn($<HTMLButtonElement>("calReview"), "Review", async () => {
@@ -394,6 +412,7 @@ $("calReview").onclick = () => withBtn($<HTMLButtonElement>("calReview"), "Revie
 
 // ------------------------------------------------------------ 9. analytics
 async function loadStats(fresh = false) {
+  marketGuide();
   const v = fresh ? (await api.grow.refreshStats(), await api.grow.stats()) : await api.grow.stats();
   const l = v.latest;
   $("stWhen").textContent = l ? `Updated ${new Date(l.at).toLocaleString()}${v.previousAt ? ` · gains since ${new Date(v.previousAt).toLocaleString()}` : ""}` : "Not loaded yet.";
@@ -418,6 +437,16 @@ async function loadStats(fresh = false) {
       <td>${r.views.toLocaleString()}</td><td>${v.gained[`${r.platform}:${r.id}`] !== undefined ? "+" + v.gained[`${r.platform}:${r.id}`].toLocaleString() : ""}</td>
       <td>${r.likes ?? ""}</td><td>${r.avgViewSec ? `${Math.round(r.avgViewSec)} s` : ""}</td></tr>`).join("");
 }
+function marketGuide() {
+  const ms = marketsOf(settings.grow.markets);
+  $("stMarkets").innerHTML = `<table class="jobs mtable"><tr><th>Country</th><th>Ad rates (estimate)</th><th>Languages</th><th>Your post times there</th></tr>
+    ${ms.map(m => `<tr><td><b>${m.code}</b> ${esc(m.name)}</td><td><span class="tier ${m.cpm}">${CPM_LABEL[m.cpm]}</span></td><td>${m.langs.map(l => esc(LANGUAGES.find(x => x.code === l)?.name ?? "English")).join(", ")}</td>
+      <td class="mono">${settings.grow.postTimes.map(t => { const [h, mi] = t.split(":").map(Number); return clock(zonedTime(new Date(), 0, h, mi, mainTz()), m.tz); }).join(", ")}</td></tr>`).join("")}</table>
+    <div class="hint">${icon("info")}<span>Views and earnings <b>per country</b> are only in your own dashboards (the API keys here cannot read them): YouTube Studio → Analytics → Audience → Top geographies, and Revenue → by country. Facebook: Professional dashboard → Insights → Audience → Top countries. Ad-rate tiers are a rough guide from public advertiser reports; real CPM depends on niche, season and platform.</span></div>
+    <div class="row"><button data-url2="https://studio.youtube.com/">${icon("chart")} Open YouTube Studio</button><button data-url2="https://business.facebook.com/latest/insights/">${icon("chart")} Open Meta insights</button></div>
+    ${marketLanguages(settings.grow.markets).length ? `<p class="muted small">Tip: add subtitles (${marketLanguages(settings.grow.markets).map(l => esc(LANGUAGES.find(x => x.code === l)?.name ?? l)).join(", ")}) and translated titles from Post kit, so viewers in these countries find and watch your videos.</p>` : ""}`;
+}
+$("stMarkets").addEventListener("click", e => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-url2]"); if (b) void api.openUrl(b.dataset.url2!); });
 $("stRefresh").onclick = () => withBtn($<HTMLButtonElement>("stRefresh"), "Analytics", () => loadStats(true));
 $("stTable").addEventListener("click", e => { const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[data-url]"); if (a) { e.preventDefault(); void api.openUrl(a.dataset.url!); } });
 
@@ -435,7 +464,8 @@ async function loadBrands() {
   $("bList").innerHTML = brands.map(b => `<div class="bcard" data-id="${b.id}">${b.logo ? `<img src="${fileUrl(b.logo)}" />` : `<div class="ph" style="width:56px">🎨</div>`}
     <div><b>${esc(b.name)}</b> <span class="muted small">${esc(b.handle)}</span>
       <div class="small muted">${b.characters.map(c => esc(c.name)).join(", ") || "no character"} · ${b.intro ? "intro ✓" : "no intro"} · ${b.outro ? "outro ✓" : "no outro"}</div>
-      <div class="row" style="margin:4px 0"><button data-edit>Edit</button></div></div></div>`).join("") || `<p class="muted">No brand kits yet. A brand kit keeps your character, look, colors, logo and intro/outro the same in every video.</p>`;
+      <div class="row" style="margin:4px 0"><button data-edit>Edit</button></div></div></div>`).join("") || `<div style="grid-column:1/-1">${emptyState("palette", "No brand kits yet", "A brand kit keeps your character, look, colors, logo and intro/outro the same in every video.", `<button class="primary" id="bNew2">${icon("plus")} New brand kit</button>`)}</div>`;
+  document.getElementById("bNew2")?.addEventListener("click", () => openForm());
 }
 function openForm(b?: BrandKit) {
   $("bForm").hidden = false;
@@ -451,7 +481,24 @@ function openForm(b?: BrandKit) {
 function showFiles() {
   $("bLogoN").textContent = base(form.logo) || "none"; $("bIntroN").textContent = base(form.intro) || "none"; $("bOutroN").textContent = base(form.outro) || "none";
   $("bRefsN").textContent = form.refs.map(base).join(", ") || "none";
+  brandPreview();
 }
+// live 9:16 preview of the brand kit (logo place/size, watermark, lyric colors)
+function brandPreview() {
+  const img = $<HTMLImageElement>("bPrevLogo"), size = Math.min(30, Math.max(5, Number(inp("bSize").value) || 12)), pos = $<HTMLSelectElement>("bPos").value;
+  img.hidden = !form.logo;
+  if (form.logo) { img.src = fileUrl(form.logo); img.style.width = `${size}%`; img.style.top = pos.startsWith("t") ? "4%" : ""; img.style.bottom = pos.startsWith("b") ? "4%" : ""; img.style.left = pos.endsWith("l") ? "4%" : ""; img.style.right = pos.endsWith("r") ? "4%" : ""; }
+  $("bPrevH").textContent = inp("bHandle").value;
+  $("bPrevCap").style.color = inp("bColor").value;
+  ($("bPrevCap").querySelector("span") as HTMLElement).style.color = inp("bHi").value;
+}
+for (const id of ["bSize", "bPos", "bHandle", "bColor", "bHi"]) $(id).addEventListener("input", brandPreview);
+dropFiles($("bLogo").parentElement!, [...IMAGE_EXT, ...VIDEO_EXT], f => {
+  const pic = f.find(x => IMAGE_EXT.includes(x.split(".").pop()!.toLowerCase())), vid = f.find(x => VIDEO_EXT.includes(x.split(".").pop()!.toLowerCase()));
+  if (pic) form.logo = pic;
+  if (vid) { if (!form.intro) form.intro = vid; else form.outro = vid; }
+  showFiles();
+}, "a logo picture or an intro/outro video");
 $("bNew").onclick = () => openForm();
 $("bCancel").onclick = () => ($("bForm").hidden = true);
 $("bList").addEventListener("click", e => { const card = (e.target as HTMLElement).closest<HTMLElement>(".bcard"); if (card && (e.target as HTMLElement).matches("button[data-edit]")) openForm(brands.find(b => b.id === card.dataset.id)); });
@@ -471,7 +518,7 @@ $("bSave").onclick = () => withBtn($<HTMLButtonElement>("bSave"), "Brand kit", a
 });
 $("bDel").onclick = async () => {
   const id = inp("bId").value;
-  if (!id || !confirm("Delete this brand kit? (videos already made keep their look)")) return;
+  if (!id || !(await ask("Delete this brand kit?", "Videos already made keep their look.", { ok: "Delete", danger: true }))) return;
   await api.grow.removeBrand(id);
   if (settings.grow.defaultBrand === id) await saveGrow({ defaultBrand: "" });
   $("bForm").hidden = true; await loadBrands();
@@ -482,12 +529,14 @@ $("bDefault").addEventListener("change", () => saveGrow({ defaultBrand: $<HTMLSe
 export async function initGrow() {
   settings = await api.getSettings();
   inp("gNiche").value = settings.grow.niche;
+  $("gMk").textContent = `(${settings.grow.markets.join(", ")})`;
   inp("kRelDate").value = new Date(Date.now() + 21 * 86400_000).toISOString().slice(0, 10);
   renderLangs();
   window.addEventListener("settings-saved", async () => { settings = await api.getSettings(); inp("gNiche").value = settings.grow.niche; renderLangs(); });
   document.querySelector<HTMLButtonElement>('.tab[data-tab="grow"]')!.addEventListener("click", async () => {
     settings = await api.getSettings();
     if (document.activeElement !== inp("gNiche")) inp("gNiche").value = settings.grow.niche;
+    $("gMk").textContent = `(${settings.grow.markets.join(", ")})`;
     const a = document.querySelector<HTMLButtonElement>("#gSubs button.active"); if (a) showSub(a.dataset.sub!);
   });
   await loadBrands();
