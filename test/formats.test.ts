@@ -9,6 +9,7 @@ import { FalLipSync } from "../src/main/music/lipsync.ts";
 import { DEFAULT_GEN, DEFAULT_RENDER, projectFormats } from "../src/shared/music.ts";
 import type { Settings } from "../src/shared/types.ts";
 import { DEFAULT_GROW } from "../src/shared/grow.ts";
+import { DEFAULT_STUDIO } from "../src/shared/studio.ts";
 
 function service() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "fas-fmt Zara's វីដេអូ-"));
@@ -20,6 +21,7 @@ function service() {
     musicRender: { ...DEFAULT_RENDER },
     facebook: { pageId: "", graphVersion: "v24.0", discloseAi: true, hasToken: false },
     grow: { ...DEFAULT_GROW, hasYoutubeKey: false },
+    studio: { ...DEFAULT_STUDIO, hasTikhubKey: false, hasDtkKey: false },
   };
   return { root, settings, svc: new MusicService({ settings: () => settings, keys: () => ({}), secret: () => undefined, fontsDir: "", dataDir: root, log: () => {}, emit: () => {} }) };
 }

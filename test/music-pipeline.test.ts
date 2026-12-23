@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import { DEFAULT_GEN, DEFAULT_RENDER } from "../src/shared/music.ts";
 import type { Settings } from "../src/shared/types.ts";
 import { DEFAULT_GROW } from "../src/shared/grow.ts";
+import { DEFAULT_STUDIO } from "../src/shared/studio.ts";
 import { probe } from "../src/main/editor/media.ts";
 
 const RATE = 22050;
@@ -48,6 +49,7 @@ test("full pipeline renders a music video with lyrics and posts only after appro
     musicRender: { ...DEFAULT_RENDER, height: 640, handle: "@BambooZara" },
     facebook: { pageId: "123", graphVersion: "v24.0", discloseAi: true, hasToken: true },
     grow: { ...DEFAULT_GROW, hasYoutubeKey: false },
+    studio: { ...DEFAULT_STUDIO, hasTikhubKey: false, hasDtkKey: false },
   };
   const events: string[] = [];
   const fbCalls: string[] = [];

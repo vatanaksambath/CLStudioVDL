@@ -7,8 +7,10 @@ import type { SecretName, Settings } from "../shared/types";
 import { DEFAULT_GEN, DEFAULT_RENDER } from "../shared/music";
 import { DEFAULT_GROW } from "../shared/grow";
 import { market } from "../shared/markets";
+import { DEFAULT_STUDIO, SOURCE_PLATFORMS, type StudioSettings } from "../shared/studio";
 
-type Stored = Omit<Settings, "ai" | "music" | "facebook" | "grow"> & {
+type Stored = Omit<Settings, "ai" | "music" | "facebook" | "grow" | "studio"> & {
+  studio: StudioSettings;
   grow: Omit<Settings["grow"], "hasYoutubeKey">;
   ai: Omit<Settings["ai"], "hasGeminiKey" | "hasClaudeKey">;
   music: Omit<Settings["music"], "hasKlingKeys" | "hasFalKey">;
@@ -31,6 +33,7 @@ function defaults(): Stored {
     musicRender: { ...DEFAULT_RENDER },
     facebook: { pageId: "", graphVersion: "v24.0", discloseAi: true },
     grow: { ...DEFAULT_GROW },
+    studio: { ...DEFAULT_STUDIO },
     secrets: {},
   };
 }
@@ -44,6 +47,7 @@ function read(): Stored {
     const j = JSON.parse(fs.readFileSync(file(), "utf8")) as Partial<Stored>;
     cache = { ...d, ...j, queue: { ...d.queue, ...j.queue }, ai: { ...d.ai, ...j.ai },
       music: { ...d.music, ...j.music }, musicRender: { ...d.musicRender, ...j.musicRender }, facebook: { ...d.facebook, ...j.facebook }, grow: { ...d.grow, ...j.grow },
+      studio: { ...d.studio, ...j.studio },
       secrets: { ...j.secrets } };
   } catch { cache = d; }
   if (process.env.FAS_FLOW_URL) cache.flowUrl = process.env.FAS_FLOW_URL;
@@ -73,6 +77,7 @@ export function getSettings(): Settings {
     music: { ...s.music, hasKlingKeys: !!(secrets.klingAccess && secrets.klingSecret), hasFalKey: !!(secrets.fal || process.env.FAL_KEY) },
     facebook: { ...s.facebook, hasToken: !!secrets.facebook },
     grow: { ...s.grow, hasYoutubeKey: !!(secrets.youtube || process.env.YOUTUBE_API_KEY) },
+    studio: { ...s.studio, hasTikhubKey: !!(secrets.tikhub || process.env.TIKHUB_API_KEY), hasDtkKey: !!(secrets.dtk || process.env.DTK_API_KEY) },
   };
 }
 
@@ -86,6 +91,7 @@ export function updateSettings(patch: Partial<Settings>): Settings {
     musicRender: { ...s.musicRender, ...patch.musicRender },
     facebook: { ...s.facebook, ...(patch.facebook ? stripFlag(patch.facebook, "hasToken") : {}) },
     grow: { ...s.grow, ...(patch.grow ? stripFlag(patch.grow, "hasYoutubeKey") : {}) },
+    studio: cleanStudio({ ...s.studio, ...(patch.studio ? stripFlag(stripFlag(patch.studio, "hasTikhubKey"), "hasDtkKey") : {}) }),
     secrets: s.secrets,
   };
   next.music.concurrency = Math.min(4, Math.max(1, Math.round(next.music.concurrency)));
@@ -105,6 +111,18 @@ export function updateSettings(patch: Partial<Settings>): Settings {
   next.queue.maxAttempts = Math.min(5, Math.max(1, Math.round(next.queue.maxAttempts)));
   write(next);
   return getSettings();
+}
+
+/** Web addresses only, known platforms only, numbers in range. */
+function cleanStudio(x: StudioSettings): StudioSettings {
+  const web = (u: string, d: string) => { try { const v = new URL(u.trim()); return /^https?:$/.test(v.protocol) ? v.href.replace(/\/+$/, "") : d; } catch { return d; } };
+  const int = (n: unknown, lo: number, hi: number, d: number) => (Number.isFinite(Number(n)) ? Math.min(hi, Math.max(lo, Math.round(Number(n)))) : d);
+  return {
+    ...x, tikhubBase: web(x.tikhubBase || "", DEFAULT_STUDIO.tikhubBase), dtkBase: x.dtkBase?.trim() ? web(x.dtkBase, "") : "", instagramUserId: (x.instagramUserId ?? "").replace(/\D/g, ""),
+    disabled: (x.disabled ?? []).filter(p => SOURCE_PLATFORMS.some(s => s.id === p)), prefer: (x.prefer ?? []).map(String).slice(0, 10), accounts: [...new Set((x.accounts ?? []).map(a => String(a).trim()).filter(Boolean))].slice(0, 50),
+    feeds: (x.feeds ?? []).flatMap(f => { const url = web(String(f?.url ?? ""), ""); return url ? [{ name: String(f.name || new URL(url).host).slice(0, 40), url }] : []; }).slice(0, 10),
+    downloadsAtOnce: int(x.downloadsAtOnce, 1, 6, 3), apiPort: int(x.apiPort, 1024, 65535, DEFAULT_STUDIO.apiPort), apiEnabled: !!x.apiEnabled, ttsModel: (x.ttsModel || "auto").trim(), handle: (x.handle ?? "").trim().slice(0, 60),
+  };
 }
 
 function stripFlag<T extends object, K extends keyof T>(o: T, k: K): Omit<T, K> {
@@ -127,6 +145,7 @@ export function getSecret(which: SecretName): string | undefined {
   const env: Partial<Record<SecretName, string | undefined>> = {
     klingAccess: process.env.KLING_ACCESS_KEY, klingSecret: process.env.KLING_SECRET_KEY, facebook: process.env.FB_PAGE_TOKEN,
     gemini: process.env.GEMINI_API_KEY, claude: process.env.ANTHROPIC_API_KEY, fal: process.env.FAL_KEY, youtube: process.env.YOUTUBE_API_KEY,
+    tikhub: process.env.TIKHUB_API_KEY, dtk: process.env.DTK_API_KEY,
   };
   return dec(read().secrets[which]) || env[which];
 }
