@@ -20,6 +20,7 @@ const ROUTES = [
   "POST /api/jobs/{job_id}/cancel", "POST /api/jobs/{job_id}/retry", "POST /api/repurpose", "GET /api/exports/{job_id}/zip", "GET /api/files/{name}",
 ];
 type Body = Record<string, unknown>;
+const MAX_BODY = 1_000_000;
 
 /** A job as the API shows it: no paths of the user's private folders, only paths inside the Studio folder and links. */
 export function publicJob(j: StudioJob): unknown {
@@ -78,7 +79,9 @@ export class StudioApi {
 
   private async body(q: http.IncomingMessage): Promise<Body> {
     const parts: Buffer[] = []; let n = 0;
-    for await (const c of q) { n += (c as Buffer).length; if (n > 1_000_000) throw new StudioError("too_large", "The request is too big (1 MB at most)."); parts.push(c as Buffer); }
+    // a body that is too big is still read to its end (and thrown away): the program gets the answer instead of a broken connection
+    for await (const c of q) { n += (c as Buffer).length; if (n <= MAX_BODY) parts.push(c as Buffer); else if (n > 50 * MAX_BODY) break; }
+    if (n > MAX_BODY) throw new StudioError("too_large", "The request is too big (1 MB at most).");
     const s = Buffer.concat(parts).toString("utf8").trim();
     if (!s) return {};
     let j: unknown;
@@ -158,8 +161,9 @@ export class StudioApi {
       return this.file(q, r, o.file, "video/mp4", path.basename(o.file));
     }
     if (!p.startsWith("/api")) throw new StudioError("not_found", "Nothing here. The API starts at /api.");
-    const known = ROUTES.some(x => new RegExp(`^${x.split(" ")[1].replace(/\{\w+\}/g, "[^/]+")}$`).test(p));
-    if (known) return this.json(r, 405, { error: { code: "method_not_allowed", message: `${q.method} is not possible here.` } });
+    // the path exists, but only for another method (GET instead of POST …)
+    const ways = ROUTES.filter(x => new RegExp(`^${x.split(" ")[1].replace(/\{\w+\}/g, "[^/]+")}$`).test(p)).map(x => x.split(" ")[0]);
+    if (ways.length && !ways.includes(q.method === "HEAD" ? "GET" : q.method ?? "")) return this.json(r, 405, { error: { code: "method_not_allowed", message: `${q.method} is not possible here.` } });
     throw new StudioError("not_found", "There is no such route. GET /api shows the list.");
   }
 

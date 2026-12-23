@@ -138,7 +138,7 @@ export function places(layout: ClipLayout, safe: SafeZone, pictureAspect: number
   if (layout === "blur") {
     const h = Math.round(W / pictureAspect / 2) * 2, room = bottom - safe.top;
     const y = h + 210 + 170 <= room ? safe.top + 210 : Math.max(Math.round(safe.top * 0.5), Math.min(safe.top + 210, bottom - 170 - h));
-    return { captionBottom: Math.max(bottom - 14, Math.min(bottom - 14, y + h + 170)), captionMiddle: null, hookTop: Math.max(safe.top + 60, y - 160), hookBottom, picture: { x: 0, y: Math.max(0, y), w: W, h: Math.min(H, h) } };
+    return { captionBottom: bottom - 14, captionMiddle: null, hookTop: Math.max(safe.top + 60, y - 160), hookBottom, picture: { x: 0, y: Math.max(0, y), w: W, h: Math.min(H, h) } };
   }
   if (layout === "safe-pad") {
     const top = Math.round(safe.top * 0.45), k = Math.min(W / pictureAspect, bottom - top), h = Math.round(k / 2) * 2, w = Math.min(W, Math.round((h * pictureAspect) / 2) * 2);

@@ -6,3 +6,4 @@ out/
 test/fixtures/clip.mp4
 .DS_Store
 test-results
+.test-build/

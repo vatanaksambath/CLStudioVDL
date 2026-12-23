@@ -116,7 +116,7 @@ export async function writeWords(p: WriteInput, ai: AiJson): Promise<ClipWords[]
   return p.spans.map((_, i) => {
     const c = r.clips[i];
     if (!c) return plain[i];
-    return { hook: cut(c.hook, 90) || plain[i].hook, caption: c.caption.replace(/(^|\s)#[^\s#]+/g, "").trim().slice(0, 1500) || plain[i].caption, hashtags: cleanTags(c.hashtags).length ? cleanTags(c.hashtags) : plain[i].hashtags, narration: voice ? c.narration.replace(/\s+/g, " ").replace(/\[[^\]]*\]|\([^)]*\)/g, "").trim() : "" };
+    return { hook: cut(c.hook, 90) || plain[i].hook, caption: c.caption.replace(/(^|\s)#[^\s#]+/g, "").trim().slice(0, 1500) || plain[i].caption, hashtags: cleanTags(c.hashtags).length ? cleanTags(c.hashtags) : plain[i].hashtags, narration: voice ? c.narration.replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/\s+/g, " ").trim() : "" };
   });
 }
 

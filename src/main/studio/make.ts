@@ -55,6 +55,7 @@ export function recut(caps: TimedText[], a: Timeline, b: Timeline, lines: TimedT
 
 export class ClipMaker implements JobWork {
   private looks = new Map<string, Look>();
+  private loading = new Map<string, Promise<unknown>>();         // downloads that run now, by source id
   constructor(private d: MakerDeps) {}
 
   // ------------------------------------------------------------ files
@@ -73,7 +74,14 @@ export class ClipMaker implements JobWork {
     return f;
   }
 
+  /** The same video in two jobs is loaded once: the second job waits for the first one's file. */
   async download(source: SourceVideo, x: ItemContext): Promise<{ source_file: string; metadata_file: string | null }> {
+    for (let other = this.loading.get(source.id); other; other = this.loading.get(source.id)) await other.catch(() => undefined);
+    const p = this.load(source, x);
+    this.loading.set(source.id, p);
+    try { return await p; } finally { this.loading.delete(source.id); }
+  }
+  private async load(source: SourceVideo, x: ItemContext): Promise<{ source_file: string; metadata_file: string | null }> {
     const paths = (v: SourceVideo) => { const m = this.writeMeta(v); return { source_file: this.rel(v.file!), metadata_file: m ? this.rel(m) : null }; };
     if (source.file && fs.existsSync(source.file)) { x.stage("already_downloaded", 100); return paths(source); }
     if (source.platform === "upload") throw new StudioError("no_media_link", "This file is not on the disk any more.", { retryable: true, hint: "Use \"Attach file\" to add it again." });
