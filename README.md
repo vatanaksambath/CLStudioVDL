@@ -32,10 +32,9 @@ npm run guide:pdf    # release/CLStudioVDL-User-Guide.pdf from docs/USER_GUIDE.m
 
 ## Release (every update)
 1. Bump `version` in `package.json` and add a `## vX.Y.Z (date)` section to [`CHANGELOG.md`](CHANGELOG.md) (what's new, in simple words).
-2. Push `main`, then the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-3. The **release** workflow tests the app, builds the portable `.exe`, the `.zip` and the user guide PDF on Windows, and publishes the GitHub Release with the changelog section as the notes. (Or run it from the Actions tab: it releases the version in `package.json`.)
+2. Push `main`. The **release** workflow sees a version without a release, tests the app, builds the portable `.exe`, the `.zip` and the user guide PDF on Windows, and publishes the GitHub Release with the changelog section as the notes. (A pushed tag `vX.Y.Z` or "Run workflow" in the Actions tab does the same.)
 
-The app checks the newest release on start and tells users when an update is ready. Pushes to `main` also build test copies (Windows and macOS) in the **build** workflow's Artifacts.
+The app checks the newest release on start and tells users when an update is ready. Pull requests (and "Run workflow" on **build**) make test copies for Windows and macOS in the run's Artifacts.
 
 ## Layout
 | Path | What |

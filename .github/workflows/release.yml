@@ -2,11 +2,13 @@ name: release
 
 # Publishes a GitHub Release: the portable Windows app, the zip and the user guide PDF,
 # with "what's new" from CHANGELOG.md.
-# Start it by pushing a version tag:  git tag v1.0.0 && git push origin v1.0.0
-# or from the Actions tab (Run workflow), which releases the version in package.json.
+# It runs on every push to main and releases when package.json has a version that has
+# no release yet. So: bump the version + add the CHANGELOG section, push main, done.
+# A pushed tag vX.Y.Z (matching package.json) or "Run workflow" in the Actions tab also works.
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -14,11 +16,37 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the version in package.json ($v)"; exit 1
+          fi
+          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release v$v already exists. Bump the version in package.json to make a new one."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            node scripts/release-notes.mjs "v$v" > /dev/null   # fails if CHANGELOG.md has no section for it
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
+    needs: check
+    if: needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,22 +57,19 @@ jobs:
       - run: npm test
 
   windows:
-    needs: test
+    needs: [check, test]
+    if: needs.check.outputs.release == 'true'
     runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - name: Version and release notes
+      - name: Release notes
         shell: bash
-        run: |
-          v=$(node -p "require('./package.json').version")
-          echo "VERSION=$v" >> "$GITHUB_ENV"
-          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match the version in package.json ($v)"; exit 1
-          fi
-          node scripts/release-notes.mjs "v$v" > release-notes.md
+        run: node scripts/release-notes.mjs "v$VERSION" > release-notes.md
       - name: Build the portable app and the zip
         run: npm run dist:win
         env:

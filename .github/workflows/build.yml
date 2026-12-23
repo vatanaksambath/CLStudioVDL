@@ -24,8 +24,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: ui-screenshots, path: test-results/ui, if-no-files-found: ignore }
 
-  package:
+  package:   # test copies for pull requests and manual runs; releases are built by release.yml
     needs: test
+    if: github.event_name != 'push'
     strategy:
       matrix:
         os: [windows-latest, macos-latest]

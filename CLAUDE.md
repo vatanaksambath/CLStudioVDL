@@ -8,7 +8,7 @@ After every finished update, publish a GitHub Release that people can download, 
 2. Add `## vX.Y.Z (YYYY-MM-DD)` at the top of `CHANGELOG.md`: "New in this version" in plain words. `node scripts/release-notes.mjs` must print it.
 3. Update `docs/USER_GUIDE.md` when screens or steps change. New screenshots: `npm run test:ui` (writes `docs/screenshots/`).
 4. Test: `npx tsc`, `npm test`, `npm run test:e2e`, `npm run test:ui` (Linux needs Xvfb; the UI test starts its own fake AI server).
-5. Commit, push `main`, then push the tag `vX.Y.Z`. `.github/workflows/release.yml` builds `CLStudioVDL-X.Y.Z-portable.exe`, `CLStudioVDL-X.Y.Z-win-x64.zip` and `CLStudioVDL-User-Guide.pdf` and publishes the release with the changelog section.
+5. Commit and push `main`. `.github/workflows/release.yml` sees the new version (no release yet), builds `CLStudioVDL-X.Y.Z-portable.exe`, `CLStudioVDL-X.Y.Z-win-x64.zip` and `CLStudioVDL-User-Guide.pdf` on Windows and publishes the release with the changelog section. (Tag pushes are refused from Claude's cloud sessions; they are not needed.) Check it at https://github.com/vatanaksambath/CLStudioVDL/actions and /releases (public API, no token needed).
 6. Without Actions, build locally (works on Linux, no Wine): get the Windows ffmpeg once with
    `cd node_modules/ffmpeg-static && npm_config_platform=win32 npm_config_arch=x64 node install.js`, then
    `npm run dist:win` and `xvfb-run -a npm run guide:pdf`, then
