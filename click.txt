@@ -163,3 +163,7 @@ built dist/
 [ui-dub-more] • 72 Listening is free; translating says what to do without a key … ok
 [ui-dub-more] • 73 Save the lines as SRT, translate them somewhere else, import them again … ok
 [ui-dub-more] • 74 Free voices of the app: first the question with the rules, Cancel, Stop, then they speak … ok
+[ui-dub-more] • 75 Export with nothing in the picture: the picture is taken over as it is … ok
+[ui-dub-more] • 76 A video with a finished SRT file; the music without the old voices; who speaks … ok
+[ui-dub-more] • 77 The work goes on while the user does something else … ok
+[ui-dub-more] • 78 A portrait video without sound: lines by hand … ok
