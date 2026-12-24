@@ -16,7 +16,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
+      - run: node scripts/ci-run.mjs "Tests on Linux" npm test
       - run: sudo apt-get update && sudo apt-get install -y xvfb ffmpeg
       - run: npm run test:e2e
 

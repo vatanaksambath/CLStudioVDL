@@ -100,15 +100,16 @@ test("voices: new models get the words and the way to say them apart, older ones
   const pcm = Buffer.alloc(4800, 7), out = path.join(tmp, "voice", "v1.wav"), sound = (mime_type: string, data: Buffer, more = {}) => ({ json: { id: "v", status: "completed", steps: [{ type: "model_output", content: [{ type: "audio", mime_type, data: data.toString("base64"), ...more }] }] } });
   assert.equal(pickVoiceModel([...MODELS, "gemini-3.8-flash-lite-tts", "gemini-2.5-pro-preview-tts"]), "gemini-3.8-flash-tts");
   seen.length = 0; answer = () => sound("audio/wav", wav(pcm, 24000));
+  const mine = () => seen.filter(x => !x.path.startsWith("/v1beta/interactions/"));          // a question of the stopped video test can still arrive here
   const auto = geminiSpeaker("key-1", "auto", "a warm voice");
   await auto("Bamboo is strong.", "Kore", out);
-  assert.deepEqual(seen.map(x => x.path), ["/v1beta/models", "/v1beta/interactions"]);
-  assert.deepEqual(seen[1].body, { model: "gemini-3.8-flash-tts", input: [{ type: "text", text: "Bamboo is strong.", annotations: [{ type: "speech_metadata", style: "a warm voice" }] }], response_format: { type: "audio" }, generation_config: { speech_config: [{ voice: "Kore" }] } });
+  assert.deepEqual(mine().map(x => x.path), ["/v1beta/models", "/v1beta/interactions"]);
+  assert.deepEqual(mine()[1].body, { model: "gemini-3.8-flash-tts", input: [{ type: "text", text: "Bamboo is strong.", annotations: [{ type: "speech_metadata", style: "a warm voice" }] }], response_format: { type: "audio" }, generation_config: { speech_config: [{ voice: "Kore" }] } });
   assert.deepEqual(fs.readFileSync(out), wav(pcm, 24000), "a finished sound file is kept as it is");
   await auto("Again.", "Puck", out); assert.equal(seen.filter(x => x.path === "/v1beta/models").length, 1, "the list is read once per key");
   answer = () => sound("audio/l16", pcm, { sample_rate: 16000 });
   await geminiSpeaker("key-1", "gemini-2.5-flash-preview-tts", "a warm voice")("Hello.", "Kore", out);
-  assert.equal(seen.at(-1)!.body.input, "Say in a warm voice: Hello.");
+  assert.equal(mine().at(-1)!.body.input, "Say in a warm voice: Hello.");
   assert.deepEqual(fs.readFileSync(out), wav(pcm, 16000), "raw sound becomes a sound file with the right speed");
   answer = () => ({ status: 429, json: { error: { code: 429, message: "quota" } } });
   await assert.rejects(geminiSpeaker("key-1", "gemini-3.8-flash-tts", "x")("Hi.", "Kore", out, AbortSignal.timeout(4000)), /voice limit|Stopped/);

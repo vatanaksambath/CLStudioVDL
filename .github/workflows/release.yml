@@ -56,7 +56,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
+      - run: node scripts/ci-run.mjs "Tests on Linux" npm test
 
   windows:
     needs: [check, test]
