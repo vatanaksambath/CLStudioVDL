@@ -32,3 +32,9 @@ built dist/
 [ui-dub] • 50 Test videos … ok
 [ui-dub] • 51 Home -> Dubbing: what is needed; the key for the Khmer voices in Settings (wrong key, right key) … ok
 [ui-dub] • 52 A new video: first the question whose it is … ok
+[ui-dub] • 53 Listen: choose a model, Stop, listen again; then it translates and makes the voices by itself … ok
+[ui-dub] • 54 A voice that is too long: one click makes the text shorter, and only this voice is made again … ok
+[ui-dub] • 55 The player: new voices, original sound, subtitles, keys … ok
+[ui-dub] • 56 Characters: name, voice, style, pitch, speed, effect, colour; hear it; add one, give it lines, delete it … ok
+[ui-dub] • 57 Lines: write, Enter, Ctrl+Enter, times, add, cut, join, delete, undo and redo … ok
+[ui-dub] • 58 Search, filter, several lines at once … ok
