@@ -6,7 +6,8 @@ const path = require("node:path");
 const { marked } = require("marked");
 
 const root = path.join(__dirname, "..");
-const md = fs.readFileSync(path.join(root, "docs", "USER_GUIDE.md"), "utf8");
+const md = fs.readFileSync(path.join(root, "docs", "USER_GUIDE.md"), "utf8")
+  .replace(/\]\((?!https?:|#)([\w./-]+\.md)/g, "](https://github.com/vatanaksambath/CLStudioVDL/blob/main/docs/$1");          // other pages are not in the PDF: link to them on GitHub
 const version = require(path.join(root, "package.json")).version;
 const css = `
   @page { size: A4; margin: 16mm 15mm; }

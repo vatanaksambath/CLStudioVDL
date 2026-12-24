@@ -555,9 +555,9 @@ await step("19 Every page in the normal and in the smallest window: no button is
     await win.setViewportSize({ width: w, height: h });
     for (const mode of ["simple", "pro"]) {
       await win.click(`.modes [data-mode="${mode}"]`);
-      for (const t of await win.evaluate(() => [...document.querySelectorAll(".tab[data-tab]")].map(b => b.dataset.tab))) {
+      for (const t of await win.evaluate(() => [...document.querySelectorAll(".tab[data-tab]")].filter(b => b.offsetParent).map(b => b.dataset.tab))) {
         await tab(t);
-        for (const s of await win.evaluate(t => { const l = [...document.querySelectorAll(`#tab-${t} .subtabs [data-sub]`)].map(b => b.dataset.sub); return l.length ? l : [""]; }, t)) {
+        for (const s of await win.evaluate(t => { const l = [...document.querySelectorAll(`#tab-${t} .subtabs [data-sub]`)].filter(b => b.offsetParent).map(b => b.dataset.sub); return l.length ? l : [""]; }, t)) {
           if (s) await win.click(`#tab-${t} .subtabs [data-sub="${s}"]`);
           await win.waitForTimeout(150);
           bad.push(...(await cutOff()).map(x => `${w}x${h} ${mode} ${t} ${s}: ${x}`));

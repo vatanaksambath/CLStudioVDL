@@ -77,7 +77,7 @@ export async function downloadVideo(link: MediaLink, out: string, o: DownloadOpt
       await oneLink(url, link.headers ?? {}, part, o);
       if (fs.statSync(part).size < 2000) throw new StudioError("corrupt_file", "The file is empty.");
       const m = await probe(part).catch(() => null);
-      if (!m || m.kind !== "video" || m.duration < 0.5 || !m.width) throw new StudioError("corrupt_file", "The downloaded file is not a readable video.", { hint: "Press Retry. If it happens again, download it in your browser and use \"Attach file\"." });
+      if (!m || m.kind !== "video" || m.duration < 0.5 || !m.width) throw new StudioError("corrupt_file", "The downloaded file is not a readable video.", { hint: "Press Retry. If it happens again, ask the owner for the file and use \"Attach file\"." });
       fs.renameSync(part, out);
       return { ...m, path: out, name: path.basename(out) };
     } catch (e) {
