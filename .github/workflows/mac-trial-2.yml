@@ -1,0 +1,34 @@
+name: mac-trial-2   # only while the Mac version is made: the click test of Dubbing on two Macs. Deleted before the release.
+on:
+  push:
+    branches: [mac-trial-2]
+permissions:
+  contents: write
+concurrency:
+  group: mac-trial-2
+  cancel-in-progress: true
+jobs:
+  dub:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node scripts/mac-parts.mjs && npm install --no-save playwright@1
+      - shell: bash
+        env: { UI_MINUTES: "25", UI_SLOW: "5" }
+        run: |
+          l="$RUNNER_TEMP/livelog"; mkdir -p "$l"; git -C "$l" init -q; echo start > "$RUNNER_TEMP/click.txt"
+          (while sleep 30; do cp "$RUNNER_TEMP/click.txt" "$l/click.txt"; git -C "$l" add -A; git -C "$l" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Log of the Mac trial"; git -C "$l" push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/mac-trial-log2-${{ matrix.os }}; done) > /dev/null 2>&1 &
+          node scripts/ci-run.mjs --minutes=50 "Dubbing on ${{ matrix.os }}" npm run test:ui -- dub 2>&1 | tee -a "$RUNNER_TEMP/click.txt"
+      - name: Keep the pictures and the end of the log
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/p" && mkdir "$RUNNER_TEMP/p" && cp "$RUNNER_TEMP/click.txt" $(git ls-files -m -o --exclude-standard docs/screenshots) "$RUNNER_TEMP/p/" && cd "$RUNNER_TEMP/p" && git init -q && git add -A && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Pictures of the Mac trial"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/mac-trial-dub-${{ matrix.os }}
