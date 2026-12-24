@@ -5,6 +5,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { marked } = require("marked");
 
+// Every heading gets the same address as on GitHub, so the links inside the guide work in the PDF too.
+const anchor = h => h.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").trim().toLowerCase().replace(/[^\p{L}\p{N}_\- ]/gu, "").replace(/ /g, "-");
+marked.use({ renderer: { heading({ tokens, depth }) { const text = this.parser.parseInline(tokens); return `<h${depth} id="${anchor(text)}">${text}</h${depth}>\n`; } } });
+
 const root = path.join(__dirname, "..");
 const md = fs.readFileSync(path.join(root, "docs", "USER_GUIDE.md"), "utf8")
   .replace(/\]\((?!https?:|#)([\w./-]+\.md)/g, "](https://github.com/vatanaksambath/CLStudioVDL/blob/main/docs/$1");          // other pages are not in the PDF: link to them on GitHub
@@ -24,7 +28,7 @@ const css = `
   .cover { text-align: center; margin: 120pt 0 0; } .cover img { width: 120px; border: 0; } .cover h1 { font-size: 34pt; } .cover p { font-size: 13pt; color: #555; }
   .cover + * { break-before: page; }`;
 const icon = path.join(root, "build", "icon.png");
-const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>
+const html = `<!doctype html><html><head><meta charset="utf-8"><title>CLStudioVDL ${version}: user guide</title><style>${css}</style></head><body>
   <div class="cover">${fs.existsSync(icon) ? `<img src="../build/icon.png">` : ""}<h1>CLStudioVDL</h1><p>User guide · version ${version}</p></div>
   ${marked.parse(md.replace(/^# .*\n/, ""))}</body></html>`;
 const tmp = path.join(root, "docs", ".guide-print.html");   // next to the screenshots, so their paths work
@@ -36,7 +40,7 @@ app.whenReady().then(async () => {
     await w.loadFile(tmp);
     await w.webContents.executeJavaScript("Promise.all([...document.images].map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; })))");
     await w.webContents.executeJavaScript("document.fonts.ready.then(() => 1)");
-    const pdf = await w.webContents.printToPDF({ pageSize: "A4", printBackground: true, margins: { marginType: "default" } });
+    const pdf = await w.webContents.printToPDF({ pageSize: "A4", printBackground: true, margins: { marginType: "default" }, generateTaggedPDF: true, generateDocumentOutline: true });
     fs.mkdirSync(path.join(root, "release"), { recursive: true });
     const out = path.join(root, "release", "CLStudioVDL-User-Guide.pdf");
     fs.writeFileSync(out, pdf);
