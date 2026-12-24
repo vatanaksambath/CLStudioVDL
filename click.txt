@@ -33,3 +33,5 @@ built dist/
 [ui-studio] • 21 Home -> Repurpose; Sources: wrong key, right key, my accounts, my licensed library … ok
 [ui-studio] • 22 Find: trending, filters, hot topics, words, links … ok
 [ui-studio] • 23 Own video: one question, then Make clips with a live preview … ok
+[ui-studio] • 24 Jobs: progress, three clips that do not overlap, checklist chips … ok
+[ui-studio] • 25 Check rights: nothing without a proof; creator said yes; my own account; skip; several at once … ok
