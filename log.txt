@@ -24,3 +24,4 @@ button Done of window 1 of application process CoreServicesUIAgent
 _LSOpenURLsWithCompletionHandler() failed with error -128.
 [49 s] Open Anyway in the settings: 
 [52 s] picture 03-after-open-anyway
+[71 s] picture 04-waiting
