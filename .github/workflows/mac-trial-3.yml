@@ -1,0 +1,29 @@
+name: mac-trial-3   # only while the Mac version is made: installs and opens the .dmg like a person. Deleted after the release.
+on:
+  push:
+    branches: [mac-trial-3]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  user:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save --ignore-scripts playwright@1
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh run download 51582245437 --repo "$GITHUB_REPOSITORY" -n files-mac -D files && ls -la files
+      - name: Like a person
+        shell: bash
+        run: |
+          l="$RUNNER_TEMP/shots"; mkdir -p "$l"; git -C "$l" init -q; echo start > "$RUNNER_TEMP/log.txt"
+          keep() { cp "$RUNNER_TEMP/log.txt" "$l/log.txt"; git -C "$l" add -A; git -C "$l" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Pictures of the Mac trial" || true; git -C "$l" push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/mac-trial-user-${{ matrix.os }} || true; }
+          (while sleep 25; do keep > /dev/null 2>&1; done) & loop=$!
+          set +e; bash user.sh "$l" 2>&1 | tee "$RUNNER_TEMP/log.txt"; code=${PIPESTATUS[0]}; kill $loop; sleep 2; keep; exit $code
