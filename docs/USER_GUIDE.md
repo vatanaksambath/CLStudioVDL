@@ -158,6 +158,7 @@ Choose the quality, color look and lyric style (karaoke, big bold, minimal, lyri
 ![Video Editor](screenshots/06a-editor-timeline-inspector.png)
 
 - **＋ New** makes an empty edit (choose the shape next to it: 9:16, 16:9, 1:1 or 4:5). **Import media** (or drag files in) adds videos (mp4, mov, webm, mkv, m4v), pictures (jpg, png, webp, bmp, avif, GIF that moves) and songs (mp3, wav, m4a and more). If a file cannot be used, a message tells you which one and why. From Music Video, **Open in Video Editor** brings the whole music video in, already cut on the beat.
+- **"This PC cannot show HEVC videos here"**: videos from an iPhone, Douyin or some cameras need a small copy for the preview. The app makes it by itself in a few seconds. Your export uses the original file in full quality.
 - The **timeline** has video, picture, text and music tracks. Drag clips to move them, drag their edges to trim, press `S` to split.
 - Select a clip or a text to change it on the right (**Edit** tab): speed, volume, filter, color, transition, text style and animation. The **Project** tab sets the shape, background and size.
 - Tools: **＋ Text / title**, **Remove silences**, **Auto captions** (Gemini listens and writes timed captions), **Fit music to video**, **Fade between all clips**.
@@ -447,6 +448,8 @@ The tiers are only a guide: real CPM changes with the niche, the season (higher 
 | Repurpose: "The platform gives no file" or the download is not allowed | Ask the owner for the file and press **Attach file**. |
 | Repurpose: a cookie or key is too old | Renew it at the service, paste it in **Sources**, press **Save sources** and **Test**, then **Retry**. |
 | Repurpose: fewer clips than you asked for | The video is too short for more clips, because clips never overlap. Choose a shorter length. |
+| The preview says "Making a small copy" | Normal for videos from an iPhone, Douyin or some cameras. Wait a few seconds. The export always uses your original file. |
+| "Claude is working on this edit" | Wait until Claude is done, or press **Stop** in the Claude tab. Then you can change the edit again. |
 | Rendering is slow | Close other apps, use **Quick preview** while you work, and Draft quality in the editor. |
 | A red message you do not understand | Read the hint under it, or open **Log** (Pro mode) and send it to support. |
 

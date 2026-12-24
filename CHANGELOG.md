@@ -3,6 +3,27 @@
 Every version is published on the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases) with a portable Windows app (no install needed).
 Read the [User guide](docs/USER_GUIDE.md) to get started.
 
+## v1.1.2 (2026-12-24)
+
+Videos from an iPhone, Douyin and many cameras are often saved as "HEVC". Many PCs cannot show such a video inside the app: the export was fine, but the preview stayed black. This version fixes that.
+
+### New
+- **The preview works with every video.** When your PC cannot show a video (HEVC, ProRes, old camera formats) or cannot play its sound (Dolby, Apple Lossless), the app makes a small copy for the preview by itself. A note shows how far it is. This takes a few seconds. **Your exports always use the original file** in full quality. It works in the Video Editor, Repurpose and Shorts. Old copies are deleted automatically.
+
+### Fixed
+- **Nothing gets lost while the app is busy**: changes you made in the Video Editor while automatic captions or a big import were still running could disappear. Now they stay. While Claude works on an edit, the app asks you to wait.
+- **"Delete?" and other questions** count only for the project they are about, also when another project opens at that moment.
+- **Right song length**: some MP3 and AAC files do not say how long they are, and the app guessed wrong. Now it reads the real length.
+- **iPhone 16 videos and screen recordings with two sound tracks**: every tool uses the same (first) sound track.
+- **Old camera and TV recordings** (interlaced video) have no stripes on moving things any more.
+- **Remove silences** also finds the quiet part at the start of a recording whose sound begins late.
+
+### Download
+- `CLStudioVDL-1.1.2-portable.exe`: one file, no install. Double-click to start.
+- `CLStudioVDL-1.1.2-win-x64.zip`: unzip anywhere, then open `CLStudioVDL.exe` (starts faster than the one-file version).
+- Windows 10 or 11, 64-bit. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app is not code-signed yet).
+- Updating from an older version: use the new file instead of the old one. Your settings, keys and projects stay.
+
 ## v1.1.1 (2026-12-24)
 
 This version makes the app work with more kinds of files. If you edit phone videos, screen recordings or photos, please update.
