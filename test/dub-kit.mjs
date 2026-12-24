@@ -65,10 +65,11 @@ export async function dubTest(folder, { azureKey = "", geminiKey = "test-gemini"
     await win.click("#oSkip"); await win.waitForSelector("#onb", { state: "detached" });
     const save = async (name, draw, a) => { fs.writeFileSync(at(name), Buffer.from(await win.evaluate(draw, a), "base64")); return at(name); };
     const [wide, tall, her, him] = [await save("wide.jpg", paint, [1280, 720, 3]), await save("tall.jpg", paint, [720, 1280, 1]), await save("her.png", person, [470, 0]), await save("him.png", person, [500, 1])];
-    const x264 = ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"], pic = f => ["-loop", "1", "-framerate", "25", "-i", f];
+    // "tv": the range of normal videos. Without it ffmpeg 7.1 (the one of the Mac) keeps the range of the JPG, and such a rare video looks a little brighter in the player.
+    const tv = "scale=out_range=tv,format=yuv420p", x264 = ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"], pic = f => ["-loop", "1", "-framerate", "25", "-i", f];
     await Promise.all([
-      ffmpegRun(ff, ...pic(wide), ...pic(her), ...pic(him), "-i", story.sound, "-filter_complex", "[0]gblur=3[b];[b][1]overlay=x='110+14*sin(t*1.3)':y='96+7*sin(t*2.1)'[c];[c][2]overlay=x='690+14*sin(t*1.1+2)':y='76+7*sin(t*1.9+1)'[v]", "-map", "[v]", "-map", "3:a", "-t", String(SECONDS), ...x264, "-c:a", "aac", "-b:a", "192k", at("Zara builds the roof.mp4")),
-      ffmpegRun(ff, ...pic(tall), "-t", "8", ...x264, at("silent portrait.mp4")),
+      ffmpegRun(ff, ...pic(wide), ...pic(her), ...pic(him), "-i", story.sound, "-filter_complex", `[0]gblur=3[b];[b][1]overlay=x='110+14*sin(t*1.3)':y='96+7*sin(t*2.1)'[c];[c][2]overlay=x='690+14*sin(t*1.1+2)':y='76+7*sin(t*1.9+1)',${tv}[v]`, "-map", "[v]", "-map", "3:a", "-t", String(SECONDS), ...x264, "-c:a", "aac", "-b:a", "192k", at("Zara builds the roof.mp4")),
+      ffmpegRun(ff, ...pic(tall), "-t", "8", "-vf", tv, ...x264, at("silent portrait.mp4")),
       ffmpegRun(ff, "-f", "lavfi", "-i", "color=0x00000000:s=300x120,format=rgba,drawbox=x=0:y=0:w=300:h=120:color=0x2f7d4f@1:t=fill:replace=1,drawbox=x=16:y=16:w=88:h=88:color=0xf4d27a@1:t=fill:replace=1,drawbox=x=124:y=34:w=150:h=18:color=white@1:t=fill:replace=1,drawbox=x=124:y=68:w=100:h=18:color=white@1:t=fill:replace=1", "-frames:v", "1", at("logo.png")),
     ]);
   };
