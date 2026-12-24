@@ -17,3 +17,10 @@ application file CLStudioVDL.app of folder Applications of startup disk
   0081;6b2d1bb5;Safari;B2A27B36-2DFC-4BEF-B470-76E251BDF422 libsherpa-onnx-c-api.dylib
 
 [21 s] first opening
+[39 s] the message came after 18 s: missing value, Done, Move to Trash
+[39 s] picture 02-not-opened
+[39 s]   CoreServicesUIAgent shows: “CLStudioVDL” Not Opened, Apple could not verify “CLStudioVDL” is free of malware that may harm your Mac or compromise your privacy., missing value, Done, Move to Trash
+button Done of window 1 of application process CoreServicesUIAgent
+_LSOpenURLsWithCompletionHandler() failed with error -128.
+[49 s] Open Anyway in the settings: 
+[52 s] picture 03-after-open-anyway
