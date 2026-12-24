@@ -166,6 +166,8 @@ export class FlowBrowser {
     if (process.platform === "win32") await new Promise<void>(r => execFile("taskkill", ["/PID", String(pid)], () => r()));          // without /F: Windows asks its windows to close
     else try { process.kill(pid, "SIGTERM"); } catch { /* it ended */ }
     for (let n = 0; n < 100 && alive(pid); n++) await sleep(100);
+    // it hangs: on a Mac the user could not close it with its button either. It is only the window of Flow, never the user's normal browser
+    if (process.platform !== "win32" && alive(pid)) { try { process.kill(pid, "SIGKILL"); } catch { /* it ended */ } for (let n = 0; n < 30 && alive(pid); n++) await sleep(100); }
     if (alive(pid)) throw new Error("The browser window of Flow is still open. Close it, then try again.");
   }
 

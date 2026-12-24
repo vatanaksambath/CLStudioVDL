@@ -208,6 +208,14 @@ if (process.platform !== "win32") part("the browser does not answer for some sec
   }
 });
 
+if (process.platform !== "win32") part("a browser that hangs for ever is replaced", {}, async ({ driver, dir, clip }) => {
+  const holder = () => Number(fs.readlinkSync(path.join(dir, "profile", "SingletonLock")).split("-").pop());
+  await driver.open(); await until("open", async () => (await driver.status()).loggedIn);
+  const pid = holder(); process.kill(pid, "SIGSTOP");
+  assert.equal((await driver.status()).step, "closed");
+  await driver.open(); assert.notEqual(holder(), pid); await clip("In the new window.");
+});
+
 part("the Flow page does not load", {}, async ({ flow, driver }) => {
   flow.close();          // like a computer without internet
   const e = await fails(driver.generate("nobody is there", { signal: signal() }));

@@ -126,7 +126,11 @@ jobs:
       - name: Tests on a Mac
         run: node scripts/ci-run.mjs "Tests on ${{ matrix.os }}" npm test
       # nobody ever opened Chrome on this Mac: macOS would ask "Are you sure you want to open it?" and wait for a click for ever. A user answers this once
-      - run: xattr -dr com.apple.quarantine "/Applications/Google Chrome.app" || sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app"
+      # and on a Mac that was just started macOS makes the icons for the Share menu of the first program for up to 10 minutes; this program hangs, the next one does not: so Chrome is opened once before
+      - run: |
+          xattr -dr com.apple.quarantine "/Applications/Google Chrome.app" || sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app"
+          open -n -a "/Applications/Google Chrome.app" --args --user-data-dir="$RUNNER_TEMP/first" --no-first-run --no-default-browser-check about:blank
+          sleep 25; pkill -9 -x "Google Chrome" || true
       - name: Google Flow in the browser on a Mac
         run: node scripts/ci-run.mjs "Flow window on ${{ matrix.os }}" npm run test:e2e
 
