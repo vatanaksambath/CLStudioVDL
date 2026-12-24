@@ -32,6 +32,8 @@ async function act<X>(what: string, fn: () => Promise<X>, b?: HTMLButtonElement 
 }
 const parseClock = (x: string) => (/^\s*[\d:.,]+\s*$/.test(x) ? x.split(":").reduce((a, y) => a * 60 + Number(y.replace(",", ".")), 0) : NaN);
 const sec = (x: number) => x.toFixed(1);
+/** Day and time. The window has no Khmer names of the months, so there it is written in numbers (24/12, 07:38). */
+const when = (at: number) => new Date(at).toLocaleString(lang() === "km" ? "en-GB" : [], { day: "numeric", month: lang() === "km" ? "numeric" : "short", hour: "2-digit", minute: "2-digit" });
 
 // ------------------------------------------------------------ which project
 /** The app has saved a change: show it. Older news is left out. */
@@ -133,6 +135,8 @@ function note() {
 }
 
 // ------------------------------------------------------------ characters
+/** Can this voice speak now, or does its service still need a key? */
+const ready = (v: VoiceInfo | null | undefined) => !!v && (v.engine === "azure" ? st.hasAzure : v.engine === "gemini" ? st.hasGemini : true);
 const engineOf = (v: VoiceInfo | null | undefined) => (v ? ENGINES.find(e => e.id === v.engine)!.name : "");
 const nice = (v: VoiceInfo) => (v.engine === "local" ? t(v.name) : v.name.replace(/\s*\(.*\)$/, ""));
 const slide = (name: string, field: string, value: number, min: number, max: number, by: number, show: string) => `<label class="dslide"><span>${esc(name)}<output>${esc(show)}</output></span><input type="range" data-k="${field}" data-s="${field}" min="${min}" max="${max}" step="${by}" value="${value}" /></label>`;
@@ -140,7 +144,7 @@ const signed = (x: number) => (x > 0 ? `+${x}` : String(x)), percent = (x: numbe
 /** How a slider's value is written next to it. */
 const SHOW: Record<string, (x: number) => string> = { pitch: signed, speed: x => `${x.toFixed(2)}×`, volume: percent, original: percent, voice: percent, size: x => `${x} %`, y: x => `${x} %`, lsize: x => `${x} %`, opacity: percent, brightness: x => signed(Math.round(x * 100)), warm: x => signed(Math.round(x * 100)), contrast: percent, saturation: percent, vignette: percent, fadeIn: x => `${x} s`, fadeOut: x => `${x} s` };
 function drawPeople() {
-  const p = cur!, none = p.characters.some(c => !p.used[c.id]) || (!p.characters.length && !st.hasAzure && !st.hasGemini && !dubLanguage(p.target)?.free), free = !!dubLanguage(p.target)?.free;
+  const p = cur!, free = !!dubLanguage(p.target)?.free, none = p.characters.some(c => !ready(p.used[c.id])) || (!p.characters.length && !st.hasAzure && !st.hasGemini && !free);
   redraw($("dPeople"), `<div class="dhd"><b>${h("Characters")}</b><button class="icon ghost" data-d="who" title="${h("Find out who speaks")}">${icon("users")}</button><button class="icon ghost" data-d="addperson" title="${h("Add character")}">${icon("plus")}</button></div>
     ${none ? `<div class="hint">${icon("key")}<span>${free ? h("Choose a service for the voices below.") : h("There is no voice for {lang} yet. Add a key once: Azure Speech has a free plan.", { lang: word(p.target) })} <button class="link" data-d="keys">${h("Open Settings")}</button></span></div>` : ""}
     ${p.characters.map(personCard).join("") || `<p class="muted small">${h("The app makes the characters when it listens. You can also add them yourself.")}</p>`}
@@ -149,7 +153,7 @@ function drawPeople() {
 function personCard(c: DubCharacter): string {
   const p = cur!, v = p.used[c.id], n = p.lines.filter(l => l.speaker === c.id).length, open = person === c.id, list = voices?.list;
   const group = (e: VoiceEngine) => { const l = list?.[e] ?? [], off = (e === "azure" && !st.hasAzure) || (e === "gemini" && !st.hasGemini); return l.length ? `<optgroup label="${h(ENGINES.find(x => x.id === e)!.name)}${off ? ` (${h("needs a key")})` : ""}">${l.map(x => option(`${e}|${x.id}`, `${nice(x)}${x.hint ? `, ${t(x.hint)}` : ""}${x.gender === "unknown" ? "" : ` (${x.gender === "male" ? t("man") : t("woman")})`}`, c.voice ? `${c.voice.engine}|${c.voice.id}` : "", off ? "disabled" : "")).join("")}</optgroup>` : ""; };
-  return `<div class="dper ${open ? "open" : ""}" data-k="p-${c.id}" data-person="${c.id}" style="--c:${c.color}"><div class="dper1" data-d="person" data-id="${c.id}"><i class="ddot"></i><div><b>${esc(called(c.name))}</b><small>${v ? esc(nice(v)) : h("no voice")} · ${esc(many(n, "1 line", "{n} lines"))}</small></div><button class="icon ghost" data-d="try" data-id="${c.id}" title="${h("Hear this voice")}" ${v ? "" : "disabled"}>${icon("play")}</button></div>
+  return `<div class="dper ${open ? "open" : ""}" data-k="p-${c.id}" data-person="${c.id}" style="--c:${c.color}"><div class="dper1" data-d="person" data-id="${c.id}"><i class="ddot"></i><div><b>${esc(called(c.name))}</b><small>${v ? `${esc(nice(v))}${ready(v) ? "" : ` (${h("needs a key")})`}` : h("no voice")} · ${esc(many(n, "1 line", "{n} lines"))}</small></div><button class="icon ghost" data-d="try" data-id="${c.id}" title="${h("Hear this voice")}" ${v ? "" : "disabled"}>${icon("play")}</button></div>
     ${open ? `<div class="dper2"><div class="dtwo"><input data-k="cname" data-c="name" value="${esc(called(c.name))}" maxlength="40" title="${h("Name")}" /><input type="color" data-c="color" value="${c.color}" title="${h("Colour")}" /></div>
       <label>${h("Voice")}<select data-c="voice">${option("", v && !c.voice ? t("Automatic: {name}", { name: `${nice(v)} (${t(engineOf(v))})` }) : t("Automatic"), c.voice ? "x" : "")}${group("azure")}${group("gemini")}${group("local")}</select></label>
       <div class="dtwo"><label>${h("Kind")}<select data-c="gender">${option("female", t("Woman"), c.gender)}${option("male", t("Man"), c.gender)}${option("unknown", t("Not known"), c.gender)}</select></label>
@@ -179,7 +183,7 @@ function exportPane(): string {
   return `<label>${h("Size of the video")}<select data-x="size">${option("original", `${t("Like the video")} (${short}p)`, x.size)}${short > 1080 ? option("1080", "1080p", x.size) : ""}${short > 720 ? option("720", "720p", x.size) : ""}</select></label>
     <label class="chk"><input type="checkbox" data-x="subsFiles" ${x.subsFiles ? "checked" : ""} /> ${h("Also save SRT and VTT files")}</label>
     <button class="primary" data-d="export">${icon("film")} ${h("Export video")}</button>
-    ${e ? `<div class="dout"><b title="${esc(e.file)}">${icon("ok")} ${esc(e.file.split(/[\\/]/).pop()!)}</b><small>${esc(`${clock(e.seconds, 0)} · ${e.mb} MB · ${new Date(e.at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`)}</small>
+    ${e ? `<div class="dout"><b title="${esc(e.file)}">${icon("ok")} ${esc(e.file.split(/[\\/]/).pop()!)}</b><small>${esc(`${clock(e.seconds, 0)} · ${e.mb} MB · ${when(e.at)}`)}</small>
       <div class="row wrap dtight"><button data-d="watch">${icon("play")} ${h("Watch")}</button><button data-d="folder">${icon("folder")} ${h("Show file")}</button></div>
       <button data-d="review">${icon("send")} ${h("Send to Review & Post")}</button><button data-d="editor">${icon("scissors")} ${h("Open in Video Editor")}</button></div>` : ""}`;
 }
@@ -395,7 +399,7 @@ async function tryVoice(id: string, b: HTMLButtonElement) {
 async function importSubs(file?: string | null) {
   const f = file ?? (await api.dub.pickSubs()); if (!f || !cur) return;
   const id = cur.id, x = await act(title(), () => api.dub.peekSubs(id, f)); if (!x || cur?.id !== id) return;
-  const isTarget = x.language === cur.target && cur.source !== cur.target, n = cur.lines.length;
+  const isTarget = x.as === "translation", n = cur.lines.length;
   const w = modal(`<h3>${icon("upload")} ${h("Import subtitles")}</h3><p class="mbody">${esc(many(x.lines, "1 line", "{n} lines"))}${x.language ? ` · ${esc(langName(x.language))}` : ""}<br>“${esc(x.first.slice(0, 120))}”</p>
     ${x.late ? `<div class="hint">${icon("warn")}<span>${h("{n} lines come after the end of the video and are left out. Does the file belong to this video?", { n: x.late })}</span></div>` : ""}
     <label class="drad"><input type="radio" name="dAs" value="original" ${isTarget ? "" : "checked"} /><span><b>${h("What is said in the video")}</b><small>${n ? h("Replaces the lines that are there now.") : h("Then translate it into {lang}.", { lang: word(cur.target) })}</small></span></label>

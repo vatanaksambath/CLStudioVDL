@@ -15,7 +15,7 @@ import { facts, probe } from "../editor/media";
 import { hasAi, makeAiJson, type AiJson } from "../grow/ai";
 import { ffmpeg } from "../music/ffmpeg";
 import { SpeechProcess } from "../speech/client";
-import { joinTexts, languageOf } from "../speech/lines";
+import { joinTexts, languageOf, OWN_LETTERS } from "../speech/lines";
 import { SpeechModels } from "../speech/models";
 import { words } from "../studio/captions";
 import { StudioError } from "../studio/http";
@@ -522,10 +522,12 @@ export class DubService {
 
   // ------------------------------------------------------------ SRT and VTT
   /** Reads a subtitles file. Tells first what is in it, so the window can ask how to use it. `late` = lines that come after the end of this video (they are left out). */
-  peekSubs(id: string, file: string): { lines: number; late: number; language: string; first: string } {
-    const s = readSubs(fs.readFileSync(file, "utf8")), end = this.get(id).media.duration;
+  peekSubs(id: string, file: string): { lines: number; late: number; language: string; first: string; as: "original" | "translation" } {
+    const s = readSubs(fs.readFileSync(file, "utf8")), p = this.get(id), language = languageOf(s.slice(0, 60).map(x => x.text).join(" "));
     if (!s.length) throw new Error("There are no subtitles in this file. Use an .srt or .vtt file.");
-    return { lines: s.length, late: s.filter(x => x.start >= end - 0.1).length, language: languageOf(s.slice(0, 60).map(x => x.text).join(" ")), first: s[0].text };
+    // what it probably is: a text in the new language, or, when the letters do not tell it, something for the lines that are there already
+    const translated = p.source !== p.target && (language ? language === p.target : !OWN_LETTERS.includes(p.target) && p.lines.some(l => l.text.trim()));
+    return { lines: s.length, late: s.filter(x => x.start >= p.media.duration - 0.1).length, language, first: s[0].text, as: translated ? "translation" : "original" };
   }
   importSubs(id: string, file: string, as: "original" | "translation"): DubView {
     const s = readSubs(fs.readFileSync(file, "utf8"));
@@ -545,7 +547,7 @@ export class DubService {
       if (mine.length === list.length && mine.filter((l, i) => Math.abs(l.start - list[i].start) < 1.5).length > mine.length * 0.6) { mine.forEach((l, i) => { l.translation = list[i].text; }); return; }
       const got = new Map<string, string[]>();
       for (const x of list) { const best = [...mine].sort((a, b) => overlap(b, x) - overlap(a, x))[0]; if (best && overlap(best, x) > Math.min(0.3, (x.end - x.start) * 0.3)) got.set(best.id, [...(got.get(best.id) ?? []), x.text]); else p.lines.push(fresh(x)); }
-      for (const l of mine) { const t = got.get(l.id); if (t) l.translation = t.join(" "); }
+      for (const l of mine) { const t = got.get(l.id); if (t) l.translation = t.reduce(joinTexts, ""); }
     });
   }
   /** Saves the lines as a subtitles file in the export folder of the project. */

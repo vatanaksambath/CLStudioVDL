@@ -25,7 +25,7 @@ await step("51 Home -> Dubbing: what is needed; the key for the Khmer voices in 
   await win.fill("#azKey", "azure-bad"); must(/did not accept the key/.test(await test(false)), "a wrong key needs a clear text");
   await win.fill("#azKey", "azure-good"); const works = await test(true); must(/Khmer/.test(works), `Azure test: ${works}`);
   const s = await win.evaluate(() => window.api.getSettings()); must(s.dub.hasAzureKey && s.dub.azureRegion === "southeastasia" && !JSON.stringify(s).includes("azure-good"), "the key was not saved, or the window can read it");
-  await win.locator('[data-conn="azure"]').scrollIntoViewIfNeeded(); await shot("21a-dubbing-key", ".conns");
+  await win.$eval('[data-conn="azure"]', x => x.scrollIntoView({ block: "center" })); await win.waitForTimeout(200); await shot("21a-dubbing-key");
   await tab("dub"); await win.waitForTimeout(250);
   same(await win.$$eval(".dneed .check.done b", l => l.length), 4, "everything that is needed is there"); await whole("first page"); await shot("21b-dubbing-start");
 });
@@ -121,7 +121,7 @@ await step("58 Search, filter, several lines at once", async () => {
   const man = (await project()).characters[1].id; await win.selectOption("#dOnly", `who:${man}`); await until(() => document.querySelectorAll("#dList .dline").length === 4); await win.click("#dAll"); must(/4 lines selected/.test(await win.textContent("#dTools")), "select all takes only the lines that are shown"); await win.waitForTimeout(100); await shot("21h-dubbing-lines", "#dWork"); await whole("marked lines");
   const n = azure.state.calls.length; await win.click('[data-d="mvoices"]'); await until(() => document.querySelector(".dprog")); await idle(); same(azure.state.calls.slice(n).map(c => c.voice), Array(4).fill("km-KH-PisethNeural"), "voices only for the marked lines");
   await win.click('[data-d="mnone"]'); await win.selectOption("#dOnly", "all"); await until(() => document.querySelectorAll("#dList .dline").length === 10);
-  azure.state.answer = [{ status: 400, text: "The text cannot be spoken" }]; await win.click(`${row(1)} [data-mark]`); await win.click(`${row(2)} [data-mark]`); await win.click('[data-d="mvoices"]'); await until(() => /1 voices? (is|are) ready, 1 did not work|1 did not work/.test(document.querySelector("#toasts").textContent)); await idle(); await win.click('[data-d="mnone"]');
+  azure.state.answer = [{ status: 400, text: "The text cannot be spoken" }]; await win.click(`${row(1)} [data-mark]`); await win.click(`${row(2)} [data-mark]`); await win.click('[data-d="mvoices"]'); await until(() => /Voices ready: 1\. Did not work: 1\./.test(document.querySelector("#toasts").textContent)); await idle(); await win.click('[data-d="mnone"]');
   must(await win.isVisible("#dList .err"), "the line does not say why its voice did not work"); await win.selectOption("#dOnly", "error"); await until(() => document.querySelectorAll("#dList .dline").length === 1); await win.click('#dList [data-d="make"]'); await saved(p => p.lines.every(l => !l.error && l.state === "ok"), "the second try"); await idle(); await win.waitForTimeout(300); await win.evaluate(() => { const v = document.querySelector("#dVideo"); if (!v.paused) document.querySelector("#dPlay").click(); }); await win.selectOption("#dOnly", "all");
 });
 
@@ -165,7 +165,7 @@ await step("61 Export: progress, Stop, then the finished video with subtitles fi
 
 await step("62 On to Review & Post (nothing is posted) and to the Video Editor", async () => {
   await win.click('#dPane [data-d="review"]'); await until(() => /waits in Review & Post/.test(document.querySelector("#toasts").textContent)); const q = await win.evaluate(() => window.api.getQueue?.() ?? null);
-  await tab("review"); await until(() => document.querySelector("#tab-review").textContent.includes("Zara builds the roof")); await win.waitForTimeout(500); await shot("21p-dubbing-review"); const said = await win.$$eval("#tab-review textarea", l => l.map(x => x.value).join("\n")); must(/ផ្ទះឫស្សី/.test(said) && /#bamboohouse/.test(said), "no post text in Khmer: " + said.slice(0, 200)); must(!JSON.stringify(q ?? "").includes('"posted"'), "something was posted without an approval");
+  await tab("review"); await until(() => document.querySelector("#tab-review").textContent.includes("Zara builds the roof")); await until(() => document.querySelector("#tab-review video").readyState > 1); await win.waitForTimeout(300); await shot("21p-dubbing-review"); must(/Dubbing 16:9/.test(await win.textContent("#tab-review .post")), "Review & Post does not say where the video is from"); const said = await win.$$eval("#tab-review textarea", l => l.map(x => x.value).join("\n")); must(/ផ្ទះឫស្សី/.test(said) && /#bamboohouse/.test(said), "no post text in Khmer: " + said.slice(0, 200)); must(!JSON.stringify(q ?? "").includes('"posted"'), "something was posted without an approval");
   await tab("dub"); await win.click('#dPane [data-d="editor"]'); await win.waitForSelector("#tab-edit.active"); await until(() => /Zara builds the roof/.test(document.querySelector("#tab-edit").textContent + [...document.querySelectorAll("#tab-edit :is(input, option)")].map(x => x.value + x.textContent).join())); await win.waitForTimeout(300);
 });
 

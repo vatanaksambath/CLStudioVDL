@@ -42,7 +42,7 @@ export async function dubTest(folder, { azureKey = "", geminiKey = "test-gemini"
   let kit = await start(), lost = 0;                       // lost = failed steps before a restart (UI_KEEP_GOING)
   /** The window of the app that runs now (also after a restart). */
   const win = new Proxy({}, { get: (_t, k) => { const v = kit.win[k]; return typeof v === "function" ? v.bind(kit.win) : v; } });
-  const step = (...a) => kit.step(...a), shot = (...a) => kit.shot(...a), tab = t => kit.tab(t), stubDialog = f => kit.stubDialog(f), clipboard = () => kit.clipboard(), cutOff = () => kit.cutOff(), end = async name => { if (lost) { console.log(`${lost} step(s) failed before the restart`); await kit.finish(1); } await kit.end(name); };
+  const step = (...a) => kit.step(...a), shot = async (name, sel) => { await kit.win.evaluate(() => document.querySelectorAll(".toast").forEach(t => t.remove())); await kit.shot(name, sel); }, tab = t => kit.tab(t), stubDialog = f => kit.stubDialog(f), clipboard = () => kit.clipboard(), cutOff = () => kit.cutOff(), end = async name => { if (lost) { console.log(`${lost} step(s) failed before the restart`); await kit.finish(1); } await kit.end(name); };
   /** Files that the app opens with other programs are only written down here. */
   const ready = async () => { kit.win.setDefaultTimeout(12_000); await kit.app.evaluate(({ shell }) => { globalThis.opened = []; shell.openPath = async p => { globalThis.opened.push(["open", p]); return ""; }; shell.showItemInFolder = p => void globalThis.opened.push(["show", p]); }); };
   await ready();

@@ -156,6 +156,8 @@ export function linesPerSpeaker<T extends HeardLine>(lines: T[], parts: (Span & 
   });
 }
 
+/** Languages that `languageOf` can tell by their letters. */
+export const OWN_LETTERS = ["km", "lo", "my", "th", "ko", "ja", "zh", "hi", "ar", "ru"];
 /** The language of a text, as far as its letters show it ("" = many languages use these letters). */
 export function languageOf(text: string): string {
   const n = (re: RegExp) => (text.match(re) ?? []).length, all: [string, number][] = [["km", n(/[\u1780-\u17FF]/g)], ["lo", n(/[\u0E80-\u0EFF]/g)], ["my", n(/[\u1000-\u109F]/g)], ["th", n(/[\u0E00-\u0E7F]/g)], ["ko", n(/[\uAC00-\uD7AF]/g)], ["ja", n(/[\u3040-\u30FF]/g) * 3], ["zh", n(/[\u3400-\u9FFF]/g)], ["hi", n(/[\u0900-\u097F]/g)], ["ar", n(/[\u0600-\u06FF]/g)], ["ru", n(/[\u0400-\u04FF]/g)]];

@@ -1,7 +1,7 @@
 // Shared UI kit: icons, toasts with friendly fixes, confirm dialog, empty states, drag-and-drop,
 // theme (light/dark) and Simple/Pro mode, keyboard-shortcut help.
 import type { Api } from "../preload/preload";
-import { t } from "./i18n";
+import { T, t } from "./i18n";
 import {
   ArrowRight, AudioLines, BookOpen, Bot, CalendarDays, Captions, ChartColumn, Check, ChevronLeft, ChevronRight, CircleCheck, CircleHelp, CircleX, Clapperboard,
   Clock, Copy, Crop, Disc3, Download, Ear, Ellipsis, Eye, Film, Flame, FolderOpen, Globe, House, Image, Info, Keyboard, KeyRound, Languages, Layers, Lightbulb, Link, ListChecks,
@@ -224,13 +224,13 @@ export const VIDEO_IMAGE_EXT = [...IMAGE_EXT, "gif", "bmp", "jfif", "avif"];
 
 // ------------------------------------------------------------ theme + Simple/Pro mode (saved on this computer)
 type Theme = "dark" | "light";
-export function applyTheme(t?: Theme) {
+export function applyTheme(to?: Theme) {
   const saved = (localStorage.getItem("theme") as Theme | null) ?? "dark";   // dark by default (video apps), switch any time
-  const th = t ?? saved;
+  const th = to ?? saved;
   document.documentElement.dataset.theme = th;
   localStorage.setItem("theme", th);
   const b = document.getElementById("themeBtn");
-  if (b) { b.innerHTML = icon(th === "dark" ? "sun" : "moon"); b.title = th === "dark" ? "Light mode" : "Dark mode"; }
+  if (b) { b.innerHTML = icon(th === "dark" ? "sun" : "moon"); b.dataset.tt = th === "dark" ? T("Light mode") : T("Dark mode"); b.title = t(b.dataset.tt); }
 }
 export type Mode = "simple" | "pro";
 export const mode = (): Mode => (localStorage.getItem("mode") as Mode | null) ?? "simple";

@@ -5,6 +5,8 @@ export const KM: Record<string, string> = {
   "Home": "ទំព័រដើម", "Create": "បង្កើត", "Music Video": "វីដេអូចម្រៀង", "Story Studio": "ស្ទូឌីយោរឿង", "Video Editor": "កាត់តវីដេអូ", "Repurpose": "កែច្នៃវីដេអូ", "Dubbing": "បញ្ចូលសំឡេង",
   "Grow & publish": "ពង្រីក និងបោះផ្សាយ", "Grow": "ពង្រីកផេក", "Review & Post": "ពិនិត្យ និងបង្ហោះ", "Automation": "ស្វ័យប្រវត្តិកម្ម", "Flow account": "គណនី Flow", "Batch queue": "ជួរការងារ",
   "Settings": "ការកំណត់", "Log": "កំណត់ហេតុ", "Simple": "ងាយ", "Pro": "កម្រិតខ្ពស់",
+  "Language of the menu and the Dubbing page": "ភាសារបស់ម៉ឺនុយ និងទំព័របញ្ចូលសំឡេង", "Simple hides advanced options. Pro shows everything.": "«ងាយ» លាក់ជម្រើសពិបាក។ «កម្រិតខ្ពស់» បង្ហាញទាំងអស់។",
+  "Keyboard shortcuts (?)": "គ្រាប់ចុចកាត់ (?)", "Setup guide": "ការណែនាំដំឡើង", "User guide (opens in your browser)": "សៀវភៅណែនាំ (បើកក្នុង Browser)", "Check for a new version": "ពិនិត្យមើលកំណែថ្មី", "Light mode": "ផ្ទៃភ្លឺ", "Dark mode": "ផ្ទៃងងឹត",
   // common
   "Cancel": "បោះបង់", "OK": "យល់ព្រម", "Start": "ចាប់ផ្តើម", "End": "ចប់", "Stop": "បញ្ឈប់", "Open": "បើក", "Open Settings": "បើកការកំណត់", "Delete": "លុប", "Remove": "ដកចេញ", "Replace": "ជំនួស", "Name": "ឈ្មោះ", "Undo": "ត្រឡប់វិញ", "Redo": "ធ្វើឡើងវិញ",
   "Search": "ស្វែងរក", "More": "ច្រើនទៀត", "Saved": "បានរក្សាទុក", "Import": "នាំចូល", "ready": "រួចរាល់", "Automatic": "ស្វ័យប្រវត្តិ", "Automatic: {name}": "ស្វ័យប្រវត្តិ៖ {name}", "Find out": "រកមើលដោយស្វ័យប្រវត្តិ", "Get it": "ទាញយក", "Get them": "ទាញយក", "Show file": "បង្ហាញឯកសារ", "a video": "វីដេអូ",
