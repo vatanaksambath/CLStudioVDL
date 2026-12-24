@@ -13,7 +13,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "Zara's e2e-")), out = path.jo
 const electron = (await import("electron")).default, useXvfb = process.platform === "linux" && !process.env.DISPLAY;
 if (fs.existsSync("/opt/pw-browsers/chromium") && !process.env.FAS_BROWSER) process.env.FAS_BROWSER = "/opt/pw-browsers/chromium";
 if (process.platform === "linux") process.env.FAS_BROWSER_ARGS ??= "--no-sandbox";
-const env = { ...process.env, FAS_E2E: "1", FAS_E2E_OUT: out, FAS_E2E_DIR: path.join(tmp, "inspect"), FAS_FLOW_URL: flow.url, FAS_SELECTORS_URL: `${flow.url}flow-map.json`, HOME: tmp };
+const env = { ...process.env, FAS_E2E: "1", FAS_E2E_OUT: out, FAS_E2E_DIR: path.join(tmp, "inspect"), FAS_FLOW_URL: flow.url, FAS_SELECTORS_URL: `${flow.url}flow-map.json`, ...(process.platform === "darwin" ? {} : { HOME: tmp }) };          // on a Mac the browser finds its keychain through HOME: with another one it asks, and loads no page
 const child = spawn(useXvfb ? "xvfb-run" : electron, [...(useXvfb ? ["-a", electron] : []), ".", "--no-sandbox", `--user-data-dir=${profile}`], { env, stdio: "inherit" });
 const slow = setTimeout(() => { console.error("The app did not end in time."); child.kill(); }, 240_000);
 const code = await new Promise(r => child.on("exit", r));

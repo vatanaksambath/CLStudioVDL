@@ -112,6 +112,7 @@ jobs:
     needs: check
     if: needs.check.outputs.release == 'true'
     strategy:
+      fail-fast: false
       matrix:
         os: [macos-26-intel, macos-15]
     runs-on: ${{ matrix.os }}
@@ -124,6 +125,8 @@ jobs:
       - run: node scripts/mac-parts.mjs
       - name: Tests on a Mac
         run: node scripts/ci-run.mjs "Tests on ${{ matrix.os }}" npm test
+      # nobody ever opened Chrome on this Mac: macOS would ask "Are you sure you want to open it?" and wait for a click for ever. A user answers this once
+      - run: xattr -dr com.apple.quarantine "/Applications/Google Chrome.app" || sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app"
       - name: Google Flow in the browser on a Mac
         run: node scripts/ci-run.mjs "Flow window on ${{ matrix.os }}" npm run test:e2e
 

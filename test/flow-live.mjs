@@ -189,6 +189,12 @@ part("the app starts again while the window is still open", {}, async ({ driver,
   assert.equal(e.message, "cancelled");
 });
 
+part("the Flow page does not load", {}, async ({ flow, driver }) => {
+  flow.close();          // like a computer without internet
+  const e = await fails(driver.generate("nobody is there", { signal: signal() }));
+  assert.equal(e.what, "page"); assert.equal(e.pause, true); assert.match(e.message, /did not load/); assert.equal(flow.made.length, 0);
+});
+
 part("no browser on this computer", {}, async ({ make }) => {
   const d = make(() => null);
   assert.deepEqual([(await d.status()).step, (await d.status()).browser], ["no_browser", null]);

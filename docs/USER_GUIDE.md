@@ -588,6 +588,8 @@ The tiers are only a guide: real CPM changes with the niche, the season (higher 
 | "No Gemini API key" / "Add a key in Settings" | Settings → Connections: paste the key, press **Test**, then **Save settings**. |
 | "Couldn't sign you in: this browser or app may not be secure" | You have version 1.3.0 or older. Install the newest version: it opens Flow in your own browser. |
 | Clips do not start | Flow account → **Open Google Flow** and sign in. Leave this browser window open. |
+| Mac: "Google Chrome" is an app downloaded from the Internet. Are you sure you want to open it? | Your Mac asks this once, when Chrome is new. Click **Open**, then **Open Google Flow** again. |
+| "The Flow page did not load" | Look at the browser window: maybe it asks you something, or there is no internet. Then press **Start** again. |
 | Flow says "unusual activity" | It was too fast for Google. The queue stops by itself. Wait 30 to 60 minutes, then press **Start**. |
 | The app does not find something on the Flow page | Google has changed Flow. Flow account → **Inspect Flow** saves two files without your private data: send them to support. |
 | "Quota exceeded" (YouTube) | The free daily quota is used up. It resets at midnight Pacific time (about 3 PM in Cambodia). |

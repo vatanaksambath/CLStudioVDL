@@ -143,6 +143,7 @@ export class FlowDriver {
     const s = await this.ask<Look>("look", this.map.find, this.map.grid);
     if (this.at(s.url) !== "flow") {          // Google wants a new sign-in: no line to the app during that
       this.letGo();
+      if (/^(about|[a-z]+-error):/.test(s.url)) throw new NeedsUser("The Flow page did not load. Look at the browser window: maybe it asks you something, or there is no internet. Then press Start again.", "page");
       throw new NeedsUser("Sign in to Google Flow in the browser window first (Flow account → Open Google Flow), then press Start again.", "sign_in");
     }
     return s;

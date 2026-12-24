@@ -19,7 +19,7 @@ export async function runE2E({ driver, queue, log }: { driver: FlowDriver; queue
       { project: "e2e", name: "EP01_S3", kind: "text2video", prompt: "FAIL: this prompt makes the practice page report an error." },
     ]);
     queue.start();
-    await queue.idle();
+    await new Promise<void>((ok, no) => { queue.once("paused", why => no(new Error(`The queue stopped: ${why}`))); void queue.idle().then(ok); });
     const insp = await driver.inspect(process.env.FAS_E2E_DIR || "e2e-out");
     // something that only the user can do: the queue keeps the clip and stops
     const [last] = queue.add([{ project: "e2e", name: "EP01_S4", kind: "text2video", prompt: "UNUSUAL activity." }]);
