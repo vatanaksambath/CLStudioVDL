@@ -305,7 +305,8 @@ test("problems with the voice services: limit, wrong key, one bad line, Stop; fi
   // stop: what is finished stays
   mk(Array.from({ length: 12 }, (_, i) => `លេខ ${i}`)); azure.state.slow = 150; const job = s.makeVoices(p.id); await assert.rejects(s.makeVoices(p.id), /already working/); await assert.rejects(async () => s.remove(p.id), /still working/); const t1 = Date.now(), seen = events.length; while (Date.now() - t1 < 8000 && !events.slice(seen).some(e => /^[3-6] of 12/.test(e.data.note ?? ""))) await new Promise(r => setTimeout(r, 10)); s.cancel(p.id);
   await assert.rejects(job, (e: StudioError) => e.code === "cancelled"); azure.state.slow = 0; const done = s.view(p.id).lines.filter(l => l.state === "ok").length; assert.ok(done >= 2 && done < 12, `${done} voices`);
-  azure.state.calls.length = 0; assert.equal((await s.makeVoices(p.id)).made, 12 - done); assert.equal(azure.state.calls.length, 12 - done); assert.equal(events.at(-1)?.ch, "dub:progress"); assert.equal(events.at(-1)?.data.stage, "");
+  // a request that was on its way at the Stop may reach the server late: only the missing ones are asked for again
+  const missing = s.view(p.id).lines.filter(l => l.state !== "ok").map(l => l.translation).sort(); azure.state.calls.length = 0; assert.equal((await s.makeVoices(p.id)).made, 12 - done); assert.deepEqual([...new Set(azure.state.calls.map(c => c.text))].sort(), missing); assert.ok(azure.state.calls.length <= 12 - done + 3, `${azure.state.calls.length} requests`); assert.equal(events.at(-1)?.ch, "dub:progress"); assert.equal(events.at(-1)?.data.stage, "");
   s.stop();
 });
 
