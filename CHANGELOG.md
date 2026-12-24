@@ -3,6 +3,33 @@
 Every version is published on the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases) with a portable Windows app (no install needed).
 Read the [User guide](docs/USER_GUIDE.md) to get started.
 
+## v1.1.1 (2026-12-24)
+
+This version makes the app work with more kinds of files. If you edit phone videos, screen recordings or photos, please update.
+
+### New
+- **GIF** pictures in the Video Editor and in Repurpose (extra shots, reaction window). They move, and start again when they end. BMP, JFIF and AVIF pictures work too.
+- **Clear message when a file cannot be used**: the Video Editor tells you which file was not added, and why. Before, this was only written in the Log.
+- **Reverse** works on clips of any length (before: up to 60 seconds).
+
+### Fixed
+- **Sound and captions in time**: in some recordings the sound starts later than the picture. In the Video Editor this sound came too early, and automatic captions too (also in Repurpose). Now everything stays in its place.
+- **True colors**: photos in the Video Editor, music videos and long mixes had slightly wrong colors (for example darker greens). Now they look like the original.
+- **iPhone HDR videos** have normal colors in every tool. Before, only Repurpose did this.
+- **Right shape**: videos from some old cameras looked squeezed in the Video Editor.
+- **Recordings from a browser** (webm files that do not say how long they are) can be imported.
+- **See-through pictures** (PNG) stand on the background color you chose. Before, a hidden color could show.
+- The export no longer stops when the whole edit is silent and shorter than 3 seconds, or when a picture has signs like `%03d` in its name.
+- If you moved or deleted a file after you added it, the export now says which clip needs it.
+
+### Download
+- `CLStudioVDL-1.1.1-portable.exe`: one file, no install. Double-click to start.
+- `CLStudioVDL-1.1.1-win-x64.zip`: unzip anywhere, then open `CLStudioVDL.exe` (starts faster than the one-file version).
+- Windows 10 or 11, 64-bit. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app is not code-signed yet).
+- Updating from an older version: use the new file instead of the old one. Your settings, keys and projects stay.
+
+Looking for Repurpose, the new page that makes many short clips from one video? Read [what is new in 1.1.0](https://github.com/vatanaksambath/CLStudioVDL/releases/tag/v1.1.0).
+
 ## v1.1.0 (2026-12-24)
 
 ### New: Repurpose, many short clips from one video

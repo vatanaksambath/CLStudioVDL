@@ -8,7 +8,7 @@ import {
   type ClipPreset, type ConfirmedRights, type DiscoveryMode, type DiscoveryResult, type QueuePage, type RepurposeOptions, type RightsStatus, type SourceFilters, type SourcePlatform, type SourceVideo, type StudioClip,
   type StudioJob, type StudioJobItem, type StudioSettings, type Watch,
 } from "../shared/studio";
-import { $, IMAGE_EXT, VIDEO_EXT, ask, copyText, dropFiles, emptyState, errMsg, esc, fileUrl, fmtNum, icon, mmss, modal, openTab, redraw, taken, toast } from "./ui";
+import { $, VIDEO_EXT, VIDEO_IMAGE_EXT, ask, copyText, dropFiles, emptyState, errMsg, esc, fileUrl, fmtNum, icon, mmss, modal, openTab, redraw, taken, toast } from "./ui";
 import { openEdit } from "./editor";
 import { clipJobChanged, exportDialog, openClip, safeZones } from "./studioClip";
 
@@ -358,7 +358,7 @@ function setOption(t: HTMLInputElement) {
 async function pickFile(kind: "music" | "broll" | "pip") {
   if (kind === "music") { const f = await api.pickAudio(); if (f) opts = { ...opts, music: f }; }
   else {
-    const f = (await api.pickMedia()).filter(x => [...VIDEO_EXT, ...IMAGE_EXT].includes(x.split(".").pop()!.toLowerCase()));
+    const f = (await api.pickMedia()).filter(x => [...VIDEO_EXT, ...VIDEO_IMAGE_EXT].includes(x.split(".").pop()!.toLowerCase()));
     if (f.length) opts = kind === "broll" ? { ...opts, broll: [...new Set([...opts.broll, ...f])].slice(0, 20) } : { ...opts, pip: { corner: "tr", size: 30, sound: true, ...opts.pip, file: f[0] } };
   }
   drawMake();

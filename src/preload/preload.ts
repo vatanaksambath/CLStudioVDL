@@ -94,7 +94,7 @@ const api = {
     apply: (id: string, ops: EditOp[]): Promise<{ project: EditProject; results: string[] }> => ipcRenderer.invoke("editor:apply", id, ops),
     undo: (id: string): Promise<EditProject> => ipcRenderer.invoke("editor:undo", id),
     redo: (id: string): Promise<EditProject> => ipcRenderer.invoke("editor:redo", id),
-    importMedia: (id: string, files: string[], add = true): Promise<EditProject> => ipcRenderer.invoke("editor:import", id, files, add),
+    importMedia: (id: string, files: string[], add = true): Promise<EditProject & { problems: string[] }> => ipcRenderer.invoke("editor:import", id, files, add),
     thumbs: (id: string): Promise<Record<string, string>> => ipcRenderer.invoke("editor:thumbs", id),
     filmstrip: (id: string, mediaId: string): Promise<string[]> => ipcRenderer.invoke("editor:filmstrip", id, mediaId),
     silences: (id: string, min?: number, db?: number): Promise<{ start: number; end: number }[]> => ipcRenderer.invoke("editor:silences", id, min, db),

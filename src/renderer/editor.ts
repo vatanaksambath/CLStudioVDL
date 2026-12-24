@@ -5,7 +5,7 @@ import type { AudioClip, Clip, EditProject, MediaItem, TextItem } from "../share
 import { TRANSITIONS, FILTERS, NO_ADJUST } from "../shared/editor";
 import type { EditOp } from "../main/editor/ops";
 import { at, clipLen, duration, layout } from "../main/editor/timeline";
-import { AUDIO_EXT, IMAGE_EXT, VIDEO_EXT, ask, dropFiles, openTab, showError, showShortcuts, toast } from "./ui";
+import { AUDIO_EXT, VIDEO_EXT, VIDEO_IMAGE_EXT, ask, dropFiles, openTab, showError, showShortcuts, toast } from "./ui";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -454,14 +454,16 @@ $("eKeys").onclick = () => showShortcuts();
 $("eImport").onclick = () => importFiles();
 // drop videos, pictures or songs from the computer onto the media bin or the player
 for (const el of [document.querySelector<HTMLElement>(".ebin")!, document.querySelector<HTMLElement>(".estage")!])
-  dropFiles(el, [...VIDEO_EXT, ...IMAGE_EXT, ...AUDIO_EXT], f => void importFiles(f), "videos, pictures or songs");
+  dropFiles(el, [...VIDEO_EXT, ...VIDEO_IMAGE_EXT, ...AUDIO_EXT], f => void importFiles(f), "videos, pictures or songs");
 const importFiles = (given?: string[]) => run("Import", async () => {
   if (!cur) { const p = await api.editor.create("New edit", gv("eNewAspect") as EditProject["canvas"]["aspect"]); await refreshList(p.id); }
   const files = given ?? await api.pickMedia();
   if (!files.length) return;
   status("Importing…");
-  cur = await api.editor.importMedia(cur!.id, files);
-  thumbs = await api.editor.thumbs(cur.id); status(""); fitZoom(); show();
+  const { problems, ...p } = await api.editor.importMedia(cur!.id, files).finally(() => status(""));
+  cur = p;
+  thumbs = await api.editor.thumbs(cur.id); fitZoom(); show();
+  if (problems.length) toast(problems.slice(0, 3).join(" ") + (problems.length > 3 ? ` And ${problems.length - 3} more.` : ""), "warn", { title: problems.length === 1 ? "One file was not added" : `${problems.length} files were not added`, ms: 12000 });
 });
 $("eAddText").onclick = () => cur && op({ type: "add_text", text: { text: "YOUR TEXT", start: t, end: Math.min(t + 3, Math.max(dur(), t + 3)), y: 0.2, size: 7, kind: "title", anim: "pop" } }).then(() => { const x = cur!.texts.reduce((a, b) => (Math.abs(b.start - t) < Math.abs(a.start - t) ? b : a)); sel = { kind: "text", id: x.id }; showInspectorTab(); show(); });
 $("eSil").onclick = () => cur && run("Silences", async () => {

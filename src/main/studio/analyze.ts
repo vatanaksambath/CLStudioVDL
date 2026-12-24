@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 import { orientationOf, type Orientation } from "../../shared/studio";
 import { ffmpegPath } from "../music/ffmpeg";
-import { detectScenes, detectSilence, probe } from "../editor/media";
+import { detectScenes, detectSilence, facts, probe } from "../editor/media";
 import { energyCurve } from "../grow/shorts";
 import { StudioError } from "./http";
 
@@ -17,11 +17,6 @@ export interface SourceInfo {
 /** Shape of the visible picture: width divided by height. */
 export const pictureAspect = (i: SourceInfo) => (i.picture.w * i.sar) / i.picture.h;
 export interface Span { start: number; end: number }
-
-const headerOf = (file: string) => new Promise<string>(resolve => {
-  const p = spawn(ffmpegPath(), ["-hide_banner", "-i", file], { stdio: ["ignore", "ignore", "pipe"] });
-  let s = ""; p.stderr.on("data", (d: Buffer) => (s += d)); p.on("close", () => resolve(s)); p.on("error", () => resolve(""));
-});
 
 /** Black bars around the picture (a wide video saved inside a portrait one, or the other way round). Checked at 5 places of the video. */
 export async function pictureBox(file: string, w: number, h: number, duration: number): Promise<Box> {
@@ -46,11 +41,10 @@ export async function inspect(file: string): Promise<SourceInfo> {
   const m = await probe(file).catch((e: Error) => { throw new StudioError("corrupt_file", `The video cannot be read: ${e.message}`, { hint: "Download or attach it again." }); });
   if (m.kind !== "video" || !m.width || !m.height) throw new StudioError("corrupt_file", "This file has no picture track.", { retryable: false });
   if (m.duration < 3) throw new StudioError("too_short", `The video is only ${m.duration.toFixed(1)} seconds long. At least 3 seconds are needed.`, { retryable: false });
-  const [picture, head] = await Promise.all([pictureBox(file, m.width, m.height, m.duration), headerOf(file)]);
-  const v = /Stream #[^\n]*Video:[^\n]*/.exec(head)?.[0] ?? "", r = /SAR (\d+):(\d+)/.exec(v), sar = r && +r[1] > 0 && +r[2] > 0 ? +r[1] / +r[2] : 1;
+  const f = await facts(file), picture = await pictureBox(file, f.width, f.height, m.duration);
   return {
-    width: m.width, height: m.height, duration: m.duration, fps: m.fps, hasAudio: m.hasAudio, picture, sar, orientation: orientationOf(picture.w * sar, picture.h),
-    hdr: /arib-std-b67|smpte2084/.test(v), sdColors: /smpte170m|bt470bg/.test(v) || (!/bt709|bt2020/.test(v) && Math.min(m.width, m.height) < 700),
+    width: f.width, height: f.height, duration: m.duration, fps: m.fps, hasAudio: m.hasAudio, picture, sar: f.pixel, orientation: orientationOf(picture.w * f.pixel, picture.h),
+    hdr: f.hdr, sdColors: f.sd,
   };
 }
 

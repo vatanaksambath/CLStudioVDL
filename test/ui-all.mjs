@@ -328,6 +328,28 @@ await step("06 Video Editor: new edit, import, split, trim, text, inspector", as
   await win.waitForFunction(n => document.querySelectorAll("#eTrackV .eclip").length === n, before);
 });
 
+await step("06c Import button: a GIF with a strange name, and a clear message for a broken file", async () => {
+  const main = await win.$eval("#eProject", s => s.value), gif = path.join(tmp, "Zara's 100% bamboo #1.gif"), broken = path.join(tmp, "broken clip.mp4");
+  run("-f", "lavfi", "-i", "testsrc2=s=320x180:r=10:d=1", gif); fs.writeFileSync(broken, "not a video");
+  await win.click("#eNew");
+  await win.waitForFunction(m => document.querySelector("#eProject").value !== m && !document.querySelector("#eTrackV .eclip"), main);
+  await stubDialog([broken, gif]);
+  await win.click("#eImport");
+  await win.waitForFunction(() => [...document.querySelectorAll(".toast.warn")].some(t => /One file was not added/.test(t.textContent) && /broken clip\.mp4/.test(t.textContent)));
+  await win.waitForFunction(() => document.querySelectorAll("#eTrackV .eclip").length === 1);
+  await win.waitForFunction(() => [...document.querySelectorAll(".estage img")].some(i => i.style.display === "block" && i.naturalWidth === 320), null, { timeout: 10_000 });   // the preview shows it
+  // only a broken file: an error with the reason, and the edit stays as it was
+  await stubDialog([broken]);
+  await win.click("#eImport");
+  await win.waitForFunction(() => [...document.querySelectorAll(".toast.error")].some(t => /Import/.test(t.textContent) && /broken clip\.mp4/.test(t.textContent)));
+  await win.evaluate(() => { window.__uiErrors.splice(0); document.querySelectorAll(".toast .tx").forEach(b => b.click()); });
+  if ((await win.locator("#eTrackV .eclip").count()) !== 1) throw new Error("The edit changed.");
+  await win.click("#eDel");
+  await win.waitForFunction(m => [...document.querySelector("#eProject").options].some(o => o.value === m), main);
+  await win.selectOption("#eProject", main);
+  await win.waitForFunction(() => document.querySelectorAll("#eTrackV .eclip").length === 3);
+});
+
 await step("07 Claude in the editor: one request, it cuts pauses, adds a title, look and fades", async () => {
   await win.click('.etab[data-p="ai"]');
   await win.fill("#eAsk", "Cut the pauses, add a short title hook, make it warm with soft cuts.");

@@ -101,6 +101,15 @@ test("text to ASS: position, box, animations, escaping", () => {
   assert.ok(!ass.includes("{x}"));
 });
 
+test("export: one short clip without any sound, in every shape", { timeout: 120_000 }, async () => {
+  const quiet = path.join(tmp, "silent.mp4"); execFileSync(ffmpegPath(), ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=360x640:r=24:d=2", "-c:v", "libx264", "-pix_fmt", "yuv420p", quiet]);
+  for (const aspect of ["9:16", "16:9", "1:1", "4:5"] as const) {
+    const p = project(), m = await probe(quiet); p.canvas.aspect = aspect; p.master.normalize = true; p.media.push(m); T.addClip(p, m.id);
+    const out = path.join(tmp, `silent-${aspect.replace(":", "x")}.mp4`); await renderEdit({ project: p, out, fontsDir: fonts, opts: { quality: "draft", height: 360 } });
+    const d = await probe(out); assert.ok(Math.abs(d.duration - 2) < 0.1 && d.hasAudio, `${aspect}: ${d.duration} s`);
+  }
+});
+
 test("export: clips + picture + transitions + speed + text + ducked music", { timeout: 180_000 }, async () => {
   const p = project();
   const v = await probe(vid), i = await probe(pic), m = await probe(music);

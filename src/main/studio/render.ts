@@ -7,14 +7,13 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { LOUDNESS, presetSpec, type ClipLayout, type ClipPreset, type RepurposeOptions, type TimedText } from "../../shared/studio";
 import { ffmpeg, ffmpegPath } from "../music/ffmpeg";
-import { probe, thumbnail } from "../editor/media";
+import { HD, HDR, facts, firstSteps, hdEnd, hdScale, hold, probe, stillInput, thumbnail } from "../editor/media";
 import { pictureAspect, tighten, type Signals, type SourceInfo, type Span } from "./analyze";
 import { clipAss, H, hookClearOfFaces, places, W, type Places } from "./captions";
 import { StudioError } from "./http";
 import { ASIDE, cameraAt, cameraPath, cropWidth, faceBands, jumps, pathExpr, splitViews, type Key, type Look } from "./track";
 
 const SR = 48000;
-const IMG = /\.(png|jpe?g|webp|bmp)$/i;
 export const HOOK_CARD = 1.5, OUTRO = 2, HOOK_TEXT = 2.8, VOICE_AT = 0.25;
 
 // ------------------------------------------------------------ time
@@ -69,7 +68,6 @@ export function zoomKeys(marks: number[], len: number, lively: boolean): Key[] {
   return keys;
 }
 
-const HDR = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p";
 const even = (x: number) => Math.max(2, Math.round(x / 2) * 2);
 
 /** Zoom is around this point of the screen; tall pictures lose more at the bottom than at the top. */
@@ -78,13 +76,13 @@ export interface View { layout: ClipLayout; keys: Key[]; zoom: Key[] | null; loo
 /** Filter graph [0:v] -> [v]: one part of the source in the chosen layout. `off` = seconds from the clip's first source moment (camera times count from there). */
 export function viewGraph(info: SourceInfo, view: View, place: Places, fps: number, off: number): string {
   const b = info.picture, ar = pictureAspect(info), full = b.w === info.width && b.h === info.height;
-  const colors = info.hdr ? "" : info.sdColors ? ":in_color_matrix=bt601:out_color_matrix=bt709:out_range=tv" : ":out_range=tv";
+  const colors = hdScale({ hdr: info.hdr, still: false, sd: info.sdColors });
   const pre = [full ? "" : `crop=${b.w}:${b.h}:${b.x}:${b.y}`, `fps=${fps}:start_time=0`, "tpad=stop_mode=clone:stop_duration=3", info.hdr ? HDR : ""].filter(Boolean).join(",");
-  const post = "setsar=1,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709,format=yuv420p";
+  const post = hdEnd();
   if (view.layout === "blur" || view.layout === "safe-pad") {
     const p = place.picture!;
-    return `[0:v]${pre},split=2[a][b];[a]scale=270:480:force_original_aspect_ratio=increase${colors},crop=270:480,gblur=sigma=11,scale=${W}:${H}:flags=bilinear,eq=brightness=-0.1:saturation=1.08,setsar=1[bg];` +
-      `[b]scale=${p.w}:${p.h}${colors},setsar=1[fg];[bg][fg]overlay=${p.x}:${p.y},${post}[v]`;
+    return `[0:v]${pre},split=2[a][b];[a]scale=270:480:force_original_aspect_ratio=increase${colors},crop=270:480,gblur=sigma=11,scale=${W}:${H}:flags=bilinear,eq=brightness=-0.1:saturation=1.08,setsar=1,${HD}[bg];` +
+      `[b]scale=${p.w}:${p.h}${colors},setsar=1,format=yuv420p,${HD}[fg];[bg][fg]overlay=${p.x}:${p.y},${post}[v]`;
   }
   if (view.layout === "split") {
     const views = splitViews(view.look ?? { frames: 0, aspect: ar, shots: [], speaker: [] }, info, view.focus);
@@ -182,7 +180,7 @@ export async function renderClip(j: ClipJob): Promise<RenderResult> {
     }
   }));
   const quiet = (n: number) => ["-f", "lavfi", "-t", String(n + 1), "-i", `anullsrc=r=${SR}:cl=stereo`];
-  const card = async (from: string[], sec: number, out: string) => ffmpeg([...from, ...quiet(sec), "-filter_complex", `[0:v]scale=540:960,tpad=stop_mode=clone:stop_duration=${sec + 1},gblur=sigma=9,scale=${W}:${H}:flags=bilinear,eq=brightness=-0.2:saturation=0.9,setsar=1,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709,format=yuv420p[v];[1:a]atrim=end_sample=${Math.round(sec * SR)}[a]`,
+  const card = async (from: string[], sec: number, out: string) => ffmpeg([...from, ...quiet(sec), "-filter_complex", `[0:v]scale=540:960,tpad=stop_mode=clone:stop_duration=${sec + 1},gblur=sigma=9,scale=${W}:${H}:flags=bilinear,eq=brightness=-0.2:saturation=0.9,${hdEnd()}[v];[1:a]atrim=end_sample=${Math.round(sec * SR)}[a]`,
     "-map", "[v]", "-map", "[a]", "-frames:v", String(Math.round(sec * fps)), ...enc, out], { cwd: j.work, signal });
   if (tl.intro) await card(["-i", names[0]], tl.intro, "intro.mkv");
   if (tl.outro) await card(["-sseof", "-0.3", "-i", names[names.length - 1]], tl.outro, "outro.mkv");
@@ -214,18 +212,19 @@ export async function renderClip(j: ClipJob): Promise<RenderResult> {
     const args: string[] = ["-i", "base.mkv", "-i", "sound.wav"], g: string[] = [];
     let v = "[0:v]", k = 2;
     for (const c of cut) {
-      const picture = IMG.test(c.file);
-      args.push(...(picture ? ["-loop", "1", "-framerate", String(fps), "-t", String(c.len)] : ["-t", String(c.len + 0.2)]), "-i", c.file);
-      g.push(`[${k}:v]scale=${W}:${H}:force_original_aspect_ratio=increase:out_range=tv,crop=${W}:${H},setsar=1,fps=${fps},format=yuv420p,setpts=PTS-STARTPTS+${c.at}/TB[b${k}]`, `${v}[b${k}]overlay=0:0:eof_action=pass:enable='between(t,${c.at},${(c.at + c.len - 0.01).toFixed(2)})'[o${k}]`);
+      const f = await facts(c.file);
+      args.push(...(f.still ? stillInput(c.file, f, fps, c.len) : ["-t", String(c.len + 0.2), "-i", c.file]));
+      g.push(`[${k}:v]${[...firstSteps(f, W, H), hold(fps, c.len)].join(",")},trim=end=${c.len},scale=${W}:${H}:force_original_aspect_ratio=increase${hdScale(f)},setsar=1,format=yuv420p,${HD},crop=${W}:${H},setpts=PTS-STARTPTS+${c.at}/TB[b${k}]`, `${v}[b${k}]overlay=0:0:eof_action=pass:enable='between(t,${c.at},${(c.at + c.len - 0.01).toFixed(2)})'[o${k}]`);
       v = `[o${k}]`; k++;
     }
     if (pip) {
       const w = even((W * pip.size) / 100), h = even(w * 1.25), x = /l/.test(pip.corner) ? Math.max(24, spec.safe.left) : W - Math.max(24, spec.safe.right) - w - 8, y = pip.corner.startsWith("t") ? spot.hookTop + (o.hook === "text" && spot.hookBottom === null ? 190 : 10) : spot.captionBottom - 220 - h;
-      args.push(...(pip.m.kind === "image" ? ["-loop", "1", "-framerate", String(fps), "-t", tl.total.toFixed(2)] : ["-ss", pipAt.toFixed(3), "-t", tl.total.toFixed(2)]), "-i", pip.file);
-      g.push(`[${k}:v]scale=${w}:${h}:force_original_aspect_ratio=increase:out_range=tv,crop=${w}:${h},setsar=1,fps=${fps},format=yuv420p,pad=${w + 8}:${h + 8}:4:4:color=white,setpts=PTS-STARTPTS+${tl.intro}/TB[pip]`, `${v}[pip]overlay=${x}:${y}:eof_action=pass:enable='between(t,${tl.intro},${(tl.total - tl.outro - 0.01).toFixed(2)})'[p]`);
+      const f = await facts(pip.file);
+      args.push(...(f.still ? stillInput(pip.file, f, fps, tl.total) : ["-ss", pipAt.toFixed(3), "-t", tl.total.toFixed(2), "-i", pip.file]));
+      g.push(`[${k}:v]${[...firstSteps(f, w, h), f.still ? hold(fps, tl.total) : `fps=${fps}:start_time=0`].join(",")},scale=${w}:${h}:force_original_aspect_ratio=increase${hdScale(f)},setsar=1,format=yuv420p,${HD},crop=${w}:${h},pad=${w + 8}:${h + 8}:4:4:color=white,setpts=PTS-STARTPTS+${tl.intro}/TB[pip]`, `${v}[pip]overlay=${x}:${y}:eof_action=pass:enable='between(t,${tl.intro},${(tl.total - tl.outro - 0.01).toFixed(2)})'[p]`);
       v = "[p]";
     }
-    g.push(`${v}ass=${texts}:fontsdir=fonts,format=yuv420p[v]`);
+    g.push(`${v}ass=${texts}:fontsdir=fonts,${hdEnd()}[v]`);
     const out = path.resolve(j.out(spec.id)), t = j.tags;
     fs.mkdirSync(path.dirname(out), { recursive: true });
     await ffmpeg([...args, "-filter_complex", g.join(";"), "-map", "[v]", "-map", "1:a", "-t", tl.total.toFixed(4), "-c:v", "libx264", "-preset", "fast", "-crf", String(spec.crf), "-maxrate", `${spec.maxKbps}k`, "-bufsize", `${spec.maxKbps * 2}k`,

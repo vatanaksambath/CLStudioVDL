@@ -7,7 +7,7 @@ import { LANGUAGES } from "../../shared/grow";
 import type { LyricLine, MusicRenderSettings } from "../../shared/music";
 import { toSrt } from "../music/render";
 import { ffmpeg, filterPath } from "../music/ffmpeg";
-import { probe } from "../editor/media";
+import { facts, firstSteps, hdEnd, hdScale, probe } from "../editor/media";
 import type { AiJson } from "./ai";
 
 export interface TimedLine { start: number; end: number; text: string }
@@ -81,7 +81,8 @@ export async function burnDual(video: string, orig: TimedLine[], tr: string[], c
   const ass = out.replace(/\.mp4$/i, ".ass");
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(ass, dualAss(orig, tr, v.width, v.height, r));
-  await ffmpeg(["-i", video, "-vf", `subtitles=${filterPath(ass)}:fontsdir=${filterPath(fontsDir)},format=yuv420p`, "-c:v", "libx264", "-preset", "medium", "-crf", "19",
+  const know = await facts(video), even = (x: number) => Math.max(2, Math.round(x / 2) * 2), W = even(v.width), H = even(v.height);
+  await ffmpeg(["-i", video, "-vf", [...firstSteps(know, W, H), `scale=${W}:${H}${hdScale(know)}`, `subtitles=${filterPath(ass)}:fontsdir=${filterPath(fontsDir)}`, hdEnd()].join(","), "-c:v", "libx264", "-preset", "medium", "-crf", "19",
     "-c:a", "copy", "-movflags", "+faststart", out], { signal });
   fs.rmSync(ass, { force: true });
   return out;

@@ -5,9 +5,9 @@ import path from "node:path";
 import type { ShortMoment } from "../../shared/grow";
 import type { AudioAnalysis, LyricLine, MusicRenderSettings } from "../../shared/music";
 import { DEFAULT_RENDER } from "../../shared/music";
-import { decodeAudio, ffmpeg, filterPath } from "../music/ffmpeg";
+import { decodeAudio, ffmpeg, filterPath, steady } from "../music/ffmpeg";
 import { buildAss } from "../music/render";
-import { probe } from "../editor/media";
+import { HD, facts, firstSteps, hdEnd, hdScale, hold, probe } from "../editor/media";
 
 /** Loudness per half second (0..1), the "energy" of any video's sound. */
 export async function energyCurve(file: string, step = 0.5): Promise<number[]> {
@@ -99,15 +99,15 @@ export interface ShortInput {
 
 /** One 1080x1920 clip. A landscape source is cropped to the middle ("crop") or fitted over a blurred copy ("blur"). */
 export async function cutShort(s: ShortInput): Promise<string> {
-  const v = await probe(s.video);
-  const len = Math.max(1, s.end - s.start);
+  const v = await probe(s.video), know = await facts(s.video);
+  const len = Math.max(1, Math.min(s.end, v.duration) - s.start);
   const W = 1080, H = 1920, fps = 30;
   const portrait = v.height > v.width * 1.3;
   const mode = s.mode === "auto" || !s.mode ? (portrait ? "crop" : "blur") : s.mode;
-  let g = mode === "crop"
-    ? `[0:v]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H}`
-    : `[0:v]split[a][b];[a]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=25:2,eq=brightness=-0.08[bg];[b]scale=${W}:-2[fg];[bg][fg]overlay=0:(H-h)/2`;
-  g += `,fps=${fps},setsar=1,fade=t=in:st=0:d=0.25,fade=t=out:st=${(len - 0.4).toFixed(2)}:d=0.4`;
+  const ready = `${hdScale(know)},setsar=1,format=yuv420p,${HD}`, full = `scale=${W}:${H}:force_original_aspect_ratio=increase${ready},crop=${W}:${H}`;
+  let g = `[0:v]${[...firstSteps(know, W, H), hold(fps, len)].join(",")},` + (mode === "crop" ? full
+    : `split[a][b];[a]${full},boxblur=25:2,eq=brightness=-0.08,${HD}[bg];[b]scale=${W}:-2${ready}[fg];[bg][fg]overlay=0:(H-h)/2`);
+  g += `,fade=t=in:st=0:d=0.25,fade=t=out:st=${(len - 0.4).toFixed(2)}:d=0.4`;
   const lines = (s.lyrics ?? []).filter(l => l.end > s.start + 0.2 && l.start < s.end - 0.2)
     .map(l => ({ ...l, start: Math.max(0, l.start - s.start), end: Math.min(len, l.end - s.start) }));
   const work = path.join(path.dirname(s.out), "work");
@@ -118,10 +118,10 @@ export async function cutShort(s: ShortInput): Promise<string> {
     fs.writeFileSync(ass, buildAss(lines, r, { title: s.hookText, duration: len }));
     g += `,subtitles=${filterPath(ass)}:fontsdir=${filterPath(s.fontsDir)}`;
   }
-  g += ",format=yuv420p[v]";
-  const audio = v.hasAudio ? ["-map", "0:a:0", "-af", `afade=t=in:st=0:d=0.3,afade=t=out:st=${Math.max(0, len - 1).toFixed(2)}:d=1`, "-c:a", "aac", "-b:a", "192k"] : ["-an"];
+  g += `,${hdEnd()}[v]`;
+  const audio = v.hasAudio ? ["-map", "0:a:0", "-af", `${steady()},afade=t=in:st=0:d=0.3,afade=t=out:st=${Math.max(0, len - 1).toFixed(2)}:d=1`, "-c:a", "aac", "-b:a", "192k"] : ["-an"];
   fs.mkdirSync(path.dirname(s.out), { recursive: true });
-  await ffmpeg(["-ss", s.start.toFixed(3), "-t", len.toFixed(3), "-i", s.video, "-filter_complex", g, "-map", "[v]", ...audio,
+  await ffmpeg(["-ss", s.start.toFixed(3), "-t", len.toFixed(3), "-i", s.video, "-filter_complex", g, "-map", "[v]", ...audio, "-t", len.toFixed(3),
     "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", s.out], { signal: s.signal });
   return s.out;
 }

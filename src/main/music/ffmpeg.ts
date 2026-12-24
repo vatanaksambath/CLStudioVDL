@@ -23,6 +23,15 @@ export function ffmpegPath(): string {
  */
 export const filterPath = (p: string) => `'${p.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'\\''")}'`;
 
+/**
+ * Filter that makes sound as loud as the apps want it. When the whole sound is silent and shorter than 3 seconds, ffmpeg's own filter
+ * gives broken numbers and the export stops; then the sound simply stays silent. `seconds` = length of the sound (0 = not known).
+ */
+export const loudness = (seconds: number, target = "I=-14:TP=-1.5:LRA=11") => `loudnorm=${target}${seconds < 3.5 ? ",aeval='if(isnan(val(ch))+isinf(val(ch)),0,val(ch))':c=same" : ""}`;
+
+/** Sound from the first moment on: sound that starts later than the picture, or has holes, stays in its place. */
+export const steady = (rate = 48000) => `aresample=${rate}:async=1:first_pts=0`;
+
 export interface RunOpts { signal?: AbortSignal; onProgress?: (sec: number) => void; cwd?: string }
 
 /** Runs ffmpeg; rejects with the last lines of stderr on failure. */
@@ -50,7 +59,7 @@ export function ffmpeg(args: string[], opts: RunOpts = {}): Promise<void> {
 /** Decodes any audio file to mono float32 PCM at `rate` Hz. */
 export function decodeAudio(file: string, rate = 22050): Promise<Float32Array> {
   return new Promise((resolve, reject) => {
-    const p = spawn(ffmpegPath(), ["-hide_banner", "-v", "error", "-i", file, "-ac", "1", "-ar", String(rate), "-f", "f32le", "-"],
+    const p = spawn(ffmpegPath(), ["-hide_banner", "-v", "error", "-i", file, "-vn", "-af", steady(rate), "-ac", "1", "-ar", String(rate), "-f", "f32le", "-"],
       { stdio: ["ignore", "pipe", "pipe"] });
     const chunks: Buffer[] = []; let err = "";
     p.stdout.on("data", (d: Buffer) => chunks.push(d));

@@ -4,6 +4,7 @@ import path from "node:path";
 import { createHmac } from "node:crypto";
 import { gemini } from "../gemini";
 import { ffmpeg } from "./ffmpeg";
+import { HD, facts, stillInput } from "../editor/media";
 import type { Aspect, VideoProviderId } from "../../shared/music";
 
 export interface AnimateJob {
@@ -188,8 +189,8 @@ export function kenBurnsFilter(w: number, h: number, fps: number, frames: number
     ["iw/2-(iw/zoom/2)", `(ih-ih/zoom)*on/${frames}`],
   ][variant % 4];
   // upscale first so the zoom is smooth, then zoompan outputs the final size
-  return `scale=${w * 2}:${h * 2}:force_original_aspect_ratio=increase,crop=${w * 2}:${h * 2},` +
-    `zoompan=z='${z}':x='${pans[0]}':y='${pans[1]}':d=${frames}:s=${w}x${h}:fps=${fps},setsar=1`;
+  return `scale=${w * 2}:${h * 2}:force_original_aspect_ratio=increase:out_color_matrix=bt709:out_range=tv,setsar=1,format=yuv420p,${HD},crop=${w * 2}:${h * 2},` +
+    `zoompan=z='${z}':x='${pans[0]}':y='${pans[1]}':d=${frames}:s=${w}x${h}:fps=${fps},setsar=1,${HD}`;
 }
 
 export class KenBurnsProvider implements VideoProvider {
@@ -199,7 +200,7 @@ export class KenBurnsProvider implements VideoProvider {
     const [w, h] = job.aspect === "16:9" ? [1280, 720] : job.aspect === "1:1" ? [1080, 1080] : [720, 1280];
     const fps = 30, frames = Math.round(job.seconds * fps);
     fs.mkdirSync(path.dirname(job.out), { recursive: true });
-    await ffmpeg(["-loop", "1", "-i", job.image, "-vf", kenBurnsFilter(w, h, fps, frames, this.n++), "-frames:v", String(frames),
+    await ffmpeg([...stillInput(job.image, await facts(job.image), fps, job.seconds + 0.5), "-vf", kenBurnsFilter(w, h, fps, frames, this.n++), "-frames:v", String(frames),
       "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", job.out], { signal: job.signal });
     return job.out;
   }

@@ -115,7 +115,7 @@ function registerIpc(): void {
     return r.canceled ? (multi ? [] : null) : (multi ? r.filePaths : r.filePaths[0]);
   };
   ipcMain.handle("dialog:audio", pick("Audio", ["mp3", "wav", "m4a", "flac", "ogg"]));
-  ipcMain.handle("dialog:media", pick("Video, pictures, sound", ["mp4", "mov", "webm", "mkv", "m4v", "png", "jpg", "jpeg", "webp", "mp3", "wav", "m4a", "aac", "flac", "ogg"], true));
+  ipcMain.handle("dialog:media", pick("Video, pictures, sound", ["mp4", "mov", "webm", "mkv", "m4v", "png", "jpg", "jpeg", "webp", "gif", "bmp", "jfif", "avif", "mp3", "wav", "m4a", "aac", "flac", "ogg"], true));
 
   // ---------- video editor ----------
   ipcMain.handle("editor:list", () => editor.list());

@@ -4,8 +4,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Chapter, CompilationItem, CompilationResult } from "../../shared/grow";
-import { ffmpeg, filterPath } from "../music/ffmpeg";
-import { probe } from "../editor/media";
+import { ffmpeg, filterPath, loudness, steady } from "../music/ffmpeg";
+import { HD, facts, firstSteps, hdEnd, hdScale, hold, probe, stillInput } from "../editor/media";
 import { chaptersText } from "./seo";
 
 export interface CompileInput {
@@ -48,21 +48,22 @@ export async function renderCompilation(c: CompileInput): Promise<CompilationRes
   const fade = Math.min(3, Math.max(0, c.fadeSec));
   const segs: { file: string; title: string; dur: number }[] = [];
   for (let i = 0; i < items.length; i++) {
-    const it = items[i], m = await probe(it.file);
+    const it = items[i], m = await probe(it.file), know = await facts(it.file);
     const dur = m.kind === "image" ? 5 : m.duration;
     const seg = path.join(work, `part_${String(i).padStart(3, "0")}.mp4`);
-    let g = `[0:v]split[a][b];[a]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=25:2,eq=brightness=-0.1[bg];` +
-      `[b]scale=${W}:${H}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,fps=30,setsar=1`;
+    const size = (how: "increase" | "decrease") => `scale=${W}:${H}:force_original_aspect_ratio=${how}${hdScale(know)},setsar=1,format=yuv420p,${HD}`;
+    let g = `[0:v]${[...firstSteps(know, W, H), hold(30, dur)].join(",")},split[a][b];[a]${size("increase")},crop=${W}:${H},boxblur=25:2,eq=brightness=-0.1,${HD}[bg];` +
+      `[b]${size("decrease")}[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2`;
     if (fade > 0) g += `,fade=t=in:st=0:d=${fade},fade=t=out:st=${Math.max(0, dur - fade).toFixed(3)}:d=${fade}`;
     if (c.nowPlaying && it.title) {
       const ass = path.join(work, `np_${i}.ass`);
       fs.writeFileSync(ass, nowPlayingAss(it.title, W, H));
       g += `,subtitles=${filterPath(ass)}:fontsdir=${filterPath(c.fontsDir)}`;
     }
-    g += ",format=yuv420p[v]";
-    const af = `loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo${fade > 0 ? `,afade=t=in:st=0:d=${fade},afade=t=out:st=${Math.max(0, dur - fade).toFixed(3)}:d=${fade}` : ""}`;
+    g += `,${hdEnd()}[v]`;
+    const af = `${steady()},${loudness(dur)},aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end=${dur.toFixed(3)}${fade > 0 ? `,afade=t=in:st=0:d=${fade},afade=t=out:st=${Math.max(0, dur - fade).toFixed(3)}:d=${fade}` : ""}`;
     const audioIn = m.hasAudio ? [] : ["-f", "lavfi", "-t", dur.toFixed(3), "-i", "anullsrc=r=48000:cl=stereo"];
-    await ffmpeg([...(m.kind === "image" ? ["-loop", "1", "-t", "5"] : []), "-i", it.file, ...audioIn, "-filter_complex", `${g};[${m.hasAudio ? 0 : 1}:a]${af}[a]`,
+    await ffmpeg([...(m.kind === "image" ? stillInput(it.file, know, 30, dur) : ["-i", it.file]), ...audioIn, "-filter_complex", `${g};[${m.hasAudio ? 0 : 1}:a]${af}[a]`,
       "-map", "[v]", "-map", "[a]", "-t", dur.toFixed(3), "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-r", "30",
       "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-video_track_timescale", "15360", seg], { signal: c.signal });
     const real = (await probe(seg)).duration;

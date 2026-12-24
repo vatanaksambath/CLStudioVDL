@@ -12,7 +12,7 @@ import { probe, thumbnail, detectSilence, detectScenes } from "./media";
 import { renderEdit, mixdownAudio, exportHeight } from "./render";
 import { transcribeWithGemini, captionsFromSegments, type CaptionStyle } from "./captions";
 import * as T from "./timeline";
-import { ffmpeg } from "../music/ffmpeg";
+import { ffmpeg, steady } from "../music/ffmpeg";
 
 export interface EditorDeps {
   settings(): Settings;
@@ -104,10 +104,11 @@ export class EditorService {
   }
 
   // ------------------------------------------------------------ media
-  async importMedia(id: string, files: string[], addToTimeline = true): Promise<EditProject> {
+  /** Adds files. `problems` names the files that cannot be used; when none can be used, nothing changes and the error says why. */
+  async importMedia(id: string, files: string[], addToTimeline = true): Promise<EditProject & { problems: string[] }> {
     const p = this.get(id);
     const before = JSON.stringify(p);
-    const errors: string[] = [];
+    const problems: string[] = [];
     for (const f of files) {
       try {
         const m = await probe(f);
@@ -117,10 +118,11 @@ export class EditorService {
           if (m.kind === "audio") T.addAudio(p, m.id, 0, { role: "music", fadeOut: 2 });
           else T.addClip(p, m.id);
         }
-      } catch (e) { errors.push(`${path.basename(f)}: ${(e as Error).message}`); }
+      } catch (e) { const why = (e as Error).message, name = path.basename(f); problems.push(why.includes(name) ? why : `${name}: ${why}`); }
     }
+    if (problems.length) this.d.log(`Could not import: ${problems.join("; ")}`, "warn");
+    if (files.length && problems.length === files.length) throw new Error(problems.join(" "));
     if (p.clips.length && p.audio.some(a => a.role === "music")) T.fitMusicToVideo(p);
-    if (errors.length) this.d.log(`Could not import: ${errors.join("; ")}`, "warn");
     // a first video sets the canvas shape
     const firstV = p.media.find(m => m.kind === "video" && m.width);
     if (firstV && JSON.parse(before).media.length === 0) {
@@ -129,7 +131,7 @@ export class EditorService {
       p.canvas.height = p.canvas.aspect === "16:9" ? Math.min(1080, firstV.height || 1080) : 1920;
     }
     this.pushUndo(id, before);
-    return this.write(p);
+    return { ...this.write(p), problems };
   }
 
   private async thumb(p: EditProject, m: MediaItem): Promise<string | undefined> {
@@ -137,7 +139,7 @@ export class EditorService {
     if (fs.existsSync(out)) return out;
     if (m.kind === "audio") {
       fs.mkdirSync(path.dirname(out), { recursive: true });
-      await ffmpeg(["-i", m.path, "-filter_complex", "aformat=channel_layouts=mono,showwavespic=s=480x80:colors=0x7aa2ff", "-frames:v", "1", out]);
+      await ffmpeg(["-i", m.path, "-filter_complex", `${steady()},aformat=channel_layouts=mono,showwavespic=s=480x80:colors=0x7aa2ff`, "-frames:v", "1", out]);
       return out;
     }
     return thumbnail(m, m.kind === "image" ? 0 : Math.min(1, m.duration / 2), out, 240);

@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ffmpeg } from "./ffmpeg";
+import { facts, firstSteps, hdEnd, hdScale } from "../editor/media";
 
 export interface AnyLipSyncJob { video: string; audio: string; out: string; signal?: AbortSignal; log?: (m: string) => void }
 
@@ -20,7 +21,8 @@ const dataUri = (file: string, mime: string) => `data:${mime};base64,${fs.readFi
 /** A small copy of the clip for upload: short side 720 px, no sound, H.264. Keeps the request a few MB. */
 export async function smallClip(src: string, out: string, seconds: number, signal?: AbortSignal): Promise<string> {
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  await ffmpeg(["-i", src, "-t", seconds.toFixed(3), "-an", "-vf", "scale='if(gt(iw,ih),-2,720)':'if(gt(iw,ih),720,-2)',fps=30",
+  const know = await facts(src);
+  await ffmpeg(["-i", src, "-t", seconds.toFixed(3), "-an", "-vf", [...firstSteps(know, 1280, 1280), `scale='if(gt(iw,ih),-2,720)':'if(gt(iw,ih),720,-2)'${hdScale(know)}`, "fps=30", hdEnd()].join(","),
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], { signal });
   return out;
 }

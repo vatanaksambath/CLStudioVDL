@@ -109,7 +109,7 @@ The everyday editing tools, not all of CapCut. Tab **✂ Video Editor**.
 
 | Area | What you can do |
 |---|---|
-| Media | Import videos, pictures and music (many at once); drag to the timeline or click ＋ |
+| Media | Import videos, pictures (GIFs move too) and music, many at once; drag to the timeline or click ＋. Phone videos, iPhone HDR and screen recordings keep their shape, colors and sound timing |
 | Timeline | Video, text and sound tracks; zoom; click/drag the ruler to move the playhead; drag clips to reorder; drag clip edges to trim; drag text and sound to move them |
 | Cut | Split at playhead (**S**), delete (**Del**), duplicate (**Ctrl+D**), undo/redo (**Ctrl+Z / Ctrl+Y**, 100 steps), frame step (**← →**, Shift = 1 s), play (**Space**) |
 | Clip | Speed 0.25–4×, volume, mute, reverse, fill / fit + blur / fit + bars, zoom in/out and pan (Ken Burns), rotate, mirror, 8 filters, brightness/contrast/saturation/warmth, vignette, sharpen, fade in/out, 12 transitions |

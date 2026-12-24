@@ -94,6 +94,8 @@ test("compilation: different sizes, silent part, chapters in the file and as tex
   assert.ok(fs.existsSync(f("comp/playlist_chapters.txt")));
   assert.ok(!fs.existsSync(f("comp/playlist_work")), "work files removed");
   assert.equal(steps, 4);
+  const s = await clip("c4.mp4", "640x360", 2, "testsrc", false), quiet = await renderCompilation({ items: [{ file: s, title: "A" }, { file: s, title: "B" }], out: f("comp/quiet.mp4"), aspect: "16:9", height: 360, fadeSec: 0, nowPlaying: false, repeat: 1, fontsDir: fonts });
+  assert.ok(Math.abs((await probe(quiet.file)).duration - 4) < 0.3, "short parts without any sound");
   await assert.rejects(renderCompilation({ items: [{ file: a, title: "x" }], out: f("comp/x.mp4"), aspect: "16:9", height: 720, fadeSec: 0, nowPlaying: false, repeat: 1, fontsDir: fonts }), /at least 2/);
 });
 

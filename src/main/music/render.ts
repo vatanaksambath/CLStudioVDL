@@ -2,7 +2,8 @@
 // + song audio (normalised to -14 LUFS) + fades. Also exports a 30-60 s chorus "hook" clip, .srt and .lrc.
 import fs from "node:fs";
 import path from "node:path";
-import { ffmpeg, mediaDuration } from "./ffmpeg";
+import { ffmpeg, loudness, mediaDuration } from "./ffmpeg";
+import { HD, facts, firstSteps, hdEnd, hdScale, stillInput } from "../editor/media";
 import { kenBurnsFilter } from "./videoProviders";
 import { toLrc } from "./lyrics";
 import type { AudioAnalysis, LyricLine, MusicRenderSettings, Scene, Shot } from "../../shared/music";
@@ -161,13 +162,13 @@ export async function renderMusicVideo(inp: RenderInput): Promise<RenderOutput> 
     const sc = inp.scenes[sh.scene];
     const out = path.join(work, `s${String(i).padStart(4, "0")}.mp4`);
     const post = [GRADES[r.grade], sh.punch ? `eq=brightness='0.22*max(0,1-t/0.18)':eval=frame` : ""].filter(Boolean).join(",");
-    const fit = `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1`;
+    const look = async (file: string, time: string[]) => { const f = await facts(file); return [...firstSteps(f, W, H), ...time, `scale=${W}:${H}:force_original_aspect_ratio=increase${hdScale(f)},setsar=1,format=yuv420p,${HD},crop=${W}:${H}`, post, hdEnd(post)].filter(Boolean).join(","); };
     let args: string[];
     const lip = sc?.sing && sc.lipsync && fs.existsSync(sc.lipsync) ? sc.lipsync : undefined;
     if (lip) {
       // lip-synced singing: play in real time, aligned with the song (offset = time since the scene started)
       const off = Math.max(0, sh.start - sc!.start);
-      args = ["-ss", off.toFixed(3), "-i", lip, "-an", "-vf", [`tpad=stop=-1:stop_mode=clone`, `fps=${fps}`, fit, post].filter(Boolean).join(",")];
+      args = ["-ss", off.toFixed(3), "-i", lip, "-an", "-vf", await look(lip, [`fps=${fps}:start_time=0`, `tpad=stop=-1:stop_mode=clone`])];
     } else if (sc?.clip && fs.existsSync(sc.clip)) {
       let cl = clipLen.get(sc.clip);
       if (cl === undefined) { cl = await mediaDuration(sc.clip).catch(() => 5); clipLen.set(sc.clip, cl); }
@@ -175,11 +176,11 @@ export async function renderMusicVideo(inp: RenderInput): Promise<RenderOutput> 
       const slow = avail < len ? Math.min(1.6, len / avail) : 1;          // gentle slow-motion, then loop if still short
       const off = avail < len ? 0 : sh.offset;
       args = ["-stream_loop", "-1", "-ss", off.toFixed(3), "-i", sc.clip, "-an",
-        "-vf", [`setpts=${slow.toFixed(4)}*(PTS-STARTPTS)`, `fps=${fps}`, fit, post].filter(Boolean).join(",")];
+        "-vf", await look(sc.clip, [`setpts=${slow.toFixed(4)}*(PTS-STARTPTS)`, `fps=${fps}`])];
     } else if (sc?.image && fs.existsSync(sc.image)) {
-      args = ["-loop", "1", "-i", sc.image, "-vf", [kenBurnsFilter(W, H, fps, frames, i), post].filter(Boolean).join(",")];
+      args = [...stillInput(sc.image, await facts(sc.image), fps, len + 0.5), "-vf", [kenBurnsFilter(W, H, fps, frames, i), post, hdEnd(post)].filter(Boolean).join(",")];
     } else {
-      args = ["-f", "lavfi", "-i", `color=c=0x101418:s=${W}x${H}:r=${fps}`, ...(post ? ["-vf", post] : [])];
+      args = ["-f", "lavfi", "-i", `color=c=0x101418:s=${W}x${H}:r=${fps}`, "-vf", [post, hdEnd(post)].filter(Boolean).join(",")];
     }
     await ffmpeg([...args, "-frames:v", String(frames), "-r", String(fps), "-c:v", "libx264", ...x264, "-pix_fmt", "yuv420p", "-g", String(fps * 2), out], { signal: inp.signal });
     segs[i] = out;
@@ -201,7 +202,7 @@ export async function renderMusicVideo(inp: RenderInput): Promise<RenderOutput> 
   if (fs.existsSync(inp.fontsDir)) for (const f of fs.readdirSync(inp.fontsDir)) if (/\.(ttf|otf)$/i.test(f)) fs.copyFileSync(path.join(inp.fontsDir, f), path.join(fonts, f));
   const fade = Math.min(r.fadeOutSec, duration / 4);
   const vf = [`ass=lyrics.ass:fontsdir=fonts`, fade > 0 ? `fade=t=out:st=${(duration - fade).toFixed(3)}:d=${fade.toFixed(3)}` : "", "format=yuv420p"].filter(Boolean).join(",");
-  const af = [`loudnorm=I=-14:TP=-1.5:LRA=11`, fade > 0 ? `afade=t=out:st=${(duration - fade).toFixed(3)}:d=${fade.toFixed(3)}` : "", "aresample=48000"].filter(Boolean).join(",");
+  const af = [loudness(duration), fade > 0 ? `afade=t=out:st=${(duration - fade).toFixed(3)}:d=${fade.toFixed(3)}` : "", "aresample=48000"].filter(Boolean).join(",");
   const safeTitle = inp.title.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "_").slice(0, 60) || "music_video";
   const full = path.join(outDir, `${safeTitle}_${r.aspect.replace(":", "x")}.mp4`);
   inp.onProgress?.("Adding lyrics and music", 0, 1);

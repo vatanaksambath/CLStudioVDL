@@ -157,7 +157,7 @@ Choose the quality, color look and lyric style (karaoke, big bold, minimal, lyri
 
 ![Video Editor](screenshots/06a-editor-timeline-inspector.png)
 
-- **＋ New** makes an empty edit (choose the shape next to it: 9:16, 16:9, 1:1 or 4:5). **Import media** (or drag files in) adds videos, pictures and songs. From Music Video, **Open in Video Editor** brings the whole music video in, already cut on the beat.
+- **＋ New** makes an empty edit (choose the shape next to it: 9:16, 16:9, 1:1 or 4:5). **Import media** (or drag files in) adds videos (mp4, mov, webm, mkv, m4v), pictures (jpg, png, webp, bmp, avif, GIF that moves) and songs (mp3, wav, m4a and more). If a file cannot be used, a message tells you which one and why. From Music Video, **Open in Video Editor** brings the whole music video in, already cut on the beat.
 - The **timeline** has video, picture, text and music tracks. Drag clips to move them, drag their edges to trim, press `S` to split.
 - Select a clip or a text to change it on the right (**Edit** tab): speed, volume, filter, color, transition, text style and animation. The **Project** tab sets the shape, background and size.
 - Tools: **＋ Text / title**, **Remove silences**, **Auto captions** (Gemini listens and writes timed captions), **Fit music to video**, **Fade between all clips**.
@@ -219,7 +219,7 @@ Choose the videos, then the settings. The phone on the right shows how it will l
 - **Picture**: *Automatic* is best. You can also choose Follow the person, Middle crop, Blurred background, Split screen, Keep clear of buttons (for portrait videos) or Full screen.
 - **Captions and texts**: choose the language. If it is not the language of the video, the captions are translated, for example Chinese to English or Khmer. Add a hook (text or title card) and an end card. The hook is there from the first frame, so it also shows on the cover.
 - **Voice and sound**: AI voice, your own voice, the sound of the video, music. The music and the video get quieter while somebody speaks. Use only music you may use in videos that earn money.
-- **Extra shots and reaction window**: your own videos or pictures in between, and a small window with your face. With "Follow the person", the person in the video moves to the other side, so your window does not cover their face.
+- **Extra shots and reaction window**: your own videos, pictures or GIFs in between, and a small window with your face. With "Follow the person", the person in the video moves to the other side, so your window does not cover their face.
 
 Automatic captions, translation, hooks and the AI voice need a **Gemini key** ([Settings](#10-settings-and-your-keys)). Without it, the texts come from the video's title and you can type captions yourself.
 

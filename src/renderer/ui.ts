@@ -197,6 +197,8 @@ export function dropFiles(el: HTMLElement, exts: string[], onFiles: (paths: stri
 export const VIDEO_EXT = ["mp4", "mov", "webm", "mkv", "m4v"];
 export const AUDIO_EXT = ["mp3", "wav", "m4a", "flac", "ogg", "aac"];
 export const IMAGE_EXT = ["png", "jpg", "jpeg", "webp"];
+/** Pictures that can be used inside a video (the AI services take only the ones above). */
+export const VIDEO_IMAGE_EXT = [...IMAGE_EXT, "gif", "bmp", "jfif", "avif"];
 
 // ------------------------------------------------------------ theme + Simple/Pro mode (saved on this computer)
 type Theme = "dark" | "light";

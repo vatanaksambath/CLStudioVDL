@@ -6,7 +6,7 @@ import { z } from "zod";
 import { platformName, type RepurposeOptions, type SourceVideo, type TimedText } from "../../shared/studio";
 import type { AiJson } from "../grow/ai";
 import { langName, translateLines } from "../grow/subtitles";
-import { ffmpeg } from "../music/ffmpeg";
+import { ffmpeg, steady } from "../music/ffmpeg";
 import { probe, thumbnail } from "../editor/media";
 import type { SourceInfo, Span } from "./analyze";
 import { plainText } from "./captions";
@@ -33,7 +33,7 @@ export async function hear(file: string, info: SourceInfo, silences: Span[], lis
   const parts = hearingParts(info.duration, silences), out: TimedText[] = [];
   for (const [i, p] of parts.entries()) {
     const mp3 = path.join(work, `hear${i}.mp3`);
-    await ffmpeg(["-ss", p.start.toFixed(3), "-t", (p.end - p.start).toFixed(3), "-i", file, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "libmp3lame", "-b:a", "48k", mp3], { signal: o.signal });
+    await ffmpeg(["-ss", p.start.toFixed(3), "-t", (p.end - p.start).toFixed(3), "-i", file, "-vn", "-af", steady(16000), "-ac", "1", "-ar", "16000", "-c:a", "libmp3lame", "-b:a", "48k", mp3], { signal: o.signal });
     const lines = await listen(mp3, p.end - p.start);
     if (o.signal?.aborted) throw new StudioError("cancelled", "Stopped.");
     for (const l of lines) if (l.text.trim() && l.end > l.start) out.push({ start: p.start + Math.max(0, l.start), end: p.start + Math.min(p.end - p.start, l.end), text: l.text.trim() });

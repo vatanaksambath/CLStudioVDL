@@ -6,7 +6,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ffmpeg } from "../music/ffmpeg";
+import { ffmpeg, loudness, steady } from "../music/ffmpeg";
+import { HD, facts, firstSteps, hdEnd, hdScale, hold, onColor, stillInput, type Facts } from "./media";
 import { layout, media } from "./timeline";
 import { canvasSize, type Clip, type EditProject, type ExportOptions, type FilterPreset, type MediaItem, type TextItem } from "../../shared/editor";
 
@@ -50,32 +51,28 @@ function zoomFilter(z: Clip["zoom"], W: number, H: number, fps: number, N: numbe
   return `zoompan=z='${zz}':x='${x}':y='ih/2-(ih/zoom/2)':d=1:s=${W}x${H}:fps=${fps}`;
 }
 
-/** ffmpeg arguments that turn one clip into a normalised segment of exactly N frames. */
-export function segmentArgs(c: Clip, m: MediaItem, N: number, W: number, H: number, fps: number, bg: string, x264: string[], out: string): string[] {
-  const len = N / fps;
-  const srcLen = c.out - c.in;
-  if (c.reverse && srcLen > 60) throw new Error("Reverse works on clips up to 60 seconds. Split the clip first.");
-  const inputs: string[] = m.kind === "image"
-    ? ["-loop", "1", "-framerate", String(fps), "-t", (len + 0.5).toFixed(3), "-i", m.path]
-    : ["-ss", c.in.toFixed(3), "-t", (srcLen + 0.1).toFixed(3), "-i", m.path];
-  const useSound = m.kind === "video" && m.hasAudio && !c.muted && c.volume > 0;
+/** ffmpeg arguments that turn one clip into a normalised segment of exactly N frames. (Clips that play backwards come here already turned around.) */
+export function segmentArgs(c: Clip, m: MediaItem, f: Facts, N: number, W: number, H: number, fps: number, bg: string, x264: string[], out: string): string[] {
+  const len = N / fps, still = m.kind === "image", back = bg.replace("#", "0x");
+  const inputs = still ? stillInput(m.path, f, fps, len + 0.5) : ["-ss", c.in.toFixed(3), "-t", (c.out - c.in + 0.1).toFixed(3), "-i", m.path];
+  const useSound = !still && m.hasAudio && !c.muted && c.volume > 0;
   if (!useSound) inputs.push("-f", "lavfi", "-t", (len + 0.5).toFixed(3), "-i", `anullsrc=r=${SR}:cl=stereo`);
 
-  const v: string[] = [];
-  if (c.reverse && m.kind === "video") v.push("reverse");
-  if (m.kind === "video") v.push(`setpts=(PTS-STARTPTS)/${c.speed}`);
-  v.push(`fps=${fps}`);
+  const v = firstSteps(f, W, H);
+  if (!still && c.speed !== 1) v.push(`setpts=PTS/${c.speed}`);
+  v.push(hold(fps, len));
   if (c.rotate === 90) v.push("transpose=1"); else if (c.rotate === 270) v.push("transpose=2"); else if (c.rotate === 180) v.push("transpose=1,transpose=1");
   if (c.flipH) v.push("hflip");
-  const head = v.join(",");
+  const size = (w: number, h: number, how: "increase" | "decrease") => `scale=${w}:${h}:force_original_aspect_ratio=${how}${hdScale(f.clear ? { ...f, still: true } : f)},setsar=1,format=yuv420p,${HD}`;
+  const sw = Math.round(W / 4), sh = Math.round(H / 4), blur = Math.max(1, Math.min(10, Math.floor(Math.min(sw, sh) / 4) - 1));
   const fit = c.fit === "fill"
-    ? `[v0]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H}[v1]`
+    ? `[v0]${size(W, H, "increase")},crop=${W}:${H}[v1]`
     : c.fit === "fit-black"
-      ? `[v0]scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=${bg.replace("#", "0x")}[v1]`
-      : `[v0]split[va][vb];[va]scale=${Math.round(W / 4)}:${Math.round(H / 4)}:force_original_aspect_ratio=increase,crop=${Math.round(W / 4)}:${Math.round(H / 4)},boxblur=10:2,scale=${W}:${H},eq=brightness=-0.06[bgv];` +
-        `[vb]scale=${W}:${H}:force_original_aspect_ratio=decrease[fgv];[bgv][fgv]overlay=(W-w)/2:(H-h)/2[v1]`;
+      ? `[v0]${size(W, H, "decrease")},pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=${back}[v1]`
+      : `[v0]split[va][vb];[va]${size(sw, sh, "increase")},crop=${sw}:${sh},boxblur=${blur}:2,scale=${W}:${H},eq=brightness=-0.06,setsar=1,${HD}[bgv];` +
+        `[vb]${size(W, H, "decrease")}[fgv];[bgv][fgv]overlay=(W-w)/2:(H-h)/2,${HD}[v1]`;
   const a = c.adjust, tail: string[] = [];
-  const z = zoomFilter(c.zoom, W, H, fps, N); if (z) tail.push(z);
+  const z = zoomFilter(c.zoom, W, H, fps, N); if (z) tail.push(z, HD);
   if (FILTER[c.filter]) tail.push(FILTER[c.filter]);
   if (a.brightness || a.contrast !== 1 || a.saturation !== 1) tail.push(`eq=brightness=${a.brightness}:contrast=${a.contrast}:saturation=${a.saturation}`);
   if (a.temperature) tail.push(`colorbalance=rs=${(0.1 * a.temperature).toFixed(3)}:bs=${(-0.1 * a.temperature).toFixed(3)}`);
@@ -83,21 +80,38 @@ export function segmentArgs(c: Clip, m: MediaItem, N: number, W: number, H: numb
   if (a.sharpen) tail.push("unsharp=5:5:0.8");
   if (c.fadeIn > 0) tail.push(`fade=t=in:st=0:d=${c.fadeIn}`);
   if (c.fadeOut > 0) tail.push(`fade=t=out:st=${Math.max(0, len - c.fadeOut).toFixed(3)}:d=${c.fadeOut}`);
-  tail.push("setsar=1", "format=yuv420p");
+  tail.push(hdEnd(tail.join(",")));
 
-  const au: string[] = [];
-  if (useSound) {
-    if (c.reverse) au.push("areverse");
-    if (c.speed !== 1) au.push(atempo(c.speed));
-    if (c.volume !== 1) au.push(`volume=${c.volume}`);
-  }
+  const au = [steady(SR)];
+  if (useSound && c.speed !== 1) au.push(atempo(c.speed));
+  if (useSound && c.volume !== 1) au.push(`volume=${c.volume}`);
   if (c.fadeIn > 0) au.push(`afade=t=in:st=0:d=${c.fadeIn}`);
   if (c.fadeOut > 0) au.push(`afade=t=out:st=${Math.max(0, len - c.fadeOut).toFixed(3)}:d=${c.fadeOut}`);
   au.push(`aresample=${SR}`, "aformat=sample_fmts=s16:channel_layouts=stereo", "apad", `atrim=end_sample=${Math.round(len * SR)}`, "asetpts=PTS-STARTPTS");
 
-  const graph = `[0:v]${head}[v0];${fit};[v1]${tail.join(",")}[v];[${useSound ? 0 : 1}:a]${au.join(",")}[a]`;
+  const graph = `${onColor(f, back)}${v.join(",")}[v0];${fit};[v1]${tail.join(",")}[v];[${useSound ? 0 : 1}:a]${au.join(",")}[a]`;
   return [...inputs, "-filter_complex", graph, "-map", "[v]", "-map", "[a]", "-frames:v", String(N), "-r", String(fps),
     "-c:v", "libx264", ...x264, "-pix_fmt", "yuv420p", "-g", String(fps * 2), "-c:a", "pcm_s16le", "-ar", String(SR), "-ac", "2", out];
+}
+
+/** The same clip played backwards, as a new file. Made in parts of 4 seconds, because ffmpeg keeps everything that it turns around in memory. */
+async function backwards(c: Clip, m: MediaItem, f: Facts, W: number, H: number, fps: number, bg: string, dir: string, signal?: AbortSignal): Promise<{ clip: Clip; m: MediaItem }> {
+  fs.mkdirSync(dir, { recursive: true });
+  const rate = c.speed < 1 ? Math.max(fps, Math.min(60, Math.round(f.fps))) : fps, all = Math.max(1, Math.round((c.out - c.in) * rate)), part = 4 * rate, names: string[] = [];
+  const w = f.width * f.pixel, k = Math.min(1, c.rotate % 180 ? Math.max(H / w, W / f.height) : Math.max(W / w, H / f.height)), even = (x: number) => Math.max(2, Math.round((x * k) / 2) * 2);
+  const v = [...firstSteps(f, W, H), `scale=${even(w)}:${even(f.height)}${hdScale(f.clear ? { ...f, still: true } : f)}`];
+  for (let from = Math.floor((all - 1) / part) * part; from >= 0; from -= part) {
+    const n = Math.min(part, all - from), sec = n / rate, name = `p${String(names.length).padStart(4, "0")}.mkv`;
+    await ffmpeg(["-ss", (c.in + from / rate).toFixed(4), "-t", (sec + 0.1).toFixed(4), "-i", m.path, ...(m.hasAudio ? [] : ["-f", "lavfi", "-t", (sec + 0.5).toFixed(3), "-i", `anullsrc=r=${SR}:cl=stereo`]),
+      "-filter_complex", `${onColor(f, bg.replace("#", "0x"))}${[...v, hold(rate, sec), `trim=end_frame=${n}`, "reverse", hdEnd()].join(",")}[v];` +
+        `[${m.hasAudio ? 0 : 1}:a]${steady(SR)},aformat=sample_fmts=s16:channel_layouts=stereo,apad,atrim=end_sample=${Math.round(sec * SR)},areverse,asetpts=PTS-STARTPTS[a]`,
+      "-map", "[v]", "-map", "[a]", "-frames:v", String(n), "-r", String(rate), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-pix_fmt", "yuv420p", "-g", String(rate), "-bf", "0", "-c:a", "pcm_s16le", name], { cwd: dir, signal });
+    names.push(name);
+  }
+  fs.writeFileSync(path.join(dir, "list.txt"), names.map(x => `file '${x}'`).join("\n"));
+  await ffmpeg(["-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", "back.mkv"], { cwd: dir, signal });
+  for (const x of names) fs.rmSync(path.join(dir, x), { force: true });
+  return { clip: { ...c, in: 0, out: all / rate, reverse: false }, m: { ...m, path: path.join(dir, "back.mkv") } };
 }
 
 // ------------------------------------------------------------ text -> ASS
@@ -170,9 +184,13 @@ export async function renderEdit(inp: EditRenderInput): Promise<{ file: string; 
   let next = 0;
   await Promise.all(Array.from({ length: pool }, async () => {
     while (next < plan.length) {
-      const i = next++, f = plan[i];
-      await ffmpeg(segmentArgs(f.clip, f.m, f.N, W, H, fps, p.canvas.background, x264, seg[i]), { signal: inp.signal })
-        .catch((e: Error) => { throw new Error(`Clip ${i + 1} (${f.m.name}): ${e.message}`); });
+      const i = next++, f = plan[i], dir = path.join(work, `back${i}`);
+      try {
+        if (!fs.existsSync(f.m.path)) throw new Error("the file is not in its folder any more. Put it back, or remove the clip.");
+        const know = await facts(f.m.path), turn = f.clip.reverse && f.m.kind === "video" ? await backwards(f.clip, f.m, know, W, H, fps, p.canvas.background, dir, inp.signal) : f;
+        await ffmpeg(segmentArgs(turn.clip, turn.m, turn === f ? know : await facts(turn.m.path), f.N, W, H, fps, p.canvas.background, x264, seg[i]), { signal: inp.signal });
+        if (turn !== f) fs.rmSync(dir, { recursive: true, force: true });
+      } catch (e) { throw new Error(`Clip ${i + 1} (${f.m.name}): ${(e as Error).message}`); }
       inp.onProgress?.("Rendering clips", ++done, plan.length);
     }
   }));
@@ -231,7 +249,7 @@ export async function renderEdit(inp: EditRenderInput): Promise<{ file: string; 
     args.push("-i", path.resolve(m.path));
     const len = Math.min(a.out - a.in, seconds - a.start);
     const ms = Math.round(a.start * 1000);
-    let chain = `[${k + 1}:a]atrim=start=${a.in}:end=${(a.in + len).toFixed(3)},asetpts=PTS-STARTPTS,aresample=${SR},aformat=channel_layouts=stereo,volume=${a.volume}`;
+    let chain = `[${k + 1}:a]${steady(SR)},atrim=start=${a.in}:end=${(a.in + len).toFixed(3)},asetpts=PTS-STARTPTS,aresample=${SR},aformat=channel_layouts=stereo,volume=${a.volume}`;
     if (a.fadeIn) chain += `,afade=t=in:st=0:d=${a.fadeIn}`;
     if (a.fadeOut) chain += `,afade=t=out:st=${Math.max(0, len - a.fadeOut).toFixed(3)}:d=${a.fadeOut}`;
     chain += `,adelay=${ms}|${ms}`;
@@ -246,7 +264,7 @@ export async function renderEdit(inp: EditRenderInput): Promise<{ file: string; 
   // more than one ducked track needs one sidechain copy each
   const ducked = tracks.map((a, k) => (a.duck ? k : -1)).filter(k => k >= 0);
   if (ducked.length > 1) fl[0] = fl[0].replace(",asplit=2[base][sc]", `,asplit=${ducked.length + 1}[base]${ducked.map(k => `[sc${k}]`).join("")}`);
-  const post = [`volume=${p.master.volume}`, p.master.normalize ? "loudnorm=I=-14:TP=-1.5:LRA=11" : "", `aresample=${SR}`].filter(Boolean).join(",");
+  const post = [`volume=${p.master.volume}`, p.master.normalize ? loudness(seconds) : "", `aresample=${SR}`].filter(Boolean).join(",");
   fl.push(`${mixIn.join("")}amix=inputs=${mixIn.length}:normalize=0:duration=first,${post}[ao]`);
   fs.mkdirSync(path.dirname(inp.out), { recursive: true });
   inp.onProgress?.("Final mix", 0, 1);
@@ -270,7 +288,7 @@ export async function mixdownAudio(p: EditProject, out: string, signal?: AbortSi
     const len = Math.max(0.05, pl.len - pl.transOut);
     const f = path.join(work, `a${String(pl.index).padStart(5, "0")}.wav`);
     const sound = m.kind === "video" && m.hasAudio && !c.muted;
-    const chain = [c.reverse ? "areverse" : "", c.speed !== 1 ? atempo(c.speed) : "", `aresample=16000`, "aformat=sample_fmts=s16:channel_layouts=mono", "apad", `atrim=end=${len.toFixed(3)}`].filter(Boolean).join(",");
+    const chain = [steady(16000), c.reverse ? `apad,atrim=end=${(c.out - c.in).toFixed(3)},areverse` : "", c.speed !== 1 ? atempo(c.speed) : "", "aformat=sample_fmts=s16:channel_layouts=mono", "apad", `atrim=end=${len.toFixed(3)}`].filter(Boolean).join(",");
     await ffmpeg(sound
       ? ["-ss", c.in.toFixed(3), "-t", (c.out - c.in + 0.1).toFixed(3), "-i", m.path, "-vn", "-af", chain, "-c:a", "pcm_s16le", f]
       : ["-f", "lavfi", "-t", len.toFixed(3), "-i", "anullsrc=r=16000:cl=mono", "-c:a", "pcm_s16le", f], { signal });

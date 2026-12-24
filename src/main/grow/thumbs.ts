@@ -2,7 +2,8 @@
 // and for Reels / Shorts / TikTok covers (1080x1920). Uses the scene pictures, or the best frames of the video.
 import fs from "node:fs";
 import path from "node:path";
-import { ffmpeg, mediaDuration, filterPath } from "../music/ffmpeg";
+import { ffmpeg, filterPath } from "../music/ffmpeg";
+import { facts, firstSteps, jpgScale } from "../editor/media";
 
 export type ThumbSize = "youtube" | "cover";
 export const THUMB_SIZES: Record<ThumbSize, [number, number, string]> = {
@@ -29,14 +30,14 @@ const assText = (s: string) => s.replace(/\\/g, "/").replace(/[{}]/g, "").replac
 
 /** Picks `n` good, different frames of a video (detail-rich frames make bigger JPEGs; very dark ones are skipped). */
 export async function bestFrames(video: string, n: number, dir: string, signal?: AbortSignal): Promise<string[]> {
-  const dur = await mediaDuration(video);
+  const know = await facts(video), dur = know.seconds, vf = [...firstSteps(know, 1280, 720), `scale=1280:-2${jpgScale(know)}`].join(",");
   fs.mkdirSync(dir, { recursive: true });
   const cands: { f: string; t: number; size: number }[] = [];
   const count = Math.max(n * 3, 8);
   for (let i = 0; i < count; i++) {
     const t = dur * (0.1 + (0.8 * i) / Math.max(1, count - 1));
     const f = path.join(dir, `cand_${i}.jpg`);
-    await ffmpeg(["-ss", t.toFixed(2), "-i", video, "-frames:v", "1", "-vf", "scale=1280:-2", "-q:v", "3", f], { signal }).catch(() => undefined);
+    await ffmpeg(["-ss", t.toFixed(2), "-i", video, "-frames:v", "1", "-vf", vf, "-q:v", "3", f], { signal }).catch(() => undefined);
     if (fs.existsSync(f)) cands.push({ f, t, size: fs.statSync(f).size });
   }
   if (!cands.length) throw new Error("Could not read frames from the video.");

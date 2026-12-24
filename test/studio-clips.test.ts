@@ -14,7 +14,7 @@ import { csvCell } from "../src/main/studio/bundle.ts";
 import { cleanTags, hear, hearingParts, pickMoments, translate, writeWords, type Listener } from "../src/main/studio/localize.ts";
 import { recut } from "../src/main/studio/make.ts";
 import { loadFaceFinder } from "../src/main/studio/pico.ts";
-import { facesOnScreen, mapLines, measureLoudness, renderClip, timeline, toClip, toSource, type ClipJob } from "../src/main/studio/render.ts";
+import { brollTimes, facesOnScreen, mapLines, measureLoudness, renderClip, timeline, toClip, toSource, type ClipJob } from "../src/main/studio/render.ts";
 import { StudioService } from "../src/main/studio/service.ts";
 import { ASIDE, cameraPath, chooseLayout, faceBands, grayFrames, lookAt, type Key, type Look } from "../src/main/studio/track.ts";
 import { pickVoiceModel, shorten, voiceCaptions, voiceThatFits, wav, type Speaker } from "../src/main/studio/tts.ts";
@@ -224,6 +224,26 @@ test("split screen, blurred background, keep clear, hook card, end card, reactio
   assert.deepEqual([out.hdr, out.width, out.height], [false, 1080, 1920]);
   await assert.rejects(inspect(face), /no picture track|only|not/i); fs.writeFileSync(file("junk.mp4"), Buffer.alloc(4000, 3)); await assert.rejects(inspect(file("junk.mp4")), /cannot be read/);
   await ffmpeg(["-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d=1.5", ...x264, file("tiny.mp4")]); await assert.rejects(inspect(file("tiny.mp4")), /At least 3 seconds/);
+});
+
+test("extra shots and the reaction window can be a GIF, an iPhone HDR video or a video with wide pixels", { timeout: 180_000 }, async () => {
+  const main = file("blue.mp4"), gif = file("red.gif"), hdr = file("green hdr.mp4"), wide = file("wide pixels.mp4");
+  await ffmpeg(["-f", "lavfi", "-i", "color=c=blue:s=640x360:r=24:d=22", ...x264, main]);
+  await ffmpeg(["-f", "lavfi", "-i", "color=c=red:s=200x250:r=10:d=0.5", gif]);
+  await ffmpeg(["-f", "lavfi", "-i", "color=c=0x00c000:s=854x480:r=30:d=3", "-vf", "format=yuv420p10le,setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc", "-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=error:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc", hdr]);
+  // 640x720 with double-wide pixels = 1280x720 on the screen; the white part in the middle fills a tall screen only when that is respected
+  await ffmpeg(["-f", "lavfi", "-i", "color=c=blue:s=640x720:r=30:d=3,drawbox=x=iw*0.3:w=iw*0.4:c=white:t=fill,setsar=2", ...x264, wide]);
+  const info = await inspect(main), at = brollTimes(22, 0, 0, 3).map(t => t.at + 1.2);
+  assert.equal(at.length, 3);
+  const r = await renderClip(job(main, info, null, { layout: "center", span: { start: 0, end: 22 }, captions: [], credit: "", hook: "", options: { ...DEFAULT_REPURPOSE, zoom: false, tighten: false, hook: "none", broll: [gif, hdr, wide], pip: { file: gif, corner: "tr", size: 30, sound: false } } }));
+  const colours = async (t: number) => {
+    await ffmpeg(["-ss", t.toFixed(2), "-i", r.files[0].file, "-frames:v", "1", "-vf", "scale=100:100:flags=area,format=rgb24", "-f", "rawvideo", "-y", file("c.raw")]);
+    const px = fs.readFileSync(file("c.raw")), one = (x: number, y: number) => { const [a, b, c] = px.subarray((y * 100 + x) * 3); return a > 180 && b > 180 && c > 180 ? "white" : a > 180 && b < 90 && c < 90 ? "red" : c > 180 && a < 90 && b < 90 ? "blue" : b > 90 && a < b * 0.7 && c < b * 0.7 ? "green" : `${a},${b},${c}`; };
+    return [one(3, 80), one(50, 80), one(96, 80), one(75, 25)];
+  };
+  assert.deepEqual(await colours(1), ["blue", "blue", "blue", "red"], "the window over the video");
+  for (const [i, c] of ["red", "green", "white"].entries()) assert.deepEqual(await colours(at[i]), [c, c, c, "red"], `extra shot ${i + 1}`);
+  assert.deepEqual(await colours(21.5), ["blue", "blue", "blue", "red"], "the GIF goes on until the end");
 });
 
 // ------------------------------------------------------------ words and voice
