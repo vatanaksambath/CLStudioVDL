@@ -143,6 +143,7 @@ export class FlowDriver {
     const s = await this.ask<Look>("look", this.map.find, this.map.grid);
     if (this.at(s.url) !== "flow") {          // Google wants a new sign-in: no line to the app during that
       this.letGo();
+      if (/^(about|[a-z]+-error):/.test(s.url)) throw new NeedsUser("The Flow page did not load. Look at the browser window: maybe it asks you something, or there is no internet. Then press Start again.", "page");
       throw new NeedsUser("Sign in to Google Flow in the browser window first (Flow account → Open Google Flow), then press Start again.", "sign_in");
     }
     return s;
@@ -243,7 +244,7 @@ export class FlowDriver {
       } else {
         calm = 0; this.letGo();
         if (at === "refused" || (at === "out" && ++out > 15)) break;          // the page about Flow (/about) is where somebody ends who is not signed in
-        if (!tab && n === 10) await this.browser.newTab(this.url);
+        if (!tab && n === 10) await this.browser.newTab(this.url).catch(() => undefined);
       }
       await sleep(400, signal);
     }
@@ -532,7 +533,7 @@ export class FlowDriver {
       for (let n = 0; ; n++) {
         const r = await (await this.page()).load(url, part);
         if (r.status < 400 && /^(video\/|application\/octet-stream)/i.test(r.type) && r.bytes > 10_000) { fs.renameSync(part, dest); return dest; }
-        if (n >= 13) throw new Error(`The file could not be loaded (${r.status || r.type || "no answer"}).`);
+        if (n >= 13) throw new Error(`The file could not be loaded (${r.status >= 400 ? r.status : `${r.type || "no answer"}, ${r.bytes} bytes`}).`);
         await sleep(n < 3 ? 2000 : 5000);          // the original file is there a moment after the clip
       }
     } catch (e) { throw this.unsure(e); }

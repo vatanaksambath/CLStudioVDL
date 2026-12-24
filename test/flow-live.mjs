@@ -25,8 +25,8 @@ console.log(`Browser: ${findBrowser()?.name} (${findBrowser()?.file})`);
 const map = { ...BUNDLED, times: QUICK };
 const signal = () => new AbortController().signal, sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (what, fn, ms = 20_000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) { const v = await fn(); if (v) return v; } throw new Error(`Not in time: ${what}`); };
-const fails = async p => { try { await p; } catch (e) { return e; } throw new Error("It should have failed."); };
-let count = 0, bad = 0;
+const fails = async p => { try { await p; } catch (e) { return (caught = e); } throw new Error("It should have failed."); };
+let count = 0, bad = 0, caught = null;
 const parts = [];
 
 /** One part: its own practice server, browser profile and driver. */
@@ -41,7 +41,7 @@ async function go(name, options, run) {
     await run({ flow, driver, make, logs, notes, dir, out, isClip, clip: async (prompt, o = {}) => { const f = out(`c${flow.made.length}-${Math.random().toString(36).slice(2, 6)}`); await driver.download(await driver.generate(prompt, { signal: signal(), ...o }), f); isClip(f, prompt); return f; } });
     assert.equal(flow.untrusted, 0, "every click and key must be a real one"); assert.equal(flow.lost, 0, "the login went to another host");
     console.log(`PASS  ${name} (${((Date.now() - began) / 1000).toFixed(1)} s)`);
-  } catch (e) { bad++; console.log(`FAIL  ${name}\n      ${e.stack?.split("\n").slice(0, 6).join("\n      ")}\n      log: ${logs.slice(-12).join("\n           ")}\n      made: ${JSON.stringify(flow.made)}`); }
+  } catch (e) { bad++; console.log(`FAIL  ${name}\n      ${e.stack?.split("\n").slice(0, 6).join("\n      ")}\n      log: ${logs.slice(-12).join("\n           ")}\n      made: ${JSON.stringify(flow.made)}${caught ? `\n      last expected error: ${caught.stack?.split("\n").slice(0, 4).join(" ")}` : ""}`); }
   finally { await driver.close().catch(e => console.log("      close:", e.message)); flow.close(); }
 }
 const picture = path.join(tmp, "Zara ស្រី.png");
@@ -187,6 +187,31 @@ part("the app starts again while the window is still open", {}, async ({ driver,
   await second.generate("After the crash.", { signal: signal() }); assert.equal(flow.made.length, 2);
   const e = await fails(driver.close().then(() => second.generate("x", { signal: AbortSignal.timeout(1) })));
   assert.equal(e.message, "cancelled");
+});
+
+if (process.platform === "linux") part("a browser that needs long to start, and one that does not start", {}, async ({ flow, dir }) => {
+  const slow = path.join(dir, "slow.sh"); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(slow, `#!/bin/bash\nsleep 5\nexec "${findBrowser().file}" "$@"\n`, { mode: 0o755 });
+  const b = new FlowBrowser(path.join(dir, "slow"), () => undefined, () => ({ name: "Google Chrome", file: slow }), 4000);
+  await b.start(flow.url); assert.equal(await b.running(), true); await b.close();
+  const e = await fails(new FlowBrowser(path.join(dir, "none"), () => undefined, () => ({ name: "Google Chrome", file: "/bin/true" }), 1500).start(flow.url));
+  assert.match(e.message, /Google Chrome did not start/);
+});
+
+if (process.platform !== "win32") part("the browser does not answer for some seconds", {}, async ({ driver, dir, clip }) => {
+  const holder = () => Number(fs.readlinkSync(path.join(dir, "profile", "SingletonLock")).split("-").pop());
+  for (const prompt of ["The first clip.", "The computer is busy with something else."]) {
+    if (prompt !== "The first clip.") await clip(prompt);
+    else { await driver.open(); await until("open", async () => (await driver.status()).loggedIn); }
+    const pid = holder(); process.kill(pid, "SIGSTOP"); setTimeout(() => process.kill(pid, "SIGCONT"), 9000);
+    await clip(`${prompt} Again.`); assert.equal(holder(), pid, "it must be the same browser, not a new one");
+  }
+});
+
+part("the Flow page does not load", {}, async ({ flow, driver }) => {
+  flow.close();          // like a computer without internet
+  const e = await fails(driver.generate("nobody is there", { signal: signal() }));
+  assert.equal(e.what, "page"); assert.equal(e.pause, true); assert.match(e.message, /did not load/); assert.equal(flow.made.length, 0);
 });
 
 part("no browser on this computer", {}, async ({ make }) => {

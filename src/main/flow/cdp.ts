@@ -6,7 +6,7 @@ const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 function dial(url: string): Promise<WebSocket> {
   return new Promise((res, rej) => {
-    const ws = new WebSocket(url), t = setTimeout(() => { ws.close(); rej(new Error("The browser does not answer.")); }, 8000);
+    const ws = new WebSocket(url), t = setTimeout(() => { ws.close(); rej(new Error("The browser does not answer.")); }, 20_000);
     ws.addEventListener("open", () => { clearTimeout(t); res(ws); }, { once: true });
     ws.addEventListener("error", () => { clearTimeout(t); rej(new Error("The browser does not answer.")); }, { once: true });
   });

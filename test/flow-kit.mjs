@@ -13,11 +13,11 @@ const fixtures = path.resolve("test/fixtures");
 
 /** Four short clips that differ, so that a wrong file is noticed. */
 export function practiceClips() {
-  const dir = path.join(fixtures, "flow-clips");
+  const dir = path.join(fixtures, "flow-clips", "2");          // far over the 10 KB under which the app takes a file for broken: each kind of processor makes them a little different
   fs.mkdirSync(dir, { recursive: true });
   return ["red", "green", "blue", "orange", "purple", "gray"].map(c => {
     const f = path.join(dir, `${c}.mp4`);
-    if (!fs.existsSync(f)) execFileSync(require("ffmpeg-static"), ["-v", "error", "-y", "-f", "lavfi", "-i", `testsrc=s=360x640:d=1.5:r=24,drawbox=c=${c}:t=fill:h=200`, "-pix_fmt", "yuv420p", f]);
+    if (!fs.existsSync(f)) execFileSync(require("ffmpeg-static"), ["-v", "error", "-y", "-f", "lavfi", "-i", `testsrc=s=360x640:d=1.5:r=24,drawbox=c=${c}:t=fill:h=200`, "-pix_fmt", "yuv420p", "-crf", "2", f]);
     return f;
   });
 }

@@ -64,21 +64,21 @@ export class FlowBrowser {
   /** The browser runs without any connection to the app, only for the sign-in. */
   plain = false;
 
-  constructor(private dir: string, private log: (m: string, lvl?: "info" | "warn" | "error") => void, private find: () => Browser | null = findBrowser) {}
+  constructor(private dir: string, private log: (m: string, lvl?: "info" | "warn" | "error") => void, private find: () => Browser | null = findBrowser, private patience = 60_000) {}
 
   name(): string | null { return this.find()?.name ?? null; }
 
   private file() { return path.join(this.dir, "clstudio.json"); }
-  private async version(port: number): Promise<string | null> {
+  private async version(port: number, ms = 2000): Promise<string | null> {
     if (!port) return null;
-    try { const r = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(2000) }); return r.ok ? (await r.json() as { webSocketDebuggerUrl?: string }).webSocketDebuggerUrl ?? null : null; }
+    try { const r = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(ms) }); return r.ok ? (await r.json() as { webSocketDebuggerUrl?: string }).webSocketDebuggerUrl ?? null : null; }
     catch { return null; }
   }
 
   /** Is the Flow browser open and connected? One that is still open from the last time (the app was closed the hard way) is used again. */
   async running(): Promise<boolean> {
     if (this.plain) return false;
-    if (await this.version(this.port)) return true;
+    if (await this.version(this.port, 20_000)) return true;          // a closed one refuses at once; a busy computer can need long for the answer
     this.port = 0; this.drop();
     if (this.lookedBack) return false;
     this.lookedBack = true;
@@ -100,6 +100,12 @@ export class FlowBrowser {
       } catch { /* no link, or the process has just ended */ }
     }
     return this.pid && alive(this.pid) ? this.pid : 0;
+  }
+
+  /** Is the browser still on its way? On a Mac also when it waits for the user's "Open". */
+  private there(): boolean {
+    if (process.platform === "win32") return this.holder() > 0;
+    try { return execFileSync("ps", ["-ww", "-A", "-o", "command="], { encoding: "utf8" }).includes(`--user-data-dir=${this.dir}`); } catch { return false; }
   }
 
   private launch(b: Browser, args: string[]): void {
@@ -128,11 +134,13 @@ export class FlowBrowser {
     const port = await freePort();
     // the last three: Flow goes on working while its window is behind other windows
     this.launch(b, [`--remote-debugging-port=${port}`, "--window-size=1360,900", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", url]);
-    for (const end = Date.now() + 60_000; Date.now() < end;) {          // the first start of a new Chrome can take long
+    const began = Date.now(), spent = () => Date.now() - began;
+    while (spent() < this.patience || (spent() < 3 * this.patience && this.there())) {          // the very first start of a new Chrome can take more than a minute on a slow Mac
       const browser = await this.version(port);
       if (browser) { this.port = port; this.plain = false; fs.writeFileSync(this.file(), JSON.stringify({ port, browser }), { mode: 0o600 }); return; }
-      await sleep(150);
+      await sleep(spent() < this.patience ? 150 : 1000);
     }
+    if (!this.holder()) throw new Error(`${b.name} did not start. ${process.platform === "darwin" ? `If your Mac asks whether you want to open ${b.name}, click Open. Then` : `Open ${b.name} once yourself to see what it says. Then`} click Open Google Flow again.`);
     throw new Error(`${b.name} opened, but the app cannot reach it. Close the ${b.name} window of Flow and try again. If it stays like this, a company rule or a security program on this computer blocks it.`);
   }
 
@@ -164,12 +172,12 @@ export class FlowBrowser {
   async tabs(): Promise<Tab[]> {
     if (!this.port) return [];
     try {
-      const r = await fetch(`http://127.0.0.1:${this.port}/json/list`, { signal: AbortSignal.timeout(3000) });
+      const r = await fetch(`http://127.0.0.1:${this.port}/json/list`, { signal: AbortSignal.timeout(15_000) });
       return (await r.json() as { id: string; type: string; url: string; title: string; webSocketDebuggerUrl: string }[]).filter(t => t.type === "page").map(t => ({ id: t.id, url: t.url, title: t.title, ws: t.webSocketDebuggerUrl }));
     } catch { return []; }
   }
 
-  async newTab(url: string): Promise<void> { await fetch(`http://127.0.0.1:${this.port}/json/new?${encodeURIComponent(url)}`, { method: "PUT", signal: AbortSignal.timeout(5000) }); }
+  async newTab(url: string): Promise<void> { await fetch(`http://127.0.0.1:${this.port}/json/new?${encodeURIComponent(url)}`, { method: "PUT", signal: AbortSignal.timeout(20_000) }).catch(() => { throw new Error("The browser of Flow does not answer. Close its window, then click Open Google Flow again."); }); }
 
   /** Brings a tab to the front without connecting to it. */
   async show(tab: Tab): Promise<void> { await fetch(`http://127.0.0.1:${this.port}/json/activate/${tab.id}`, { signal: AbortSignal.timeout(3000) }).catch(() => undefined); }
