@@ -38,3 +38,5 @@ built dist/
 [ui-dub] • 56 Characters: name, voice, style, pitch, speed, effect, colour; hear it; add one, give it lines, delete it … ok
 [ui-dub] • 57 Lines: write, Enter, Ctrl+Enter, times, add, cut, join, delete, undo and redo … ok
 [ui-dub] • 58 Search, filter, several lines at once … ok
+[ui-dub] • 59 Own voice: record with the microphone, use a sound file, take the AI voice again … ok
+[ui-dub] • 60 Subtitles, sound, colours and logo; every change is seen at once and can be undone … ok
