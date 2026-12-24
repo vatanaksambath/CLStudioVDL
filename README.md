@@ -211,12 +211,13 @@ video ─> listen ─────────────> translate ───�
 ```
 
 ### How it works
-- **Listening** (`listen.ts`, `src/main/speech/`): works on the PC, without internet after the first download. A voice detector finds the speech, Whisper (or the model for 1,600 languages: Khmer, Lao, Burmese) writes it down, voice prints sort the lines by speaker, the pitch tells man or woman. Gemini can listen instead, with the user's key.
+- **Listening** (`listen.ts`, `src/main/speech/`): works on the PC, without internet after the first download. A voice detector finds the speech, Whisper (or the model for 1,600 languages: Khmer, Lao, Burmese) writes it down, voice prints sort the lines by speaker and tell man or woman (the pitch decides only when somebody says very little). Gemini can listen instead, with the user's key.
 - **The engine runs in a process of its own** (`client.ts`, `worker.ts`): the window stays smooth, **Stop** works at once, a crash or too little memory gives a clear message and the next try starts fresh. It ends by itself when it is not needed.
 - **Models** (`models.ts`) are downloaded once from the engine's GitHub releases, continue after a broken connection, are checked with SHA-256 and unpacked by the app itself (`unpack.ts`, no other program needed).
 - **Translation** (`translate.ts`): 40 lines at a time, with the lines around them, who speaks, and how many letters fit into the time.
 - **Voices** (`voices.ts`): one file per text and voice, made once; pitch, speed, loudness and effects are added by ffmpeg, so changing them costs nothing. A voice that is too long first uses the pause after its line, then speaks up to 1.55 times faster, then the line is marked and one click makes its text shorter.
 - **Finished video** (`mix.ts`): the picture is copied without loss when nothing changes in it; -14 LUFS in two passes. The player on the page uses the same rules (`src/shared/dub.ts`): the click test compares both pictures.
+- **Long videos**: a 20-minute talk (3 people, 318 lines) needed 4½ minutes to listen, 4½ for the free voices and 3½ to export, on 4 cores without a graphics card. The speech engine used at most 800 MB of memory, and the page still reacts to a key in 0.02 s.
 - **Languages**: 24 to dub into, 17 of them with free voices on the PC. The menu and this page are also in Khmer (`km.ts`; `test/i18n.test.ts` finds missing texts).
 
 ### What it needs

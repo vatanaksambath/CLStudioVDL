@@ -400,6 +400,7 @@ Press **Export video**. You get an MP4 in full quality, and subtitle files for Y
 - Do you upload the video yourself? Write in the post that the voices are made with AI. Facebook, YouTube and TikTok want this.
 - Listen to the whole video once before you post. A person hears mistakes that the app does not.
 - One video in two languages belongs on **two Pages**. Two languages on the same Page can count as repeated content.
+- **How long does it take?** On a small test computer, a 20-minute video with 318 lines took 12 minutes: 4½ to listen, 4½ for the free voices, 3½ to export.
 - The app works on in the background. You can use the other pages meanwhile.
 
 **Keys**: `Space` play, `← →` one second, `Enter` the same field in the next line, `Ctrl + Enter` make this voice and hear it, `Delete` delete the selected lines, `Ctrl + Z / Y` undo and redo.
