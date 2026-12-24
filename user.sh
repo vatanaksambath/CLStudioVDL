@@ -5,8 +5,9 @@ shots="$1"; mkdir -p "$shots"; n=0; APP=/Applications/CLStudioVDL.app; BIN="$APP
 say() { echo "[$SECONDS s] $*"; }
 pic() { n=$((n + 1)); local f; f=$(printf "%02d-%s" $n "$1"); screencapture -x "$shots/$f.png"; say "picture $f"; }
 se() { osascript -e "tell application \"System Events\" to $1" 2>&1; }
-look() { for p in CoreServicesUIAgent SecurityAgent UserNotificationCenter coreautha LocalAuthenticationRemoteService; do
+look() { local p r; for p in CoreServicesUIAgent SecurityAgent UserNotificationCenter coreautha LocalAuthenticationRemoteService; do
   r=$(osascript -e "tell application \"System Events\" to tell process \"$p\" to get {value of every static text of every window, name of every button of every window}" 2>/dev/null); [ -n "$(echo "$r" | tr -d ', ')" ] && say "  $p shows: $r"; done; }
+press() { osascript -e 'on run a' -e 'tell application "System Events" to tell process "CoreServicesUIAgent"' -e 'repeat with w in windows' -e 'if exists button (item 1 of a) of w then' -e 'click button (item 1 of a) of w' -e 'return "clicked " & (item 1 of a)' -e 'end if' -e 'end repeat' -e 'return "no such button"' -e 'end tell' -e 'end run' "$1" 2>&1; }
 runs() { pgrep -f "^$BIN" > /dev/null; }
 marks() { find "$APP" -print0 | xargs -0 xattr -p com.apple.quarantine 2>/dev/null | sed 's/^.*: //' | cut -d';' -f1 | sort | uniq -c; }
 
@@ -35,8 +36,7 @@ done
 say "Open Anyway in the settings: $r"; sleep 3; pic after-open-anyway; look; tries=30; case "$r" in clicked*) ;; *) tries=0;; esac
 for i in $(seq 1 $tries); do
   runs && { say "the app runs"; break; }
-  b=$(se 'tell process "CoreServicesUIAgent" to get name of every button of window 1')
-  case "$b" in *"Open Anyway"*) look; pic second-question; se 'tell process "CoreServicesUIAgent" to click button "Open Anyway" of window 1'; sleep 2;; esac
+  if [ -z "$second" ]; then case "$(osascript -e 'tell application "System Events" to tell process "CoreServicesUIAgent" to get name of every button of every window' 2>/dev/null)" in *"Open Anyway"*) look; pic second-question; second=$(press "Open Anyway"); say "second question: $second"; sleep 2; pic after-second;; esac; fi
   for a in SecurityAgent coreautha LocalAuthenticationRemoteService; do
     w=$(osascript -e "tell application \"System Events\" to tell process \"$a\" to count windows" 2>/dev/null)
     if [ "${w:-0}" -gt 0 ]; then say "$a asks for the password"; look; pic password; se "tell process \"$a\" to get {class, name, value} of every UI element of window 1" | cut -c1-600
@@ -47,9 +47,9 @@ for i in $(seq 1 $tries); do
   sleep 2
 done
 if runs; then how="opened with Open Anyway, like a person"; for s in 1 3 5 10 15; do sleep $s; pic app; done; look
-else how="NOT opened by the clicks. Second way: the app itself has no mark any more, the video engine and the speech engine keep it"; find "$APP" -not -path "*/app.asar.unpacked/*" -print0 | xargs -0 xattr -d com.apple.quarantine 2>/dev/null; fi
+else press "Done"; pkill -f "^$BIN"; how="NOT opened by the clicks. Second way: the app itself has no mark any more, the video engine and the speech engine keep it"; find "$APP" -not -path "*/app.asar.unpacked/*" -print0 | xargs -0 xattr -d com.apple.quarantine 2>/dev/null; fi
 say "$how"; say "marks now:"; marks; echo "  the app itself: $(xattr -p com.apple.quarantine "$APP" 2>&1)"; echo "  ffmpeg: $(xattr -p com.apple.quarantine "$IN/ffmpeg-static/ffmpeg" 2>&1)"
-osascript -e 'quit app "System Settings"' 2>/dev/null; osascript -e 'quit app "CLStudioVDL"' 2>/dev/null; sleep 6; runs && { say "the app does not end"; pkill -f "^$BIN"; sleep 2; }
+osascript -e 'quit app "System Settings"' 2>/dev/null; if runs; then osascript -e 'with timeout of 20 seconds' -e 'tell application "CLStudioVDL" to quit' -e 'end timeout' 2>&1; sleep 6; fi; runs && { say "the app does not end"; pkill -f "^$BIN"; sleep 2; }
 
 say "second opening: no question may come"; open -a "$APP" --args --remote-debugging-port=9333; for i in $(seq 1 80); do sleep 2; curl -s -m 2 http://127.0.0.1:9333/json/version > /dev/null && break; [ $((i % 15)) = 0 ] && look; done; say "the window is there after $((i * 2)) s"; sleep 2; pic second-opening; look; runs && say "the app runs"
 runs || { say "the app does not run"; se 'tell process "CoreServicesUIAgent" to get name of every button of window 1'; }
