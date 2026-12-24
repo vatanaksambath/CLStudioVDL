@@ -189,6 +189,15 @@ part("the app starts again while the window is still open", {}, async ({ driver,
   assert.equal(e.message, "cancelled");
 });
 
+if (process.platform === "linux") part("a browser that needs long to start, and one that does not start", {}, async ({ flow, dir }) => {
+  const slow = path.join(dir, "slow.sh"); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(slow, `#!/bin/bash\nsleep 5\nexec "${findBrowser().file}" "$@"\n`, { mode: 0o755 });
+  const b = new FlowBrowser(path.join(dir, "slow"), () => undefined, () => ({ name: "Google Chrome", file: slow }), 4000);
+  await b.start(flow.url); assert.equal(await b.running(), true); await b.close();
+  const e = await fails(new FlowBrowser(path.join(dir, "none"), () => undefined, () => ({ name: "Google Chrome", file: "/bin/true" }), 1500).start(flow.url));
+  assert.match(e.message, /Google Chrome did not start/);
+});
+
 part("the Flow page does not load", {}, async ({ flow, driver }) => {
   flow.close();          // like a computer without internet
   const e = await fails(driver.generate("nobody is there", { signal: signal() }));
