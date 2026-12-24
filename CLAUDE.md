@@ -21,6 +21,7 @@ After every finished update, publish a GitHub Release that people can download, 
 - Put file paths into ffmpeg filters only with `filterPath()` (`src/main/music/ffmpeg.ts`): it handles `C:\`, spaces and apostrophes. The media tests run in a folder named `Zara's វីដេអូ` on purpose.
 - Renderer CSP forbids inline scripts and handlers: use delegated listeners. Icons come from `lucide` via `icon()` in `src/renderer/ui.ts`. Use `toast` / `ask` / `showError` there, never `alert` or `confirm` (the UI test fails on native dialogs).
 - Repurpose (`src/main/studio/`, page `src/renderer/studio*.ts`, `docs/API.md`): every platform is an adapter in `adapters/`; no file is loaded and no clip is made before a person has confirmed the rights in the app (`library.requireRights`). The local API can never confirm rights.
+- Pictures in the guide show only drawn people and painted scenes (`test/studio-kit.mjs`), never a real person with a made-up text.
 - Keep the Claude model setting the project already uses.
 
 ## Safety rules (do not change without the owner)
