@@ -1,0 +1,52 @@
+assessments enabled
+26.7.3
+System Integrity Protection status: disabled.
+-rw-r--r--@ 1 runner  staff  294253348 Dec 24 12:12 release/CLStudioVDL-1.3.0-mac.dmg
+com.apple.diskimages.recentcksum: i:12887900935 on EC52D3DE-1EB4-3FE8-94C5-3846CFFEFEAE @ 1798114378 - CRC32:$57500DD9
+com.apple.quarantine: 0081;6b2d0df0;Safari;188ECFDA-0575-4EDC-9C98-7606D42804E2
+picture 1-dmg
+total 2416
+drwxr-xr-x@ 7 runner  staff     306 Dec 24 12:08 .
+drwxr-xr-x  4 root    wheel     128 Dec 24 12:20 ..
+-rw-r--r--  1 runner  staff  372244 Dec 24 12:08 .background.tiff
+-rw-r--r--  1 runner  staff   16388 Dec 24 12:08 .DS_Store
+-rw-r--r--  1 runner  staff  837311 Dec 24 12:07 .VolumeIcon.icns
+lrwxr-xr-x  1 runner  staff      13 Dec 24 12:08 Applications -> /Applications
+drwxr-xr-x  3 runner  staff     102 Dec 24 12:05 CLStudioVDL.app
+application file CLStudioVDL.app of folder Applications of startup disk
+com.apple.quarantine: 0081;6b2d0df0;Safari;188ECFDA-0575-4EDC-9C98-7606D42804E2
+Executable=/Applications/CLStudioVDL.app/Contents/MacOS/CLStudioVDL
+Identifier=com.clstudiovdl.app
+Format=app bundle with Mach-O universal (x86_64 arm64)
+CodeDirectory v=20400 size=460 flags=0x2(adhoc) hashes=4+7 location=embedded
+Signature=adhoc
+Info.plist entries=37
+TeamIdentifier=not set
+Sealed Resources version=2 rules=13 files=61
+Internal requirements count=0 size=12
+/Applications/CLStudioVDL.app: rejected
+689M	/Applications/CLStudioVDL.app
+
+the message came after 61 s; buttons: missing value, Move to Trash, Done
+picture 2-first-open
+“CLStudioVDL” Not Opened, Apple could not verify “CLStudioVDL” is free of malware that may harm your Mac or compromise your privacy.
+button Done of window 1 of application process CoreServicesUIAgent
+_LSOpenURLsWithCompletionHandler() failed with error -128.
+picture 3-settings
+76:91: execution error: System Events got an error: Can’t get window 1 of process "System Settings". Invalid index. (-1719)
+picture 4-open-anyway
+Finder
+ System Settings
+left by the test before:
+ls: /Users/runner/Library/Application Support/CLStudioVDL: No such file or directory
+picture 5-app
+13877 /Applications/CLStudioVDL.app/Contents/MacOS/CLStudioVDL
+13884 /Applications/CLStudioVDL.app/Contents/Frameworks/CLStudioVDL Helper.app/Contents/MacOS/CLStudioVDL Helper --type=utility --utility-sub-type=network.mojom
+13889 /Applications/CLStudioVDL.app/Contents/Frameworks/CLStudioVDL Helper (Renderer).app/Contents/MacOS/CLStudioVDL Helper (Renderer) --type=renderer --user-da
+13896 /Applications/CLStudioVDL.app/Contents/Frameworks/CLStudioVDL Helper.app/Contents/MacOS/CLStudioVDL Helper --type=gpu-process --gpu-recent-crash-count=0 -
+drwx------  21 runner  staff   672 Dec 24 12:22 CLStudioVDL
+TV
+Apple, CLStudioVDL, File, Edit, View, Window, Help
+picture 6-dmg-dark
+"disk2" ejected.
+ended
