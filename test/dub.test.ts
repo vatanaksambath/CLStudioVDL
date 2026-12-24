@@ -323,6 +323,18 @@ test("Khmer in the video: the app asks for the model that can write it", async (
   } finally { say.set({ language: "en", lines: TALK.map(({ hz, text, who }) => ({ hz, text, who })) }); }
 });
 
+test("languages without spaces: a line is cut between two words, never inside one", async () => {
+  const s = service(), p = await s.create(video, { kind: "own", note: "" }), l = s.addLine(p.id, 2).line, parts = () => s.view(p.id).lines.map(x => x.translation);
+  for (const [lang, text] of [["km", "ឫស្សីហាលថ្ងៃបីសប្តាហ៍ហើយ"], ["zh", "竹子晒了三个星期"], ["th", "ไม้ไผ่ตากแดดสามสัปดาห์แล้ว"], ["ja", "竹を三週間乾かしました"]]) {
+    s.setLine(p.id, l, { start: 2, end: 5, translation: text });
+    const between = [...new Intl.Segmenter(lang, { granularity: "word" }).segment(text)].map(x => x.index);
+    for (const at of [2.4, 3.1, 3.8, 4.6]) { s.splitLine(p.id, l, at); const [a, b] = parts(); assert.ok(a && b && a + b === text && between.includes(a.length), `${lang} at ${at}: ${a} | ${b}`); s.undoStep(p.id); }
+  }
+  s.setLine(p.id, l, { translation: "竹子很好。" }); const two = s.addLine(p.id, 6).line; s.setLine(p.id, two, { translation: "很结实。" }); s.joinLines(p.id, [l, two]); assert.deepEqual(parts(), ["竹子很好。很结实。"], "no space between Chinese sentences");
+  s.setLine(p.id, l, { translation: "Bamboo" }); s.splitLine(p.id, l, 2.5); assert.deepEqual(parts(), ["", "Bamboo"], "one word stays whole");
+  s.stop();
+});
+
 test("editing lines: add, split, join, move, delete, own recording, SRT for lines that are there; undo and redo", async () => {
   const s = service(), p = await s.create(video, { kind: "own", note: "" }), a = s.addLine(p.id, 2), l = a.line; assert.equal(a.project.lines.length, 1); assert.deepEqual([a.project.lines[0].start, a.project.lines[0].end], [2, 4.5]);
   let v = s.setLine(p.id, l, { text: "Hello my friend. How are you today?", translation: "សួស្តីមិត្តភក្តិ។ សុខសប្បាយទេថ្ងៃនេះ?", start: 1, end: 5 }); assert.deepEqual([v.lines[0].start, v.lines[0].end], [1, 5]);
@@ -340,7 +352,7 @@ test("editing lines: add, split, join, move, delete, own recording, SRT for line
   v = s.removeCharacter(p.id, v.lines[0].speaker); assert.ok(v.lines.every(x => v.characters.some(c => c.id === x.speaker))); assert.throws(() => s.removeCharacter(p.id, v.characters[0].id), /only character/);
   v = s.removeLines(p.id, [v.lines[0].id]); assert.equal(v.lines.length, 2); assert.throws(() => service().get("../../etc"), /cannot be opened/);
   // values that make no sense are put right
-  v = s.patch(p.id, { subs: { size: 99, y: -5, color: "red" }, look: { fadeIn: 60 }, sound: { voice: 9, mode: "loud" as never } }); assert.deepEqual([v.subs.size, v.subs.y, v.subs.color, v.look.fadeIn, v.sound.voice, v.sound.mode], [10, 8, "#FFFFFF", 5, 2, "music"]);
+  v = s.patch(p.id, { subs: { size: 99, y: -5, color: "red" }, look: { fadeIn: 60 }, sound: { voice: 9, mode: "loud" as never } }); assert.deepEqual([v.subs.size, v.subs.y, v.subs.color, v.look.fadeIn, v.sound.voice, v.sound.mode], [14, 8, "#FFFFFF", 5, 2, "music"]);
   s.stop();
 });
 

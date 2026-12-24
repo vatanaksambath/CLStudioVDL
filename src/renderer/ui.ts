@@ -146,7 +146,8 @@ export function menu(at: HTMLElement, items: (MenuItem | null)[]): void {
   m.className = "menu"; m.setAttribute("role", "menu");
   m.innerHTML = list.map((x, i) => (x ? `<button role="menuitem" data-i="${i}" ${x.off ? "disabled" : ""}>${icon(x.icon ?? "")}<span>${esc(x.label)}</span></button>` : "<hr />")).join("");
   const close = () => { m.remove(); for (const e of ["pointerdown", "keydown", "scroll", "resize"]) window.removeEventListener(e, away, true); };
-  const away = (e: Event) => { if (e.type === "keydown" && (e as KeyboardEvent).key !== "Escape") return; if (e.type !== "keydown" && m.contains(e.target as Node)) return; if (e.type === "keydown") e.stopPropagation(); close(); };
+  const born = performance.now(), away = (e: Event) => { if (e.type === "scroll" && performance.now() - born < 150) return;          // the end of a movement that began before the menu
+    if (e.type === "keydown" && (e as KeyboardEvent).key !== "Escape") return; if (e.type !== "keydown" && m.contains(e.target as Node)) return; if (e.type === "keydown") e.stopPropagation(); close(); };
   m.addEventListener("click", e => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button"); if (b && !b.disabled) { close(); list[Number(b.dataset.i)]!.run(); } });
   document.body.append(m);
   const w = m.offsetWidth, h = m.offsetHeight;
@@ -159,16 +160,16 @@ export function menu(at: HTMLElement, items: (MenuItem | null)[]): void {
 const mark = (n: Node) => (n instanceof Element ? `${n.nodeName}|${n.id || ["k", "v", "pick", "clip", "j", "src"].map(k => (n as HTMLElement).dataset?.[k]).find(Boolean) || n.classList[0] || ""}` : n.nodeName);
 function same(from: Element, to: Element) {
   const i = from as HTMLInputElement, field = /^(INPUT|TEXTAREA)$/.test(from.nodeName), list = from.nodeName === "SELECT", first = (s: Element) => { const o = [...(s as HTMLSelectElement).options]; return (o.find(x => x.defaultSelected) ?? o[0])?.value ?? ""; };
-  const was = field ? i.defaultValue : list ? first(from) : "", has = i.value;                         // what the page showed first, and what is in the field now
+  const shown = (e: Element) => (field ? (e as HTMLInputElement).defaultValue : list ? first(e) : ""), was = shown(from), now = shown(to), has = i.value;          // what the page showed first, what it shows next (read before `children` moves the parts of `to`), and what is in the field now
   if (!from.classList.contains("busy")) {
     for (const x of [...to.attributes]) if (from.getAttribute(x.name) !== x.value) from.setAttribute(x.name, x.value);
     for (const x of [...from.attributes]) if (!to.hasAttribute(x.name) && !(x.name === "open" && from.nodeName === "DETAILS")) from.removeAttribute(x.name);
   }
   children(from, to);
-  if (list) { const now = first(to); i.value = now !== was ? now : has; }
+  if (list) i.value = now !== was ? now : has;
   if (!field) return;
   if (/^(checkbox|radio)$/.test(i.type)) i.checked = to.hasAttribute("checked");
-  else { const now = (to as HTMLInputElement).defaultValue; if (now !== was) i.value = now; }          // the same as before: what the user has typed since then stays
+  else if (now !== was) i.value = now;          // the same as before: what the user has typed since then stays
 }
 function children(from: Node, to: Node) {
   let old = from.firstChild;

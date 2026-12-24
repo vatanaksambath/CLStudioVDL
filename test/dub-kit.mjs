@@ -25,7 +25,7 @@ export const STORY = [
 ];
 export const LONG = STORY[3].km, SHORT = "ចាស៎។ មួយដើមទ្រាំបានពីររយគីឡូ។", SECONDS = 33;
 
-export async function dubTest(folder, { azureKey = "" } = {}) {
+export async function dubTest(folder, { azureKey = "", geminiKey = "test-gemini" } = {}) {
   const shots = path.resolve(folder);
   fs.mkdirSync(shots, { recursive: true });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "clstudio-dub Zara's វីដេអូ-")), at = n => path.join(tmp, n);          // a difficult folder name on purpose
@@ -33,14 +33,26 @@ export async function dubTest(folder, { azureKey = "" } = {}) {
   const story = talk(tmp, "talk", SECONDS, STORY);
   ai.state.dub = Object.fromEntries(STORY.map(l => [l.text, l.km])); ai.state.short = { [LONG]: SHORT };
   ai.state.post = { caption: "ផ្ទះឫស្សីអាចទប់ភ្លៀងបានទេ? មើលរបៀបធ្វើដំបូលនេះ។ បើជាអ្នក តើអ្នកចង់រស់នៅទីនេះទេ?", hashtags: ["#ផ្ទះឫស្សី", "#bamboohouse", "#handmade", "#offgrid"] };
-  const kit = await launch({
+  const start = () => launch({
     tmp, shots, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"],
     cleanup: async () => { await Promise.all([azure.close(), models.close(), ai.close()]); fs.rmSync(tmp, { recursive: true, force: true }); },
-    env: { GEMINI_API_KEY: "test-gemini", GOOGLE_GEMINI_BASE_URL: ai.base, ANTHROPIC_API_KEY: "", YOUTUBE_API_KEY: "", FB_PAGE_TOKEN: "", AZURE_SPEECH_KEY: azureKey, FAS_UPDATE_URL: `${models.base}/none`,
+    env: { GEMINI_API_KEY: geminiKey, GOOGLE_GEMINI_BASE_URL: ai.base, ANTHROPIC_API_KEY: "", YOUTUBE_API_KEY: "", FB_PAGE_TOKEN: "", AZURE_SPEECH_KEY: azureKey, FAS_UPDATE_URL: `${models.base}/none`,
       FAS_AZURE_BASE: azure.base, FAS_SPEECH_BASE: models.base, FAS_SPEECH_SUMS: JSON.stringify(models.sums), FAS_SPEECH_ENGINE: ENGINE, FAS_SPEECH_SAY: story.say },
   });
-  const { win } = kit;
-  win.setDefaultTimeout(12_000);
+  let kit = await start(), lost = 0;                       // lost = failed steps before a restart (UI_KEEP_GOING)
+  /** The window of the app that runs now (also after a restart). */
+  const win = new Proxy({}, { get: (_t, k) => { const v = kit.win[k]; return typeof v === "function" ? v.bind(kit.win) : v; } });
+  const step = (...a) => kit.step(...a), shot = (...a) => kit.shot(...a), tab = t => kit.tab(t), stubDialog = f => kit.stubDialog(f), clipboard = () => kit.clipboard(), cutOff = () => kit.cutOff(), end = async name => { if (lost) { console.log(`${lost} step(s) failed before the restart`); await kit.finish(1); } await kit.end(name); };
+  /** Files that the app opens with other programs are only written down here. */
+  const ready = async () => { kit.win.setDefaultTimeout(12_000); await kit.app.evaluate(({ shell }) => { globalThis.opened = []; shell.openPath = async p => { globalThis.opened.push(["open", p]); return ""; }; shell.showItemInFolder = p => void globalThis.opened.push(["show", p]); }); };
+  await ready();
+  const opened = () => kit.app.evaluate(() => globalThis.opened.splice(0)), audible = () => kit.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.isCurrentlyAudible());
+  /** Closes the app like a user does and opens it again with the same folder. */
+  const restart = async () => {
+    await kit.check(); await kit.close(); lost += kit.failures();
+    if (kit.problems().length) { console.error(kit.problems().join("\n")); process.exit(1); }
+    kit = await start(); await ready();
+  };
   const until = (fn, arg, ms = 12_000) => win.waitForFunction(fn, arg, { timeout: ms }), dub = (fn, ...a) => win.evaluate(([f, a]) => window.api.dub[f](...a), [fn, a]);
   /** The project that is open on the page. */
   const project = async () => { const l = await dub("list"); return dub("get", l[0].id); };
@@ -60,5 +72,14 @@ export async function dubTest(folder, { azureKey = "" } = {}) {
       ffmpegRun(ff, "-f", "lavfi", "-i", "color=0x00000000:s=300x120,format=rgba,drawbox=x=0:y=0:w=300:h=120:color=0x2f7d4f@1:t=fill:replace=1,drawbox=x=16:y=16:w=88:h=88:color=0xf4d27a@1:t=fill:replace=1,drawbox=x=124:y=34:w=150:h=18:color=white@1:t=fill:replace=1,drawbox=x=124:y=68:w=100:h=18:color=white@1:t=fill:replace=1", "-frames:v", "1", at("logo.png")),
     ]);
   };
-  return { ...kit, tmp, at, ff, shots, azure, models, ai, story, until, dub, project, idle, steps, seekTo, media };
+  /** This error message must come; it is no failure of the test. */
+  const expected = async re => { await until(r => (window.__uiErrors ?? []).some(x => new RegExp(r, "i").test(x)), re.source); return win.evaluate(() => { const x = window.__uiErrors.splice(0).join("\n"); document.querySelectorAll(".toast").forEach(t => t.remove()); return x; }); };
+  /** A new project: chooses the video, says whose it is, and waits for the studio. */
+  const newVideo = async (name, own = true) => { await stubDialog([at(name)]); await win.click("#dDrop"); await win.waitForSelector("[name=dRight]"); await win.click(`[name=dRight][value=${own ? "own" : "permission"}]`); if (!own) await win.fill("#dRightNote", "Dara, contract of 3 March"); await win.click("#dYes"); await win.waitForSelector("#dWork:not([hidden])"); await until(() => document.querySelector("#dVideo").readyState > 1); };
+  const pane = async id => { await win.click(`#dTabs [data-id="${id}"]`); await until(x => document.querySelector(`#dTabs [data-id="${x}"]`).classList.contains("active"), id); }, texts = f => win.$$eval(`.dline [data-f="${f}"]`, l => l.map(x => x.value));
+  /** Chooses an entry of the small menu that opens at a button. */
+  const pick = async (button, entry) => { await win.click(button); await win.waitForSelector(".menu"); await win.locator(".menu button", { hasText: entry }).first().click(); await win.waitForSelector(".menu", { state: "detached" }); };
+  /** Moves a slider and lets it go. */
+  const slide = (sel, x) => win.$eval(sel, (f, x) => { f.value = x; f.dispatchEvent(new Event("input", { bubbles: true })); f.dispatchEvent(new Event("change", { bubbles: true })); }, String(x));
+  return { win, step, shot, tab, stubDialog, clipboard, cutOff, end, restart, opened, audible, expected, newVideo, pane, texts, pick, slide, tmp, at, ff, shots, azure, models, ai, story, until, dub, project, idle, steps, seekTo, media };
 }

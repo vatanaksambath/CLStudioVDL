@@ -14,8 +14,9 @@ import { facts, probe } from "../editor/media";
 import { hasAi, makeAiJson, type AiJson } from "../grow/ai";
 import { ffmpeg } from "../music/ffmpeg";
 import { SpeechProcess } from "../speech/client";
-import { languageOf } from "../speech/lines";
+import { joinTexts, languageOf } from "../speech/lines";
 import { SpeechModels } from "../speech/models";
+import { words } from "../studio/captions";
 import { StudioError } from "../studio/http";
 import { cleanTags } from "../studio/localize";
 import { listen, plainSound, speakers, splitSound, type Ears, type ListenRun, type Person } from "./listen";
@@ -193,8 +194,9 @@ export class DubService {
       const share = at !== undefined && at > l.start + 0.2 && at < l.end - 0.2 ? (at - l.start) / (l.end - l.start) : 0.5, cut = r2(l.start + (l.end - l.start) * share);
       if (l.end - l.start < 0.6) throw new Error("This line is too short to cut.");
       const two = (t: string): [string, string] => {
-        const marks = [...t.matchAll(/[.!?…។៕。！？]["”»)]*\s*|[,;:،，、]\s*|\s+/g)].map(m => ({ i: m.index! + m[0].length, w: /[.!?…។៕。！？]/.test(m[0]) ? 0 : /[,;:،，、]/.test(m[0]) ? 0.08 : 0.16 })).filter(m => m.i > 0 && m.i < t.length);
-        const best = marks.sort((a, b) => Math.abs(a.i / t.length - share) + a.w - Math.abs(b.i / t.length - share) - b.w)[0]?.i ?? Math.round(t.length * share);
+        const marks = [...t.matchAll(/[.!?…។៕。！？]["”»)]*\s*|[,;:،，、]\s*|\s+/g)].map(m => ({ i: m.index! + m[0].length, w: /[.!?…។៕。！？]/.test(m[0]) ? 0 : /[,;:،，、]/.test(m[0]) ? 0.08 : 0.16 }));
+        let i = 0; for (const w of words(t)) marks.push({ i: (i += w.length), w: 0.2 });          // between words, also in Khmer, Thai or Chinese, which have no spaces there
+        const best = marks.filter(m => m.i > 0 && m.i < t.length).sort((a, b) => Math.abs(a.i / t.length - share) + a.w - Math.abs(b.i / t.length - share) - b.w)[0]?.i ?? (share < 0.5 ? 0 : t.length);
         return [t.slice(0, best).trim(), t.slice(best).trim()];
       };
       const [t1, t2] = two(l.text), [s1, s2] = two(l.translation), end = l.end;
@@ -207,7 +209,7 @@ export class DubService {
     const ids = new Set(lines);
     return this.change(id, p => {
       const l = p.lines.filter(x => ids.has(x.id)); if (l.length < 2) return;
-      const join = (t: string[]) => t.filter(Boolean).join(" ");
+      const join = (t: string[]) => t.filter(Boolean).reduce(joinTexts, "");
       const one: DubLine = { id: l[0].id, start: l[0].start, end: Math.max(...l.map(x => x.end)), speaker: l[0].speaker, text: join(l.map(x => x.text)), translation: join(l.map(x => x.translation)) };
       p.lines = [...p.lines.filter(x => !ids.has(x.id)), one];
     });

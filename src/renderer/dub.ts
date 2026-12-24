@@ -17,13 +17,13 @@ type Line = DubView["lines"][number];
 type Side = "subs" | "sound" | "look" | "logo" | "export";
 let st: DubState, cur: DubView | null = null, times = new Map<string, Planned>(), voices: { lang: string; list: Record<VoiceEngine, VoiceInfo[]> } | null = null;
 let sel = "", find = "", only = "all", person = "", side: Side = "subs", load: { id: SpeechModelId; share: number } | null = null;
-const marked = new Set<string>(), busy = new Map<string, DubProgress>();
+const marked = new Set<string>(), busy = new Map<string, DubProgress>(), jobs = new Set<string>();          // jobs: projects in which a click of this page is worked on, maybe in several steps
 const h = (en: string, v?: Record<string, string | number>) => esc(t(en, v)), title = () => t("Dubbing"), sure = askAbout(() => cur?.id);
 const option = (value: string, text: string, now: string, more = "") => `<option value="${esc(value)}" ${value === now ? "selected" : ""} ${more}>${esc(text)}</option>`;
 /** A language: its name in the user's language, and in lists also its own name. */
 const word = (code: string) => t(dubLangName(code)), langName = (code: string) => { const own = dubLanguage(code)?.own; return !own || own === word(code) ? word(code) : `${own} (${word(code)})`; };
 /** Names the app gives ("Woman 1") are shown in the user's language; names the user writes stay. */
-const called = (name: string) => { const m = /^(Woman|Man|Speaker|Person) (\d+)$/.exec(name); return m ? `${t(m[1])} ${m[2]}` : t(name); };
+const called = (name: string) => { const m = /^(.+) (\d+)$/.exec(name); return m ? `${t(m[1])} ${m[2]}` : t(name); };
 const fail = (what: string, e: unknown) => failText(what, new Error(tSaid(errMsg(e))));
 /** Runs a task; the button shows that it is busy. An error becomes a message. */
 async function act<X>(what: string, fn: () => Promise<X>, b?: HTMLButtonElement | null): Promise<X | undefined> {
@@ -39,11 +39,14 @@ function take(p: DubView) { if (cur?.id !== p.id || p.updatedAt < cur.updatedAt)
 const save = (fn: (id: string) => Promise<DubView>, b?: HTMLButtonElement | null) => act(title(), async () => { if (cur) take(await fn(cur.id)); }, b);
 const patch = (x: Parameters<Api["dub"]["patch"]>[1]) => save(id => api.dub.patch(id, x));
 const running = () => (cur ? busy.get(cur.id) : undefined);
-/** Slow work, one at a time for each project. */
+/** Slow work, one at a time for each project. It may have several steps: the page stays busy until the last one is done. */
 async function job<T>(fn: (id: string) => Promise<T>): Promise<T | undefined> {
   if (!cur) return undefined;
   if (running()) { toast(t("Wait until the work is done, or press Stop."), "warn"); return undefined; }
-  return act(title(), () => fn(cur!.id));
+  const id = cur.id;
+  jobs.add(id); busy.set(id, { id, stage: T("The app is working…"), share: 0 }); draw();
+  try { return await act(title(), () => fn(id)); }
+  finally { jobs.delete(id); busy.delete(id); if (cur) draw(); else if (tab.classList.contains("active")) void drawStart(); }
 }
 
 async function openProject(id: string) {
@@ -554,7 +557,7 @@ export async function initDub() {
     else if (sel) void save(id => api.dub.voiceFile(id, sel, f));
   }, t("a video"));
   api.dub.onProject(p => { if (p.id === cur?.id && p.updatedAt >= cur.updatedAt) { cur = p; times = new Map(plan(p).map(x => [x.id, x])); soon(); } });
-  api.dub.onProgress(p => { const was = busy.has(p.id); if (p.stage) busy.set(p.id, p); else busy.delete(p.id); if (p.id === cur?.id) { if (was === !!p.stage) drawHead(); else soon(); } else if (!cur && tab.classList.contains("active")) void drawStart(); });
+  api.dub.onProgress(p => { const was = busy.has(p.id); if (p.stage) busy.set(p.id, p); else if (jobs.has(p.id)) return; else busy.delete(p.id); if (p.id === cur?.id) { if (was === !!p.stage) drawHead(); else soon(); } else if (!cur && tab.classList.contains("active")) void drawStart(); });
   api.dub.onModel(p => { if (load && p.id === load.id) { load.share = p.what === "download" ? p.share : 1; if (cur) drawHead(); } });
   window.addEventListener("settings-saved", () => void reload());
   window.addEventListener("lang", () => { for (const r of rows.values()) r.html = "?"; drawBar(); if (cur) draw(); else void drawStart(); });
