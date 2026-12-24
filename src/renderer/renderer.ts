@@ -9,8 +9,8 @@ import { initDub } from "./dub";
 import { initHome, settingsMarkets, showSettingsMarkets } from "./home";
 import { AZURE_REGIONS } from "../shared/dub";
 import { GUIDE_URL, newer, releaseUrl } from "../shared/app";
-import { applyLang, type Lang } from "./i18n";
-import { applyMode, applyTheme, attempt, emptyState, hydrateIcons, showError, showShortcuts, toast } from "./ui";
+import { applyLang, type Lang, words } from "./i18n";
+import { applyMode, applyTheme, attempt, emptyState, hydrateIcons, openTab, showError, showShortcuts, toast } from "./ui";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -232,6 +232,8 @@ document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach(b => b.addEv
 }));
 document.querySelectorAll<HTMLButtonElement>("[data-lang]").forEach(b => b.addEventListener("click", () => applyLang(b.dataset.lang as Lang)));
 $("kbdBtn").onclick = () => showShortcuts();
+document.querySelectorAll<HTMLElement>('[title*="Ctrl"]').forEach(x => { x.title = words(x.title); });
+api.onMenu(what => (what === "shortcuts" ? showShortcuts() : openTab(what)));
 $("guideBtn").onclick = () => void api.openUrl(GUIDE_URL);
 // updates: "what's new" after an update, and a note when a newer version is on GitHub
 async function checkUpdate(manual: boolean) {

@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { dubLanguage, ENGINES, GEMINI_VOICES, LOCAL_VOICES, preset, type DubCharacter, type VoiceEffect, type VoiceEngine, type VoiceInfo, type VoiceRef } from "../../shared/dub";
-import { ffmpeg } from "../music/ffmpeg";
+import { ffmpeg, hasFilter } from "../music/ffmpeg";
 import { StudioError, retryAfterSeconds, sleep } from "../studio/http";
 import { geminiSpeaker } from "../studio/tts";
 import { threads, type SpeechProcess } from "../speech/client";
@@ -124,8 +124,8 @@ export async function cleanVoice(from: string, out: string, signal?: AbortSignal
 export const engineName = (e: VoiceEngine): string => ENGINES.find(x => x.id === e)!.name;
 
 // ------------------------------------------------------------ pitch, speed, loudness, effect
-/** `tail` = seconds that an echo sounds after the last word. */
-const EFFECT: Record<VoiceEffect, { f: string; tail: number }> = {
+/** `tail` = seconds that an echo sounds after the last word, `pitch` = how high the voice is for this effect (1 = no change). */
+const EFFECT: Record<VoiceEffect, { f: string; tail: number; pitch?: number }> = {
   none: { f: "", tail: 0 },
   phone: { f: "highpass=f=350,lowpass=f=3200,acompressor=threshold=0.09:ratio=5:attack=5:release=80:makeup=2", tail: 0 },
   radio: { f: "highpass=f=500,lowpass=f=2600,acrusher=level_in=3:level_out=1:bits=9:mode=log:aa=1,acompressor=threshold=0.1:ratio=6:makeup=1.6", tail: 0 },
@@ -133,22 +133,24 @@ const EFFECT: Record<VoiceEffect, { f: string; tail: number }> = {
   hall: { f: "aecho=0.8:0.85:43|71|113|167|229:0.34|0.28|0.22|0.16|0.1", tail: 0.4 },
   thought: { f: "highpass=f=180,lowpass=f=5200,aecho=0.85:0.8:55|110:0.42|0.24", tail: 0.25 },
   robot: { f: "afftfilt=real='hypot(re,im)*sin(0)':imag='hypot(re,im)*cos(0)':win_size=512:overlap=0.75", tail: 0 },
-  monster: { f: "rubberband=pitch=0.7,chorus=0.6:0.9:45|60:0.4|0.32:0.25|0.4:2|1.3", tail: 0.1 },
+  monster: { f: "chorus=0.6:0.9:45|60:0.4|0.32:0.25|0.4:2|1.3", tail: 0.1, pitch: 0.7 },
 };
 function tempoSteps(t: number): string { const p: string[] = []; while (t > 2) { p.push("atempo=2"); t /= 2; } while (t < 0.5) { p.push("atempo=0.5"); t /= 0.5; } if (Math.abs(t - 1) > 0.004) p.push(`atempo=${t.toFixed(4)}`); return p.join(","); }
-export function voiceFilter(c: Pick<DubCharacter, "pitch" | "volume" | "effect">, tempo: number): { f: string; tail: number } {
+/** Makes a voice higher or lower, as long as before. Without "rubberband" (Mac) the sound is played faster and then stretched, which sounds the same for a voice. */
+const higher = (by: number, rubberband: boolean) => (rubberband ? `rubberband=pitch=${+by.toFixed(5)}` : [`aresample=48000`, `asetrate=${Math.round(48000 * by)}`, `aresample=48000`, tempoSteps(1 / by)].filter(Boolean).join(","));
+export function voiceFilter(c: Pick<DubCharacter, "pitch" | "volume" | "effect">, tempo: number, rubberband = true): { f: string; tail: number } {
   const e = EFFECT[c.effect] ?? EFFECT.none;
   const parts = [
     // effects count on a normal loudness, and every service speaks with another one
     c.effect === "none" ? "" : "speechnorm=peak=0.7:expansion=6:compression=2",
-    c.pitch ? `rubberband=pitch=${(2 ** (c.pitch / 12)).toFixed(5)}` : "", tempoSteps(tempo),
-    e.tail ? `apad=pad_dur=${e.tail}` : "", e.f, "aresample=48000",
+    c.pitch ? higher(2 ** (c.pitch / 12), rubberband) : "", tempoSteps(tempo),
+    e.tail ? `apad=pad_dur=${e.tail}` : "", e.pitch ? higher(e.pitch, rubberband) : "", e.f, "aresample=48000",
   ];
   return { f: parts.filter(Boolean).join(","), tail: e.tail };
 }
 /** The voice as it will be heard in the video. Remembered under a name made of all its settings. */
 export async function finishVoice(raw: string, c: Pick<DubCharacter, "pitch" | "volume" | "effect">, tempo: number, dir: string, signal?: AbortSignal): Promise<string> {
-  const f = voiceFilter(c, tempo), s = fs.statSync(raw), key = crypto.createHash("sha256").update(JSON.stringify([path.basename(raw), s.size, s.mtimeMs, f.f, c.volume, VOICE_LEVEL])).digest("hex").slice(0, 20), out = path.join(dir, `${key}.wav`);
+  const f = voiceFilter(c, tempo, !(c.pitch || EFFECT[c.effect]?.pitch) || (await hasFilter("rubberband"))), s = fs.statSync(raw), key = crypto.createHash("sha256").update(JSON.stringify([path.basename(raw), s.size, s.mtimeMs, f.f, c.volume, VOICE_LEVEL])).digest("hex").slice(0, 20), out = path.join(dir, `${key}.wav`);
   if (fs.existsSync(out)) return out;
   fs.mkdirSync(dir, { recursive: true });
   const tmp = path.join(dir, `${key}.${crypto.randomBytes(3).toString("hex")}.tmp.wav`);

@@ -1,6 +1,6 @@
 {
   "name": "clstudiovdl",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "CLStudioVDL: AI video studio. Google Flow automation, AI music videos, video editor with a built-in Claude assistant.",
   "main": "dist/main.js",
   "scripts": {
@@ -12,6 +12,7 @@
     "dist": "npm run build && electron-builder --publish never",
     "test:ui": "npm run build && node scripts/ui-tests.mjs",
     "dist:win": "node scripts/win-parts.mjs && npm run build && electron-builder --win --x64 --publish never",
+    "dist:mac": "node scripts/mac-parts.mjs && npm run build && electron-builder --mac --universal --publish never",
     "guide:pdf": "electron scripts/guide-pdf.cjs",
     "release:notes": "node scripts/release-notes.mjs"
   },
@@ -82,9 +83,30 @@
     },
     "mac": {
       "target": [
-        "dmg"
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
       ],
+      "artifactName": "${productName}-${version}-mac.${ext}",
       "category": "public.app-category.video",
+      "icon": "build/icon.icns",
+      "minimumSystemVersion": "13.0",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "notarize": false,
+      "x64ArchFiles": "Contents/Resources/app.asar.unpacked/node_modules/**",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "To record your own voice for a video.",
+        "NSDesktopFolderUsageDescription": "CLStudioVDL reads the videos, pictures and sounds that you choose, and saves finished videos in your output folder.",
+        "NSDocumentsFolderUsageDescription": "CLStudioVDL reads the videos, pictures and sounds that you choose, and saves finished videos in your output folder.",
+        "NSDownloadsFolderUsageDescription": "CLStudioVDL reads the videos, pictures and sounds that you choose, and saves finished videos in your output folder.",
+        "NSRemovableVolumesUsageDescription": "CLStudioVDL reads the videos, pictures and sounds that you choose, and saves finished videos in your output folder.",
+        "NSNetworkVolumesUsageDescription": "CLStudioVDL reads the videos, pictures and sounds that you choose, and saves finished videos in your output folder."
+      },
       "files": [
         "dist/**",
         "!dist/**/*.map",
@@ -92,6 +114,7 @@
         "build/icon.png",
         "package.json",
         "!node_modules/ffmpeg-static/ffmpeg.exe",
+        "!node_modules/ffmpeg-static/ffmpeg.mac",
         "!node_modules/sherpa-onnx-linux*/**",
         "!node_modules/sherpa-onnx-win*/**"
       ]
@@ -122,6 +145,30 @@
     "publish": null,
     "portable": {
       "artifactName": "${productName}-${version}-portable.exe"
+    },
+    "dmg": {
+      "title": "CLStudioVDL ${version}",
+      "background": "build/dmg.png",
+      "iconSize": 104,
+      "iconTextSize": 13,
+      "format": "ULFO",
+      "window": {
+        "width": 660,
+        "height": 500
+      },
+      "contents": [
+        {
+          "x": 180,
+          "y": 150,
+          "type": "file"
+        },
+        {
+          "x": 480,
+          "y": 150,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
     }
   },
   "repository": {

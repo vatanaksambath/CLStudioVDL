@@ -5,6 +5,7 @@ import type { AudioClip, Clip, EditProject, MediaItem, TextItem } from "../share
 import { TRANSITIONS, FILTERS, NO_ADJUST } from "../shared/editor";
 import type { EditOp } from "../main/editor/ops";
 import { at, clipLen, duration, layout } from "../main/editor/timeline";
+import { cmd, words } from "./i18n";
 import { AUDIO_EXT, VIDEO_EXT, VIDEO_IMAGE_EXT, askAbout, dropFiles, openTab, showError, showShortcuts, toast } from "./ui";
 import { onCopy, playUrl, watchPlayer } from "./player";
 
@@ -137,7 +138,7 @@ const gc = (id: string) => ($<HTMLInputElement>(id)).checked;
 
 function showInspector() {
   const box = $("eInsp"), p = cur!;
-  if (!sel) { box.innerHTML = `<p class="muted small">Select a clip, text or sound on the timeline.<br/><br/>Shortcuts: Space play · S split · Del delete · Ctrl+Z undo · Ctrl+D duplicate · ←/→ frame · Shift+←/→ 1 s</p>`; return; }
+  if (!sel) { box.innerHTML = `<p class="muted small">Select a clip, text or sound on the timeline.<br/><br/>${words("Shortcuts: Space play · S split · Del delete · Ctrl+Z undo · Ctrl+D duplicate")} · ←/→ frame · Shift+←/→ 1 s</p>`; return; }
   if (sel.kind === "clip") {
     const c = p.clips.find(x => x.id === sel!.id); if (!c) { sel = null; return showInspector(); }
     const m = p.media.find(x => x.id === c.mediaId)!;
@@ -501,14 +502,14 @@ function fitZoom() { if (!cur) return; const w = $("eTlScroll").clientWidth - 60
 document.addEventListener("keydown", e => {
   if (!$("tab-edit").classList.contains("active") || !cur) return;
   const tag = (e.target as HTMLElement).tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") { if (e.key === "Enter" && e.ctrlKey && (e.target as HTMLElement).id === "eAsk") { e.preventDefault(); void send(); } return; }
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") { if (e.key === "Enter" && cmd(e) && (e.target as HTMLElement).id === "eAsk") { e.preventDefault(); void send(); } return; }
   const fr = 1 / cur.canvas.fps;
   if (e.key === " ") { e.preventDefault(); playing ? stop() : play(); }
-  else if (e.key === "s" || e.key === "S") { if (!e.ctrlKey) splitHere(); }
+  else if (e.key === "s" || e.key === "S") { if (!cmd(e)) splitHere(); }
   else if (e.key === "Delete" || e.key === "Backspace") deleteSel();
-  else if (e.ctrlKey && (e.key === "z" || e.key === "Z")) { e.preventDefault(); e.shiftKey ? void redo() : void undo(); }
-  else if (e.ctrlKey && (e.key === "y" || e.key === "Y")) { e.preventDefault(); void redo(); }
-  else if (e.ctrlKey && (e.key === "d" || e.key === "D")) { e.preventDefault(); if (sel?.kind === "clip") void op({ type: "duplicate_clip", clipId: sel.id }); }
+  else if (cmd(e) && (e.key === "z" || e.key === "Z")) { e.preventDefault(); e.shiftKey ? void redo() : void undo(); }
+  else if (cmd(e) && (e.key === "y" || e.key === "Y")) { e.preventDefault(); void redo(); }
+  else if (cmd(e) && (e.key === "d" || e.key === "D")) { e.preventDefault(); if (sel?.kind === "clip") void op({ type: "duplicate_clip", clipId: sel.id }); }
   else if (e.key === "ArrowLeft") seek(t - (e.shiftKey ? 1 : fr));
   else if (e.key === "ArrowRight") seek(t + (e.shiftKey ? 1 : fr));
   else if (e.key === "Home") seek(0); else if (e.key === "End") seek(dur());

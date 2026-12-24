@@ -323,8 +323,8 @@ await step("06 Video Editor: new edit, import, split, trim, text, inspector", as
   await win.click('.etab[data-p="insp"]');
   // undo / redo
   const before = await win.locator("#eTrackV .eclip").count();
-  await win.keyboard.press("Control+z"); await win.keyboard.press("Control+z"); await win.keyboard.press("Control+z");
-  await win.keyboard.press("Control+y"); await win.keyboard.press("Control+y"); await win.keyboard.press("Control+y");
+  await win.keyboard.press("ControlOrMeta+z"); await win.keyboard.press("ControlOrMeta+z"); await win.keyboard.press("ControlOrMeta+z");
+  await win.keyboard.press("ControlOrMeta+y"); await win.keyboard.press("ControlOrMeta+y"); await win.keyboard.press("ControlOrMeta+y");
   await win.waitForFunction(n => document.querySelectorAll("#eTrackV .eclip").length === n, before);
 });
 

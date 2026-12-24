@@ -3,7 +3,8 @@
 import type { Api } from "../preload/preload";
 import type { CheckItem } from "../shared/grow";
 import { LAYOUTS, postText, presetSpec, type ClipLayout, type ClipPatch, type ClipPreset, type ClipSource, type StudioClip, type StudioJob, type TimedText } from "../shared/studio";
-import { copyText, errMsg, esc, fileUrl, icon, mmss, modal, redraw, taken, toast } from "./ui";
+import { MAC } from "./i18n";
+import { copyText, errMsg, esc, fileUrl, icon, microphone, mmss, modal, redraw, taken, toast } from "./ui";
 import { playUrl } from "./player";
 import { act, fail, showSub, toEditor, toReview } from "./studio";
 
@@ -229,8 +230,8 @@ function voicePage(): string {
 /** Records the microphone while the clip plays without sound. */
 async function record() {
   const w = win!, id = w.clip.clip_id, video = w.el.querySelector<HTMLVideoElement>("#cwVideo"), room = Math.max(2, w.src?.voice_sec ?? w.clip.duration_sec);
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
-  if (!stream) { toast("Connect a microphone. In Windows also allow it: Settings → Privacy & security → Microphone.", "warn", { title: "No microphone" }); return; }
+  const stream = await microphone();
+  if (!stream) { toast(MAC ? "Connect a microphone. Also allow it for CLStudioVDL: System Settings → Privacy & Security → Microphone." : "Connect a microphone. In Windows also allow it: Settings → Privacy & security → Microphone.", "warn", { title: "No microphone" }); return; }
   if (win !== w || w.stopVoice) { stream.getTracks().forEach(t => t.stop()); return; }
   const parts: Blob[] = [], rec = new MediaRecorder(stream, { audioBitsPerSecond: 128_000 }), sound = new AudioContext(), meter = sound.createAnalyser(), wave = new Uint8Array(meter.fftSize);
   sound.createMediaStreamSource(stream).connect(meter);

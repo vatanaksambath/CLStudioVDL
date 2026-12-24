@@ -1,7 +1,7 @@
-import { LATEST_API, RELEASES_URL } from "../shared/app";
+import { GUIDE_URL, LATEST_API, RELEASES_URL } from "../shared/app";
 import fs from "node:fs";
 import path from "node:path";
-import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell, systemPreferences } from "electron";
 import { MusicService, type Variant } from "./music/service";
 import { GrowService, type GrowSource } from "./grow/service";
 import { StudioService, type DownloadRequest } from "./studio/service";
@@ -74,12 +74,30 @@ function createUi(): void {
   ui.on("closed", () => { ui = null; });
 }
 
+/** A Mac has one menu at the top of the screen. Copy, paste and ⌘Q work only when they are in it. */
+function macMenu(): void {
+  const say = (what: string) => {
+    if (ui) { ui.show(); ui.webContents.send("menu", what); } else { createUi(); ui!.webContents.once("did-finish-load", () => ui?.webContents.send("menu", what)); }
+  };
+  const line = { type: "separator" } as const;
+  app.setAboutPanelOptions({ applicationName: "CLStudioVDL", applicationVersion: app.getVersion(), version: "" });
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: "CLStudioVDL", submenu: [{ role: "about" }, line, { label: "Settings…", accelerator: "Command+,", click: () => say("settings") }, line, { role: "services" }, line, { role: "hide" }, { role: "hideOthers" }, { role: "unhide" }, line, { role: "quit" }] },
+    { role: "fileMenu" }, { role: "editMenu" },
+    { label: "View", submenu: [{ role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, line, { role: "togglefullscreen" }] },
+    { role: "windowMenu" },
+    { role: "help", submenu: [{ label: "User Guide", click: () => void shell.openExternal(GUIDE_URL) }, { label: "Keyboard Shortcuts", click: () => say("shortcuts") }, { label: "What's New", click: () => void shell.openExternal(RELEASES_URL) }] },
+  ]));
+}
+
 function registerIpc(): void {
   ipcMain.handle("app:info", async () => ({
     version: app.getVersion(), machineId: machineId(), templates: TEMPLATES.map(t => ({ id: t.id, name: t.name })),
     license: await verifyLicense(getSettings().licenseKey),
   }));
   ipcMain.handle("logs:get", () => logs);
+  // a Mac asks the user for the microphone; the tests use a microphone that is not real, there is nothing to ask
+  ipcMain.handle("app:microphone", () => process.platform !== "darwin" || app.commandLine.hasSwitch("use-fake-device-for-media-stream") || systemPreferences.askForMediaAccess("microphone"));
 
   ipcMain.handle("settings:get", () => getSettings());
   ipcMain.handle("settings:set", (_e, patch: Partial<Settings>) => {
@@ -401,11 +419,13 @@ app.whenReady().then(async () => {
     await runE2E({ driver, queue, log });
     return;
   }
-  createUi();
+  if (process.platform === "darwin") macMenu();
+  createUi(); started = true;
   void studio.start();
   log(`Ready. Flow map version ${sel.version}.`);
 });
 
+let started = false;
 // stop running downloads and renders cleanly: they can be continued after the next start ("Retry")
 let stopping = false;
 app.on("before-quit", e => {
@@ -414,4 +434,4 @@ app.on("before-quit", e => {
   void Promise.race([studio.stop(), new Promise(r => setTimeout(r, 4000))]).catch(() => undefined).then(() => app.quit());
 });
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
-app.on("activate", () => { if (!ui) createUi(); });
+app.on("activate", () => { if (!ui && started) createUi(); });          // Mac: a click on the icon in the Dock opens the window again

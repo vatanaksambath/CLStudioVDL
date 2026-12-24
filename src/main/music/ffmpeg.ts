@@ -1,5 +1,5 @@
 // ffmpeg helpers. Uses the ffmpeg bundled with the app (ffmpeg-static), or FAS_FFMPEG / system ffmpeg.
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 
@@ -16,6 +16,13 @@ export function ffmpegPath(): string {
     if (p && fs.existsSync(p)) return (cached = p);
   } catch { /* not installed */ }
   return (cached = "ffmpeg");
+}
+
+let filters: Promise<string> | null = null;
+/** Has this ffmpeg this filter? The ones for Windows, Linux and Mac are not built with the same parts. */
+export async function hasFilter(name: string): Promise<boolean> {
+  filters ??= new Promise((ok, bad) => execFile(ffmpegPath(), ["-hide_banner", "-filters"], { maxBuffer: 4e6 }, (e, out) => (e ? bad(e) : ok(out))));
+  try { return new RegExp(`^ *\\S+ +${name} `, "m").test(await filters); } catch (e) { filters = null; throw e; }
 }
 
 /**

@@ -1,4 +1,4 @@
-name: mac-trial   # only while the Mac version is made: looks at real Macs. Deleted before the release.
+name: mac-trial   # only while the Mac version is made: builds the .dmg on a real Mac and tries it. Deleted before the release.
 
 on:
   push:
@@ -7,35 +7,67 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: mac-trial
+  cancel-in-progress: true
+
 jobs:
-  look:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: node scripts/ci-run.mjs "Mac build" npm run dist:mac
+      - run: |
+          ls -la release; du -sh release/mac-universal/*; /usr/libexec/PlistBuddy -c Print release/mac-universal/CLStudioVDL.app/Contents/Info.plist | head -60
+          du -sh release/mac-universal/CLStudioVDL.app/Contents/Resources/* | sort -h | tail -8
+      - uses: actions/upload-artifact@v4
+        with: { name: mac-dmg, path: release/*.dmg, compression-level: 0 }
+
+  try:
+    needs: build
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-26-intel, macos-15]
+        os: [macos-26-intel, macos-26, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - name: About this Mac
-        run: |
-          sw_vers; uname -m; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; csrutil status; spctl --status || true
-          system_profiler SPDisplaysDataType | head -40; security list-keychains; security default-keychain; locale; df -h / | tail -1
-          mkdir -p "$RUNNER_TEMP/shots"; screencapture -x "$RUNNER_TEMP/shots/screen-${{ matrix.os }}.png" && sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP/shots/screen-${{ matrix.os }}.png"
       - run: npm ci
-      - run: npm run typecheck
-      - name: ffmpeg of Jellyfin
+      - uses: actions/download-artifact@v4
+        with: { name: mac-dmg, path: release }
+      - run: npm install --no-save playwright@1
+      - name: The built app works
+        run: node scripts/ci-run.mjs --minutes=25 "Built app on ${{ matrix.os }}" node test/packaged.mjs
+      - name: First opening
+        if: always()
+        timeout-minutes: 8
+        run: bash .github/trial/first-open.sh "$RUNNER_TEMP/shots" 2>&1
+      - name: Keep the pictures
+        if: always()
         run: |
-          a=$([ "$(uname -m)" = arm64 ] && echo macarm64 || echo mac64)
-          curl -fsSL -o "$RUNNER_TEMP/ff.tar.xz" "https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/v7.1.4-3/jellyfin-ffmpeg_7.1.4-3_portable_$a-gpl.tar.xz"
-          shasum -a 256 "$RUNNER_TEMP/ff.tar.xz"; mkdir -p "$RUNNER_TEMP/ff"; tar -xJf "$RUNNER_TEMP/ff.tar.xz" -C "$RUNNER_TEMP/ff"
-          "$RUNNER_TEMP/ff/ffmpeg" -version | head -3; codesign -dv "$RUNNER_TEMP/ff/ffmpeg" 2>&1 | head; "$RUNNER_TEMP/ff/ffmpeg" -hide_banner -filters | grep -c .
-          for f in zscale tonemap subtitles ass loudnorm xfade speechnorm afftfilt acrusher chorus aecho rubberband drawtext minterpolate; do "$RUNNER_TEMP/ff/ffmpeg" -hide_banner -filters | grep -qw "$f" && echo "has $f" || echo "NO $f"; done
-      - name: Tests with the ffmpeg of npm
-        if: always()
-        run: node scripts/ci-run.mjs --minutes=25 "Tests ${{ matrix.os }}" npm test
-      - name: Tests with the ffmpeg of Jellyfin
-        if: always()
-        run: FAS_FFMPEG="$RUNNER_TEMP/ff/ffmpeg" node scripts/ci-run.mjs --minutes=25 "Tests Jellyfin ${{ matrix.os }}" npm test
+          cd "$RUNNER_TEMP/shots" && git init -q && git add -A && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Pictures of the Mac trial"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/mac-trial-${{ matrix.os }}
+
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node scripts/mac-parts.mjs
+      - name: Tests
+        run: node scripts/ci-run.mjs --minutes=30 "Tests ${{ matrix.os }}" npm test

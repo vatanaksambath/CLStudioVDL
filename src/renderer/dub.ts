@@ -7,10 +7,10 @@ import {
 } from "../shared/dub";
 import { clock, drawBar, hear, initPlayer, now, pause, play, playing, seek, show, showSample } from "./dubPlayer";
 import { openEdit } from "./editor";
-import { lang, many, T, t, tSaid } from "./i18n";
+import { cmd, lang, MAC, many, T, t, tSaid, words } from "./i18n";
 import { playUrl } from "./player";
 import { fail as failText } from "./studio";
-import { $, ask, askAbout, dropFiles, emptyState, errMsg, esc, fileUrl, icon, menu, modal, openTab, redraw, taken, toast, VIDEO_EXT, VIDEO_IMAGE_EXT, AUDIO_EXT, type MenuItem } from "./ui";
+import { $, ask, askAbout, dropFiles, emptyState, errMsg, esc, fileUrl, icon, menu, microphone, modal, openTab, redraw, taken, toast, VIDEO_EXT, VIDEO_IMAGE_EXT, AUDIO_EXT, type MenuItem } from "./ui";
 
 const api = (window as unknown as { api: Api }).api, tab = $("tab-dub");
 type Line = DubView["lines"][number];
@@ -122,7 +122,7 @@ function drawHead() {
   redraw($("dHead"), `<div class="dbarline"><button class="icon ghost" data-d="back" title="${h("All videos")}">${icon("chevron-left")}</button><input id="dName" data-k="name" value="${esc(p.name)}" title="${h("Name")}" maxlength="100" />
       <select id="dSource" title="${h("Language in the video")}">${option("", t("Language?"), p.source)}${DUB_LANGUAGES.map(l => option(l.code, langName(l.code), p.source)).join("")}${other}</select>${icon("arrow-right")}
       <select id="dTarget" title="${h("Language of the new voices")}">${DUB_LANGUAGES.map(l => option(l.code, langName(l.code), p.target)).join("")}</select>
-      <button class="icon ghost" data-d="undo" title="${h("Undo")} (Ctrl+Z)" ${p.canUndo ? "" : "disabled"}>${icon("undo")}</button><button class="icon ghost" data-d="redo" title="${h("Redo")} (Ctrl+Y)" ${p.canRedo ? "" : "disabled"}>${icon("redo")}</button></div>
+      <button class="icon ghost" data-d="undo" title="${h("Undo")} ${words("(Ctrl+Z)")}" ${p.canUndo ? "" : "disabled"}>${icon("undo")}</button><button class="icon ghost" data-d="redo" title="${h("Redo")} ${words("(Ctrl+Y)")}" ${p.canRedo ? "" : "disabled"}>${icon("redo")}</button></div>
     ${bar ? `<div class="dprog"><div class="prog"><div style="width:${Math.round(bar.share * 100)}%"></div><span>${esc(stage(bar.stage))}${bar.note ? `: ${esc(bar.note.replace(" of ", " / "))}` : ""} · ${Math.round(bar.share * 100)} %</span></div><button data-d="stop">${icon("stop")} ${h("Stop")}</button></div>`
       : `<div class="dsteps">${step(0, "listen", t("Listen"), c.lines ? many(c.lines, "1 line", "{n} lines") : t("Write down what is said"))}${step(1, "translate", t("Translate all"), c.text ? t("{a} of {b} done", { a: c.said, b: c.text }) : langName(p.target))}
         ${step(2, "voices", t("Make all voices"), c.want ? t("{a} of {b} done", { a: c.made, b: c.want }) + (c.old ? ` · ${t("{n} old", { n: c.old })}` : "") : t("New voices for every line"))}${step(3, "export", t("Export video"), p.lastExport ? t("Saved: {name}", { name: clock(p.lastExport.seconds, 0) + ", " + p.lastExport.mb + " MB" }) : t("Save the finished MP4"))}</div>`}`);
@@ -426,8 +426,8 @@ function saveSubs(b: HTMLElement) {
 async function recordLine(l: Line) {
   const p = cur!, room = Math.max(1, times.get(l.id)?.room ?? l.end - l.start), text = spoken(p, l) || l.text;
   pause(); demo?.pause();
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
-  if (!stream) { toast(t("Connect a microphone. In Windows also allow it: Settings → Privacy & security → Microphone."), "warn", { title: t("No microphone") }); return; }
+  const stream = await microphone();
+  if (!stream) { toast(t(MAC ? "Connect a microphone. Also allow it for CLStudioVDL: System Settings → Privacy & Security → Microphone." : "Connect a microphone. In Windows also allow it: Settings → Privacy & security → Microphone."), "warn", { title: t("No microphone") }); return; }
   const parts: Blob[] = [], rec = new MediaRecorder(stream, { audioBitsPerSecond: 160_000 }), sound = new AudioContext(), meter = sound.createAnalyser(), wave = new Uint8Array(meter.fftSize);
   sound.createMediaStreamSource(stream).connect(meter);
   let raf = 0, began = 0, wait: ReturnType<typeof setTimeout> | undefined, keep = false;
@@ -554,13 +554,14 @@ export async function initDub() {
     if (!tab.classList.contains("active") || document.querySelector(".modal-back, .menu")) return;
     const f = e.target as HTMLInputElement, typing = /^(TEXTAREA|SELECT)$/.test(f.tagName) || (f.tagName === "INPUT" && !/^(checkbox|radio|range|color)$/.test(f.type));
     if ((e.key === "Enter" || e.key === " ") && /^(rec|hdrop)$/.test(f.classList?.[0] ?? "")) { e.preventDefault(); return f.click(); }
-    if (typing) { if (e.key === "Enter" && !e.isComposing && f.dataset?.f) { e.preventDefault(); if (e.ctrlKey) { const l = lineOf(f); f.blur(); if (l) setTimeout(() => { const x = cur?.lines.find(y => y.id === l.id); if (x) void makeOne(x); }, 150); } else nextField(f, e.shiftKey ? -1 : 1); } else if (e.key === "Enter") f.blur(); return; }
+    if (typing) { if (e.key === "Enter" && !e.isComposing && f.dataset?.f) { e.preventDefault(); if (cmd(e)) { const l = lineOf(f); f.blur(); if (l) setTimeout(() => { const x = cur?.lines.find(y => y.id === l.id); if (x) void makeOne(x); }, 150); } else nextField(f, e.shiftKey ? -1 : 1); } else if (e.key === "Enter") f.blur(); return; }
     if (!cur) return;
     const i = shown().findIndex(l => l.id === sel), go = (n: number) => { const l = shown()[n]; if (l) { select(l.id, true); rows.get(l.id)?.el.scrollIntoView({ block: "nearest" }); } }, k = e.key.toLowerCase();
     const keys: Record<string, () => unknown> = { " ": () => (playing() ? pause() : play()), arrowleft: () => seek(now() - (e.shiftKey ? 5 : 1)), arrowright: () => seek(now() + (e.shiftKey ? 5 : 1)), arrowup: () => go(i - 1), arrowdown: () => go(i + 1), home: () => seek(0), end: () => seek(cur!.media.duration), delete: () => removeLines(marked.size ? picked() : []) };
-    if (e.ctrlKey && k === "z") { e.preventDefault(); void (e.shiftKey ? cur.canRedo && ACTS.redo("", null!) : cur.canUndo && ACTS.undo("", null!)); }
-    else if (e.ctrlKey && k === "y") { e.preventDefault(); if (cur.canRedo) void ACTS.redo("", null!); }
-    else if (!e.ctrlKey && !e.altKey && keys[k] && !(f.tagName === "INPUT" && f.type === "range" && k.startsWith("arrow"))) { e.preventDefault(); void keys[k](); }
+    if (MAC) keys.backspace = keys.delete;          // the delete key of a Mac
+    if (cmd(e) && k === "z") { e.preventDefault(); void (e.shiftKey ? cur.canRedo && ACTS.redo("", null!) : cur.canUndo && ACTS.undo("", null!)); }
+    else if (cmd(e) && k === "y") { e.preventDefault(); if (cur.canRedo) void ACTS.redo("", null!); }
+    else if (!e.ctrlKey && !e.metaKey && !e.altKey && keys[k] && !(f.tagName === "INPUT" && f.type === "range" && k.startsWith("arrow"))) { e.preventDefault(); void keys[k](); }
   });
   dropFiles(tab, [...VIDEO_EXT, "srt", "vtt", ...VIDEO_IMAGE_EXT, ...AUDIO_EXT], ([f]) => {
     const x = f.split(".").pop()!.toLowerCase();
