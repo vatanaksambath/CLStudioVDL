@@ -37,3 +37,12 @@ no such button
 [96 s] the app runs
 [work 0 s] the setup guide is open and can be skipped: ok
 [work 3 s] Video Editor: import, title, export (ffmpeg inside the app): ok (first-edit_640x360_2026-12-24-13-20.mp4, 881 KB)
+[work 21 s] Dubbing: gets the free voices: ok (voices)
+[work 26 s] Dubbing: speaks and makes the video (speech engine inside the app): ok (my-clip_en_640x360_2026-12-24-13-20-40.mp4, 733 KB)
+[work 26 s] a key can be saved (keychain): ok
+[work 26 s] everything works
+[124 s] picture 06-after-the-work
+[131 s] marks at the end:
+  58 0081
+  ffmpeg: 0081;6b2d1bb5;Safari;B2A27B36-2DFC-4BEF-B470-76E251BDF422
+[131 s] what macOS says about the parts:
