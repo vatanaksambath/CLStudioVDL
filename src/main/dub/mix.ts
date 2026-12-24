@@ -2,7 +2,7 @@
 // When the picture does not change, it is copied without any loss; then an export takes only seconds.
 import fs from "node:fs";
 import path from "node:path";
-import { plan, samePicture, spoken, subTimes, type DubCaption, type DubExportOptions, type DubLoudness, type DubLook, type DubProject, type LookId, type Planned } from "../../shared/dub";
+import { DUCK, lookSteps, oldGain, plan, QUIET, samePicture, spoken, subTimes, vignetteOf, type DubCaption, type DubExportOptions, type DubLoudness, type DubLook, type DubProject, type DubSubs, type Planned } from "../../shared/dub";
 import { LOUDNESS } from "../../shared/studio";
 import { facts, firstSteps, HD, hdEnd, hdScale, hold } from "../editor/media";
 import { ffmpeg, steady } from "../music/ffmpeg";
@@ -15,53 +15,47 @@ const SR = 48000, even = (x: number) => Math.max(2, Math.round(x / 2) * 2);
 // ------------------------------------------------------------ subtitles
 /** What stands on the screen, and when. Long lines come in parts of at most two rows. */
 export function subViews(p: Pick<DubProject, "lines" | "characters" | "media" | "source" | "target" | "subs">, pl: Planned[] = plan(p)): DubCaption[] {
-  const times = subTimes(p, pl), what = p.subs.text, wide = p.media.width > p.media.height * 1.1;
-  if (what === "both") return times.map(t => { const a = plainText(spoken(p, t.line)), b = plainText(t.line.text); return { start: t.start, end: t.end, text: a || b, ...(a && b && a !== b ? { small: b } : {}) }; }).filter(x => x.text);
+  const times = subTimes(p, pl), what = p.subs.text, wide = p.media.width > p.media.height * 1.1, inRows = (x: { start: number; end: number; text: string; small?: string }): DubCaption => ({ ...x, ...rowsOf(x, p.subs, p.media.width || 1920, p.media.height || 1080) });
+  if (what === "both") return times.map(t => { const a = plainText(spoken(p, t.line)), b = plainText(t.line.text); return { start: t.start, end: t.end, text: a || b, ...(a && b && a !== b ? { small: b } : {}) }; }).filter(x => x.text).map(inRows);
   const list = times.map(t => ({ start: t.start, end: t.end, text: what === "original" ? t.line.text : spoken(p, t.line) })).filter(t => t.text.trim());
-  return shortCaptions(list, Math.round((wide ? 78 : 46) * Math.min(1.4, 5 / Math.max(1, p.subs.size))), 1);
+  return shortCaptions(list, Math.round((wide ? 78 : 46) * Math.min(1.4, 5 / Math.max(1, p.subs.size))), 1).map(inRows);
+}
+/** Size of the letters, and how wide a row may be. */
+const measure = (s: DubSubs, W: number, H: number) => { const size = Math.round((Math.min(W, H) * s.size) / 100); return { size, width: Math.round(Math.min(W * 0.9, size * 25)) }; };
+const SMALL = 0.68;
+function rowsOf(v: { text: string; small?: string }, s: DubSubs, W: number, H: number): Pick<DubCaption, "rows" | "scale" | "smallRows"> {
+  const { size, width } = measure(s, W, H), scale = lettersOf(v.text) * size * 0.56 > width * 2.2 ? 0.82 : 1, cut = (t: string, z: number) => rows(t, z, width).map(r => r.join("").trim());
+  return { scale, rows: cut(v.text, size * scale), ...(v.small ? { smallRows: cut(v.small, size * SMALL) } : {}) };
 }
 const color = (hex: string, alpha = 0) => { const m = /^#(..)(..)(..)$/.exec(hex) ?? ["", "FF", "FF", "FF"]; return `&H${alpha.toString(16).padStart(2, "0")}${m[3]}${m[2]}${m[1]}`.toUpperCase(); };
 const time = (t: number) => { const cs = Math.max(0, Math.round(t * 100)); return `${Math.floor(cs / 360000)}:${String(Math.floor((cs % 360000) / 6000)).padStart(2, "0")}:${String(Math.floor((cs % 6000) / 100)).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}`; };
 const FONT = "Montserrat Bold";
 export function dubAss(p: Pick<DubProject, "subs">, views: DubCaption[], W: number, H: number): string {
-  const s = p.subs, size = Math.round((Math.min(W, H) * s.size) / 100), width = Math.round(Math.min(W * 0.9, size * 25)), margin = Math.round((W - width) / 2), y = Math.round((H * s.y) / 100);
+  const s = p.subs, { size, width } = measure(s, W, H), margin = Math.round((W - width) / 2), y = Math.round((H * s.y) / 100);
   const line = Math.max(2, Math.round(size * 0.075)), box = Math.max(4, Math.round(size * 0.22));
   const st = (name: string, border: number, outline: number, edge: string) => `Style: ${name},${FONT},${size},${color(s.color)},${color(s.color)},${edge},&H80000000,0,0,0,0,100,100,0,0,${border},${outline},${border === 1 ? Math.max(1, Math.round(line / 2)) : 0},2,${margin},${margin},0,1`;
-  const row = (t: string, z: number) => rows(t, z, width).map(r => styled(r.join("").trim())).join("\\N");
+  const row = (r: string[]) => r.map(styled).join("\\N");
   return `${["[Script Info]", "ScriptType: v4.00+", `PlayResX: ${W}`, `PlayResY: ${H}`, "WrapStyle: 0", "ScaledBorderAndShadow: yes", "YCbCr Matrix: TV.709", "",
     "[V4+ Styles]", "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
     s.box ? st("Sub", 3, box, "&H50000000") : st("Sub", 1, line, "&H00000000"), "",
     "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ...views.map(v => {
-      const z = lettersOf(v.text) * size * 0.56 > width * 2.2 ? Math.round(size * 0.82) : size, small = Math.round(size * 0.68);
-      return `Dialogue: 1,${time(v.start)},${time(v.end)},Sub,,0,0,0,,{\\an2\\pos(${W / 2},${y})\\fs${z}}${row(v.text, z)}${v.small ? `\\N{\\fs${small}\\c${color("#DDE3EA")}}${row(v.small, small)}` : ""}`;
+      return `Dialogue: 1,${time(v.start)},${time(v.end)},Sub,,0,0,0,,{\\an2\\pos(${W / 2},${y})\\fs${Math.round(size * v.scale)}}${row(v.rows)}${v.smallRows ? `\\N{\\fs${Math.round(size * SMALL)}\\c${color("#DDE3EA")}}${row(v.smallRows)}` : ""}`;
     })].join("\n")}\n`;
 }
 
 // ------------------------------------------------------------ colours
-const LOOK: Record<LookId, string> = {
-  none: "", warm: "colorbalance=rs=0.06:gs=0.02:bs=-0.06,eq=saturation=1.08", cool: "colorbalance=rs=-0.05:gs=0:bs=0.07", cinematic: "eq=contrast=1.08:saturation=0.9,colorbalance=rs=-0.03:bs=0.04:rh=0.05:bh=-0.04",
-  vivid: "eq=saturation=1.35:contrast=1.06", noir: "hue=s=0,eq=contrast=1.2:brightness=-0.02", vintage: "curves=preset=vintage,eq=saturation=0.85", soft: "eq=contrast=0.9:brightness=0.035:saturation=0.9",
-};
+/** The look as ffmpeg filters. The window paints the same steps with `lookMatrix`. */
 export function lookFilters(l: DubLook): string {
-  const f = [LOOK[l.id] ?? ""], n = (x: number) => Number(x.toFixed(3));
-  if (l.brightness || l.contrast !== 1 || l.saturation !== 1) f.push(`eq=brightness=${n(l.brightness * 0.3)}:contrast=${n(l.contrast)}:saturation=${n(l.saturation)}`);
-  if (l.warm) f.push(`colorbalance=rs=${n(0.12 * l.warm)}:gs=${n(0.02 * l.warm)}:bs=${n(-0.12 * l.warm)}`);
-  const v = Math.max(l.vignette, l.id === "cinematic" ? 0.55 : l.id === "noir" ? 0.5 : 0);
+  const n = (x: number) => Number(x.toFixed(4)), v = vignetteOf(l);
+  // darkest and brightest value of a colour: values below 0 and above 1 are cut off at the entrance
+  const level = ([lo, hi]: [number, number], c: string) => { const g = hi - lo; return [`${c}imin=${n(lo < 0 ? -lo / g : 0)}`, `${c}imax=${n(hi > 1 ? (1 - lo) / g : 1)}`, `${c}omin=${n(Math.max(0, lo))}`, `${c}omax=${n(Math.min(1, hi))}`].join(":"); };
+  const f = lookSteps(l).map(x => ("rgb" in x ? `colorlevels=${x.rgb.map((r, i) => level(r, "rgb"[i])).join(":")}` : `eq=brightness=${n(x.b)}:contrast=${n(x.c)}:saturation=${n(x.s)}`));
   if (v > 0) f.push(`vignette=angle=${n(0.25 + v * 0.55)}`);
-  return f.filter(Boolean).join(",");
+  return f.join(",");
 }
 
 // ------------------------------------------------------------ sound
-/**
- * How much louder (dB) the old sound becomes. The new voices speak at -18 LUFS: the old sound changes so that its own voices would be as loud,
- * then music and noises keep their strength. But music never gets so loud that nobody understands the words.
- */
-export function oldGain(mode: DubProject["sound"]["mode"], loud: DubLoudness | undefined): number {
-  if (!loud) return 0;
-  const wish = (mode === "music" ? [-18 - (loud.voices ?? NaN), -22 - (loud.music ?? NaN)] : [-18 - (loud.all ?? NaN)]).filter(Number.isFinite);
-  return wish.length ? Math.max(-20, Math.min(20, ...wish)) : 0;
-}
 export interface MixJob {
   project: DubProject;
   voices: Placed[];              // finished voices with their times
@@ -78,11 +72,11 @@ export async function mixSound(j: MixJob): Promise<number | null> {
   g.push(`[0:a]${stereo},volume=${s.voice.toFixed(3)}[v]`);
   if (old) {
     args.push("-i", s.mode === "music" ? j.music! : p.video);
-    g.push(`[1:a:0]${steady(SR)},${stereo},volume=${(10 ** (oldGain(s.mode, j.loud) / 20) * s.original * (s.mode === "quiet" ? 0.16 : 1)).toFixed(4)},apad,atrim=end=${T}[o]`);
+    g.push(`[1:a:0]${steady(SR)},${stereo},volume=${(10 ** (oldGain(s.mode, j.loud) / 20) * s.original * (s.mode === "quiet" ? QUIET : 1)).toFixed(4)},apad,atrim=end=${T}[o]`);
     if (s.mode !== "quiet") {
       // "music": a little quieter while the new voice speaks, so every word is clear. "duck": much quieter in the whole line, because the old voice is in it
       const spoken = plan(p).filter(x => !x.guess).map(x => ({ start: x.at, end: x.at + x.seconds })), key = path.join(j.work, "duck.wav");
-      duckTrack(s.mode === "music" ? spoken : [...spoken, ...p.lines.map(l => ({ start: l.start, end: l.end }))], s.mode === "music" ? 0.7 : 0.16, total, key);
+      duckTrack(s.mode === "music" ? spoken : [...spoken, ...p.lines.map(l => ({ start: l.start, end: l.end }))], DUCK[s.mode], total, key);
       args.push("-i", key);
       g.push(`[2:a]aresample=${SR},aformat=sample_fmts=fltp,pan=stereo|c0=c0|c1=c0,apad,atrim=end=${T}[d]`, "[o][d]amultiply[od]");
     }

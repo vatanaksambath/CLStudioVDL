@@ -220,6 +220,7 @@ const api = {
     peekSubs: (id: string, file: string): Promise<{ lines: number; late: number; language: string; first: string }> => ipcRenderer.invoke("dub:peekSubs", id, file),
     importSubs: (id: string, file: string, as: "original" | "translation"): Promise<DubView> => ipcRenderer.invoke("dub:importSubs", id, file, as),
     exportSubs: (id: string, what: "original" | "translation", format: "srt" | "vtt"): Promise<string> => ipcRenderer.invoke("dub:exportSubs", id, what, format),
+    prepareMusic: (id: string): Promise<void> => ipcRenderer.invoke("dub:prepareMusic", id),
     exportVideo: (id: string, o: DubExportOptions): Promise<DubExport> => ipcRenderer.invoke("dub:export", id, o),
     toReview: (id: string): Promise<{ caption: boolean }> => ipcRenderer.invoke("dub:toReview", id),
     toEditor: (id: string): Promise<string> => ipcRenderer.invoke("dub:toEditor", id),

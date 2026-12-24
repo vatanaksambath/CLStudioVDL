@@ -62,9 +62,9 @@ export const GEMINI_VOICES: VoiceInfo[] = [
   g("Achernar", "female", "soft"), g("Enceladus", "male", "breathy"), g("Callirrhoe", "female", "easy-going"), g("Umbriel", "male", "easy-going"), g("Autonoe", "female", "bright"), g("Alnilam", "male", "firm"),
   g("Erinome", "female", "clear"), g("Rasalgethi", "male", "informative"), g("Pulcherrima", "female", "forward"), g("Schedar", "male", "even"), g("Sadaltager", "male", "knowledgeable"), g("Zubenelgenubi", "male", "casual"),
 ];
-const l = (n: number, gender: Gender, hint: string): VoiceInfo => ({ engine: "local", id: String(n), name: `${gender === "male" ? "Man" : "Woman"} ${gender === "male" ? n - 4 : n + 1}`, gender, hint });
+const l = (n: number, gender: Gender, name: string): VoiceInfo => ({ engine: "local", id: String(n), name, gender });
 /** The free voices on this PC: the number is the voice's place in the model. */
-export const LOCAL_VOICES: VoiceInfo[] = [l(0, "female", "bright"), l(1, "female", "clear"), l(2, "female", "calm"), l(3, "female", "lively"), l(4, "female", "warm"), l(5, "male", "young"), l(6, "male", "deep"), l(7, "male", "friendly"), l(8, "male", "clear"), l(9, "male", "very deep")];
+export const LOCAL_VOICES: VoiceInfo[] = [l(0, "female", "Bright woman"), l(1, "female", "Clear woman"), l(2, "female", "Calm woman"), l(3, "female", "Lively woman"), l(4, "female", "Warm woman"), l(5, "male", "Young man"), l(6, "male", "Deep man"), l(7, "male", "Friendly man"), l(8, "male", "Clear man"), l(9, "male", "Very deep man")];
 
 // ------------------------------------------------------------ characters
 export type VoiceEffect = "none" | "phone" | "radio" | "echo" | "hall" | "thought" | "robot" | "monster";
@@ -152,6 +152,52 @@ export const DEFAULT_SUBS: DubSubs = { on: true, text: "translation", size: 5, y
 export const DEFAULT_LOOK: DubLook = { id: "none", brightness: 0, contrast: 1, saturation: 1, warm: 0, vignette: 0, fadeIn: 0, fadeOut: 0 };
 export const samePicture = (p: Pick<DubProject, "look" | "logo" | "subs" | "lines">): boolean => !p.logo && !(p.subs.on && p.lines.length) && JSON.stringify(p.look) === JSON.stringify(DEFAULT_LOOK);
 
+// ------------------------------------------------------------ colours
+/**
+ * One step of a look: light (`b`), contrast (`c`) and strength of the colours (`s`), or red, green and blue from their darkest to their brightest value.
+ * Every step is linear, so the window can show the same colours as the finished video with one colour matrix.
+ */
+type LookStep = { b: number; c: number; s: number } | { rgb: [number, number][] };
+const LOOK_STEPS: Record<LookId, LookStep[]> = {
+  none: [], warm: [{ b: 0.01, c: 1, s: 1.08 }, { rgb: [[0, 1.08], [0, 1.01], [0, 0.86]] }], cool: [{ b: 0, c: 1.02, s: 0.95 }, { rgb: [[0, 0.91], [0, 1], [0, 1.12]] }],
+  cinematic: [{ b: -0.005, c: 1.12, s: 0.9 }, { rgb: [[-0.02, 1.05], [0.005, 1], [0.045, 0.92]] }], vivid: [{ b: 0, c: 1.08, s: 1.4 }], noir: [{ b: -0.02, c: 1.28, s: 0 }],
+  vintage: [{ b: 0, c: 0.95, s: 0.72 }, { rgb: [[0.07, 1], [0.045, 0.94], [0.1, 0.8]] }], soft: [{ b: 0.035, c: 0.88, s: 0.88 }],
+};
+export function lookSteps(l: DubLook): LookStep[] {
+  const w = l.warm, own = l.brightness || l.contrast !== 1 || l.saturation !== 1;
+  return [...(LOOK_STEPS[l.id] ?? []), ...(own ? [{ b: l.brightness * 0.3, c: l.contrast, s: l.saturation }] : []), ...(w ? [{ rgb: [[0, 1 + 0.16 * w], [0, 1 + 0.01 * w], [0, 1 - 0.2 * w]] as [number, number][] }] : [])];
+}
+/** How dark the corners are, 0…1. */
+export const vignetteOf = (l: DubLook): number => Math.max(l.vignette, l.id === "cinematic" ? 0.45 : l.id === "noir" ? 0.5 : 0);
+/** Light that is left at the corners' distance `d` (0 = middle, 1 = corner). */
+export const vignetteLight = (v: number, d: number): number => (v > 0 ? Math.cos((0.25 + v * 0.55) * d) ** 4 : 1);
+/** The look as a colour matrix for the window: rows for red, green, blue and "see through", each with 5 numbers (what an SVG filter wants). */
+export function lookMatrix(l: DubLook): number[] {
+  const W = [0.2126, 0.7152, 0.0722], int = Math.trunc;
+  let m = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]];
+  for (const x of lookSteps(l)) {
+    // ffmpeg counts light and contrast in whole steps of the picture's numbers (16…235 for black…white), and a new strength of the colours also moves them by one step
+    const eq = (c: number, b: number) => int((int(100 * b + 100 + 1e-9) * 511) / 200) - 128 - int(int(c * 4096) / 32);
+    const k = "rgb" in x ? x.rgb.map(([lo, hi], i) => [0, 1, 2].map(j => (i === j ? hi - lo : 0)).concat(lo))
+      : [0, 1, 2].map(i => W.map((y, j) => (i === j ? x.s : 0) + (x.c - x.s) * y).concat((x.c === 1 && !x.b ? 0 : (16 * x.c + eq(x.c, x.b) - 16) / 219) + (x.s === 1 ? 0 : ((128 * x.s + eq(x.s, 0) - 128) / 224) * [1.5748, -0.6555, 1.8556][i])));
+    m = k.map(r => [0, 1, 2, 3].map(j => r[0] * m[0][j] + r[1] * m[1][j] + r[2] * m[2][j] + (j === 3 ? r[3] : 0)));
+  }
+  return [...m.flatMap(r => [r[0], r[1], r[2], 0, r[3]]), 0, 0, 0, 1, 0].map(x => Math.round(x * 1e4) / 1e4);
+}
+
+/**
+ * How much louder (dB) the old sound becomes. The new voices speak at -18 LUFS: the old sound changes so that its own voices would be as loud,
+ * then music and noises keep their strength. But music never gets so loud that nobody understands the words.
+ */
+export function oldGain(mode: SoundMode, loud: DubLoudness | undefined): number {
+  if (!loud) return 0;
+  const wish = (mode === "music" ? [-18 - (loud.voices ?? NaN), -22 - (loud.music ?? NaN)] : [-18 - (loud.all ?? NaN)]).filter(Number.isFinite);
+  return wish.length ? Math.max(-20, Math.min(20, ...wish)) : 0;
+}
+/** The old sound while somebody speaks the new text: 1 = as loud as before. */
+export const DUCK: Record<SoundMode, number> = { music: 0.7, duck: 0.16, quiet: 1, off: 0 };
+export const QUIET = 0.16;
+
 /** The words the new voice says. In the same language as the video, the original text is enough. */
 export const spoken = (p: Pick<DubProject, "source" | "target">, l: Pick<DubLine, "text" | "translation">): string => l.translation.trim() || (p.source && p.source === p.target ? l.text.trim() : "");
 
@@ -229,7 +275,8 @@ export function readSubs(file: string): (TimedText & { speaker?: string })[] {
 
 // ------------------------------------------------------------ what the window gets
 export type VoiceState = "none" | "ok" | "old";
-export interface DubCaption { start: number; end: number; text: string; small?: string }
+/** One subtitle as it stands in the video. `rows`: broken where the video breaks it (languages with spaces are also broken by the player); `scale`: smaller letters for a very long text; `small`: the second language. */
+export interface DubCaption { start: number; end: number; text: string; rows: string[]; scale: number; small?: string; smallRows?: string[] }
 export type DubView = Omit<DubProject, "lines"> & {
   lines: (DubLine & { state: VoiceState })[];
   used: Record<string, VoiceInfo | null>;        // the voice that speaks for every character: the chosen one, or the one the app has found

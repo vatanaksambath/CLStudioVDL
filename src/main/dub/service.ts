@@ -391,17 +391,28 @@ export class DubService {
   private async voicesOnly(id: string, o: ListenRun): Promise<string> {
     const p = this.get(id), dir = this.file(p, "sound"), flac = path.join(dir, "voices.flac"), raw = path.join(dir, "listen.raw"), pcm = ["-f", "s16le", "-ar", "16000", "-ac", "1"];
     if (p.split && fs.existsSync(flac)) { await ffmpeg(["-i", flac, ...pcm, raw], { signal: o.signal }); return raw; }
-    try {
-      const s = await splitSound(p.video, p.media.duration, dir, this.ears(), o);
-      await ffmpeg([...pcm, "-i", s.voices16, "-c:a", "flac", `${flac}.part.flac`], { signal: o.signal });
-      fs.renameSync(`${flac}.part.flac`, flac);
-      this.change(id, q => { q.split = s.loud; }, false);
-      return s.voices16;
-    } catch (e) {
+    try { return await this.takeApart(id, o); }
+    catch (e) {
       if (o.signal?.aborted || (e instanceof StudioError && e.code === "disk_full")) throw e;
       this.d.log(`The voices could not be taken out of the music: ${(e as Error).message}`, "warn");
       return plainSound(p.video, raw, p.media.duration, o);
     }
+  }
+  /** Sound of the video -> music and noises (sound/music.flac) and voices (sound/voices.flac). Returns the voices as raw sound for listening. */
+  private async takeApart(id: string, o: ListenRun): Promise<string> {
+    const p = this.get(id), dir = this.file(p, "sound"), flac = path.join(dir, "voices.flac"), s = await splitSound(p.video, p.media.duration, dir, this.ears(), o);
+    await ffmpeg(["-f", "s16le", "-ar", "16000", "-ac", "1", "-i", s.voices16, "-c:a", "flac", `${flac}.part.flac`], { signal: o.signal });
+    fs.renameSync(`${flac}.part.flac`, flac);
+    this.change(id, q => { q.split = s.loud; }, false);
+    return s.voices16;
+  }
+  /** Takes the old voices out of the sound now, so the player can play the music without them (else it happens while listening or at the export). */
+  async prepareMusic(id: string): Promise<void> {
+    await this.task(id, "Taking the voices out of the music", async (signal, onStage) => {
+      const p = this.get(id);
+      this.needVideo(p); this.needSound(p);
+      if (!this.view(id, p).music) fs.rmSync(await this.takeApart(id, { signal, onStage }), { force: true });
+    });
   }
   private needVideo(p: DubProject): void { if (!fs.existsSync(p.video)) throw new StudioError("not_found", `The video file is gone: ${p.video}`, { hint: "Press \"Find the video\" and choose it again." }); }
   private needSound(p: DubProject): void { if (!p.media.hasAudio) throw new StudioError("not_supported", "This video has no sound, so there is nothing to hear.", { hint: "Write the lines yourself with \"Add line\", or import an SRT file." }); }
@@ -543,10 +554,8 @@ export class DubService {
       try { const s = fs.statfsSync(p.dir), need = secs * 2.4e6 + 200e6; if (s.bavail * s.bsize < need) throw new StudioError("disk_full", `Not enough free space: the export needs about ${Math.ceil(need / 1e6)} MB.`, { hint: "Free some space, or choose another folder in Settings." }); } catch (e) { if (e instanceof StudioError) throw e; }
       const o: ListenRun = { signal, onStage: stage };
       if (p.sound.mode === "music" && p.media.hasAudio && !(p.split && fs.existsSync(this.file(p, "sound", "music.flac")))) {
-        const s = await splitSound(p.video, secs, this.file(p, "sound"), this.ears(), o);
-        await ffmpeg(["-f", "s16le", "-ar", "16000", "-ac", "1", "-i", s.voices16, "-c:a", "flac", this.file(p, "sound", "voices.flac")], { signal });
-        fs.rmSync(s.voices16, { force: true });
-        p.split = s.loud; this.change(id, q => { q.split = s.loud; }, false);
+        fs.rmSync(await this.takeApart(id, o), { force: true });
+        p.split = this.get(id).split;
       }
       fs.rmSync(work, { recursive: true, force: true }); fs.mkdirSync(work, { recursive: true });
       try {

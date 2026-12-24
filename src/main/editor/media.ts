@@ -83,7 +83,7 @@ export const onColor = (f: Pick<Facts, "clear">, back: string) => (f.clear ? `[0
 /** Options for the scale filter after `firstSteps`: pictures and old videos get the colours of HD video, else players show their greens and reds wrong. */
 export const hdScale = (f: Pick<Facts, "hdr" | "still" | "sd">) => (f.hdr ? "" : f.still ? ":out_color_matrix=bt709:out_range=tv" : `:in_color_matrix=${f.sd ? "bt601" : "bt709"}:out_color_matrix=bt709:out_range=tv`);
 /** The end of every filter chain. Looks that work in RGB come back to the colours of HD video. */
-export const hdEnd = (looks = "") => `${/curves|colorbalance|colorchannelmixer/.test(looks) ? "scale=out_color_matrix=bt709:out_range=tv," : ""}setsar=1,format=yuv420p,${HD}`;
+export const hdEnd = (looks = "") => `${/curves|colorbalance|colorchannelmixer|colorlevels/.test(looks) ? "scale=out_color_matrix=bt709:out_range=tv," : ""}setsar=1,format=yuv420p,${HD}`;
 
 /** JPEG frame at time t (seconds), `w` pixels wide. */
 export async function thumbnail(m: MediaItem, t: number, out: string, w = 320): Promise<string> {

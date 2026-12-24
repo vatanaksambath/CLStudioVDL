@@ -328,6 +328,7 @@ function registerIpc(): void {
   db("peekSubs", (id: string, file: string) => dub.peekSubs(id, file));
   db("importSubs", (id: string, file: string, as: "original" | "translation") => dub.importSubs(id, file, as));
   db("exportSubs", (id: string, what: "original" | "translation", format: "srt" | "vtt") => dub.exportSubs(id, what, format));
+  db("prepareMusic", (id: string) => dub.prepareMusic(id));
   db("export", (id: string, o: DubExportOptions) => dub.export(id, o));
   db("toReview", (id: string) => dub.toReview(id));
   db("toEditor", (id: string) => dub.toEditor(id));
