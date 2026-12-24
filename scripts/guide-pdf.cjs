@@ -10,8 +10,9 @@ const md = fs.readFileSync(path.join(root, "docs", "USER_GUIDE.md"), "utf8")
   .replace(/\]\((?!https?:|#)([\w./-]+\.md)/g, "](https://github.com/vatanaksambath/CLStudioVDL/blob/main/docs/$1");          // other pages are not in the PDF: link to them on GitHub
 const version = require(path.join(root, "package.json")).version;
 const css = `
+  @font-face { font-family: "Khmer"; font-weight: 100 700; src: url("../node_modules/@fontsource-variable/kantumruy-pro/files/kantumruy-pro-khmer-wght-normal.woff2"); unicode-range: U+1780-17FF, U+19E0-19FF, U+200B-200D, U+25CC; }
   @page { size: A4; margin: 16mm 15mm; }
-  body { font-family: "Segoe UI", Inter, "Noto Sans", Arial, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #161a22; }
+  body { font-family: "Khmer", "Segoe UI", Inter, "Noto Sans", Arial, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #161a22; }
   h1 { font-size: 24pt; margin: 0 0 4pt; color: #111; } h1 + p { color: #555; }
   h2 { font-size: 16pt; margin: 22pt 0 6pt; padding-top: 6pt; border-top: 2px solid #ffc83c; break-after: avoid; }
   h3 { font-size: 12.5pt; margin: 14pt 0 4pt; break-after: avoid; }
@@ -34,6 +35,7 @@ app.whenReady().then(async () => {
   try {
     await w.loadFile(tmp);
     await w.webContents.executeJavaScript("Promise.all([...document.images].map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; })))");
+    await w.webContents.executeJavaScript("document.fonts.ready.then(() => 1)");
     const pdf = await w.webContents.printToPDF({ pageSize: "A4", printBackground: true, margins: { marginType: "default" } });
     fs.mkdirSync(path.join(root, "release"), { recursive: true });
     const out = path.join(root, "release", "CLStudioVDL-User-Guide.pdf");
