@@ -5,8 +5,11 @@ import { initMusic } from "./music";
 import { initEditor } from "./editor";
 import { initGrow } from "./grow";
 import { initStudio } from "./studio";
+import { initDub } from "./dub";
 import { initHome, settingsMarkets, showSettingsMarkets } from "./home";
+import { AZURE_REGIONS } from "../shared/dub";
 import { GUIDE_URL, newer, releaseUrl } from "../shared/app";
+import { applyLang, type Lang } from "./i18n";
 import { applyMode, applyTheme, attempt, emptyState, hydrateIcons, showError, showShortcuts, toast } from "./ui";
 
 const api = (window as unknown as { api: Api }).api;
@@ -142,6 +145,7 @@ async function loadSettings() {
   set("aiProv", s.ai.provider); set("aiGModel", s.ai.geminiModel); set("aiCModel", s.ai.claudeModel);
   $("gKeySt").textContent = s.ai.hasGeminiKey ? "✅ saved" : "not set";
   $("cKeySt").textContent = s.ai.hasClaudeKey ? "✅ saved" : "not set";
+  $("azSt").textContent = s.dub.hasAzureKey ? "✅ saved" : "not set"; $("azRegion").innerHTML = [...new Set([s.dub.azureRegion, ...AZURE_REGIONS])].sort().map(r => `<option>${esc(r)}</option>`).join(""); set("azRegion", s.dub.azureRegion);
   set("outDir", s.outputDir); set("conc", s.queue.concurrency); set("att", s.queue.maxAttempts);
   set("dMin", s.queue.delayMinMs / 1000); set("dMax", s.queue.delayMaxMs / 1000); set("clipS", s.clipSeconds); set("lic", s.licenseKey);
   const m = s.music;
@@ -168,7 +172,7 @@ document.querySelector(".conns")!.addEventListener("click", async e => {
   const which = b.dataset.test as Parameters<typeof api.testConnection>[0] | undefined;
   if (!which) return;
   const row = b.closest<HTMLElement>(".conn")!, st = row.querySelector<HTMLElement>(".cst")!;
-  if (which === "youtube" || which === "trends" || row.querySelector<HTMLInputElement>("input[type=password]")?.value || (which === "kling" && (val("kAccess") || val("kSecret")))) await saveSettings(true);
+  if (which === "youtube" || which === "trends" || which === "azure" || row.querySelector<HTMLInputElement>("input[type=password]")?.value || (which === "kling" && (val("kAccess") || val("kSecret")))) await saveSettings(true);
   b.disabled = true; st.className = "cst"; st.textContent = "Checking…";
   try { const r = await api.testConnection(which); st.className = `cst ${r.ok ? "ok" : "bad"}`; st.textContent = `${r.ok ? "✅" : "⚠"} ${r.message}`; }
   catch (err) { st.className = "cst bad"; st.textContent = "❌ " + (err as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ""); }
@@ -190,7 +194,9 @@ async function saveSettings(quiet = false) {
       sunoPlan: val("sSuno") as Settings["grow"]["sunoPlan"], artist: val("sArtist").trim(),
       languages: val("sLangs").split(/[,\s]+/).filter(Boolean), postTimes: val("sTimes").split(/[,\s]+/).filter(Boolean) },
   };
-  await api.setSettings(patch);
+  const now = (await api.getSettings()).dub;
+  await api.setSettings({ ...patch, dub: { ...now, azureRegion: val("azRegion") || now.azureRegion } });
+  if (val("azKey")) await api.setKey("azure", val("azKey"));
   if (val("gKey")) await api.setKey("gemini", val("gKey"));
   if (val("cKey")) await api.setKey("claude", val("cKey"));
   if (val("kAccess")) await api.setKey("klingAccess", val("kAccess"));
@@ -198,7 +204,7 @@ async function saveSettings(quiet = false) {
   if (val("fbToken")) await api.setKey("facebook", val("fbToken"));
   if (val("falKey")) await api.setKey("fal", val("falKey"));
   if (val("ytKey")) await api.setKey("youtube", val("ytKey"));
-  for (const id of ["gKey", "cKey", "kAccess", "kSecret", "fbToken", "falKey", "ytKey"]) ($<HTMLInputElement>(id)).value = "";
+  for (const id of ["azKey", "gKey", "cKey", "kAccess", "kSecret", "fbToken", "falKey", "ytKey"]) ($<HTMLInputElement>(id)).value = "";
   if (settingsMarkets().length) localStorage.setItem("mkSet", "1");
   await loadSettings();
   window.dispatchEvent(new Event("settings-saved"));
@@ -218,12 +224,13 @@ api.info().then((i: { version: string; machineId: string; templates: { id: strin
   $("foot").innerHTML = `v${esc(i.version)} · ${esc(i.license.plan)}<br>Machine ${esc(i.machineId)}`;
 });
 // theme, Simple / Pro mode, shortcuts help
-applyTheme(); applyMode(); hydrateIcons();
+applyTheme(); applyMode(); hydrateIcons(); applyLang();
 $("themeBtn").onclick = () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach(b => b.addEventListener("click", () => {
   applyMode(b.dataset.mode as "simple" | "pro");
   toast(b.dataset.mode === "pro" ? "Pro mode: all options are shown." : "Simple mode: advanced options are hidden.", "info", { ms: 2500 });
 }));
+document.querySelectorAll<HTMLButtonElement>("[data-lang]").forEach(b => b.addEventListener("click", () => applyLang(b.dataset.lang as Lang)));
 $("kbdBtn").onclick = () => showShortcuts();
 $("guideBtn").onclick = () => void api.openUrl(GUIDE_URL);
 // updates: "what's new" after an update, and a note when a newer version is on GitHub
@@ -244,4 +251,5 @@ void initMusic();
 void initEditor();
 void initGrow();
 void attempt("Repurpose", () => initStudio());
+void attempt("Dubbing", () => initDub());
 void attempt("Home", () => initHome());

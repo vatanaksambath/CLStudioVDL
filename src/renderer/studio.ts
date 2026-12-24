@@ -8,6 +8,7 @@ import {
   type ClipPreset, type ConfirmedRights, type DiscoveryMode, type DiscoveryResult, type QueuePage, type RepurposeOptions, type RightsStatus, type SourceFilters, type SourcePlatform, type SourceVideo, type StudioClip,
   type StudioJob, type StudioJobItem, type StudioSettings, type Watch,
 } from "../shared/studio";
+import { t } from "./i18n";
 import { $, VIDEO_EXT, VIDEO_IMAGE_EXT, ask, copyText, dropFiles, emptyState, errMsg, esc, fileUrl, fmtNum, icon, mmss, modal, openTab, redraw, taken, toast } from "./ui";
 import { openEdit } from "./editor";
 import { playUrl } from "./player";
@@ -31,7 +32,7 @@ export function fail(title: string, e: unknown) {
   const m = errMsg(e);
   if (m === "Stopped.") return;
   const go = /Repurpose → Check rights/.test(m) ? { label: "Open Check rights", run: () => showSub("rights") } : /Repurpose → Sources|My accounts/.test(m) ? { label: "Open Sources", run: () => showSub("sources") }
-    : /Settings → Connections/.test(m) ? { label: "Open Settings", run: () => openTab("settings", ".conns") } : undefined;
+    : /Settings → Connections/.test(m) ? { label: t("Open Settings"), run: () => openTab("settings", ".conns") } : undefined;
   toast(m, "error", { title, action: go });
 }
 /** Runs a task; the button shows that it is busy. */

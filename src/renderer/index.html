@@ -9,22 +9,24 @@
 <body>
   <aside class="nav">
     <div class="brand"><span class="logo"><i data-icon="clapper"></i></span><div><b>CLStudio</b>VDL<small>AI video studio</small></div></div>
-    <button class="tab active" data-tab="home"><i data-icon="home"></i>Home</button>
-    <div class="ngroup">Create</div>
-    <button class="tab" data-tab="music"><i data-icon="music"></i>Music Video</button>
-    <button class="tab" data-tab="story"><i data-icon="book"></i>Story Studio</button>
-    <button class="tab" data-tab="edit"><i data-icon="scissors"></i>Video Editor</button>
-    <button class="tab" data-tab="repurpose"><i data-icon="phone"></i>Repurpose <span id="rNav" class="badge"></span></button>
-    <div class="ngroup">Grow &amp; publish</div>
-    <button class="tab" data-tab="grow"><i data-icon="rocket"></i>Grow</button>
-    <button class="tab" data-tab="review"><i data-icon="send"></i>Review &amp; Post <span id="rbadge" class="badge"></span></button>
-    <div class="ngroup">Automation</div>
-    <button class="tab" data-tab="flow"><i data-icon="login"></i>Flow account</button>
-    <button class="tab" data-tab="queue"><i data-icon="list"></i>Batch queue <span id="qbadge" class="badge"></span></button>
+    <button class="tab active" data-tab="home"><i data-icon="home"></i><span data-t>Home</span></button>
+    <div class="ngroup" data-t>Create</div>
+    <button class="tab" data-tab="music"><i data-icon="music"></i><span data-t>Music Video</span></button>
+    <button class="tab" data-tab="story"><i data-icon="book"></i><span data-t>Story Studio</span></button>
+    <button class="tab" data-tab="edit"><i data-icon="scissors"></i><span data-t>Video Editor</span></button>
+    <button class="tab" data-tab="repurpose"><i data-icon="phone"></i><span data-t>Repurpose</span> <span id="rNav" class="badge"></span></button>
+    <button class="tab" data-tab="dub"><i data-icon="languages"></i><span data-t>Dubbing</span></button>
+    <div class="ngroup" data-t>Grow &amp; publish</div>
+    <button class="tab" data-tab="grow"><i data-icon="rocket"></i><span data-t>Grow</span></button>
+    <button class="tab" data-tab="review"><i data-icon="send"></i><span data-t>Review &amp; Post</span> <span id="rbadge" class="badge"></span></button>
+    <div class="ngroup" data-t>Automation</div>
+    <button class="tab" data-tab="flow"><i data-icon="login"></i><span data-t>Flow account</span></button>
+    <button class="tab" data-tab="queue"><i data-icon="list"></i><span data-t>Batch queue</span> <span id="qbadge" class="badge"></span></button>
     <div class="nfoot">
-      <button class="tab" data-tab="settings"><i data-icon="settings"></i>Settings</button>
-      <button class="tab adv" data-tab="log"><i data-icon="log"></i>Log</button>
-      <div class="modes" title="Simple hides advanced options. Pro shows everything."><button data-mode="simple">Simple</button><button data-mode="pro">Pro</button></div>
+      <button class="tab" data-tab="settings"><i data-icon="settings"></i><span data-t>Settings</span></button>
+      <button class="tab adv" data-tab="log"><i data-icon="log"></i><span data-t>Log</span></button>
+      <div class="modes" title="Language of the menu and the Dubbing page"><button data-lang="en">English</button><button data-lang="km" lang="km">ខ្មែរ</button></div>
+      <div class="modes" title="Simple hides advanced options. Pro shows everything."><button data-mode="simple" data-t>Simple</button><button data-mode="pro" data-t>Pro</button></div>
       <div class="nrow"><button id="themeBtn" class="ghost icon" title="Light mode"></button><button id="kbdBtn" class="ghost icon" title="Keyboard shortcuts (?)"><i data-icon="keyboard"></i></button><button id="setupBtn" class="ghost icon" title="Setup guide"><i data-icon="help"></i></button><button id="guideBtn" class="ghost icon" title="User guide (opens in your browser)"><i data-icon="book"></i></button><button id="updBtn" class="ghost icon" title="Check for a new version"><i data-icon="download"></i></button></div>
       <div class="foot" id="foot"></div>
     </div>
@@ -51,6 +53,7 @@
             <button data-go="grow" data-sub="cal"><i data-icon="calendar"></i>Plan the week<span>Calendar at the best times for your markets</span></button>
             <button data-go="repurpose" data-sub="find"><i data-icon="phone"></i>Repurpose<span>One long video into many 9:16 clips</span></button>
             <button data-go="grow" data-sub="stats"><i data-icon="chart"></i>Analytics<span>Views, goals for monetization, what works</span></button>
+            <button data-go="dub"><i data-icon="languages"></i>Dub a video<span>New voices in Khmer, English or 22 more languages, with subtitles</span></button>
           </div></div>
         <div class="card" id="hSetupCard"><div class="chead"><h3><i data-icon="list"></i>Get set up</h3><span id="hSetupN" class="muted small"></span></div>
           <div class="meter"><div id="hSetupBar"></div></div><div id="hSetup"></div></div>
@@ -133,6 +136,26 @@
         <thead><tr><th>#</th><th>Name</th><th>Prompt</th><th>Status</th><th></th></tr></thead>
         <tbody id="qBody"></tbody>
       </table>
+    </section>
+
+    <!-- DUBBING (drawn by dub.ts) -->
+    <section id="tab-dub" class="panel">
+      <div id="dStart"></div>
+      <div id="dWork" class="dwork" hidden>
+        <div id="dHead" class="dhead"></div>
+        <div class="dtop">
+          <div id="dPeople" class="dbox dpeople"></div>
+          <div class="dbox dplay">
+            <div class="dstage"><div id="dFrame" class="dframe"><video id="dVideo" preload="auto"></video><div id="dVig" class="dover"></div><img id="dLogo" alt="" hidden /><div id="dSub" class="dsub"></div><div id="dFade" class="dover"></div><div id="dWait" class="dwait" hidden><i data-icon="refresh"></i></div></div><div id="dNote" class="dnote" hidden></div></div>
+            <div id="dPrep" class="dprep" hidden></div>
+            <div id="dStrip" class="dstrip"><canvas></canvas><i id="dHere"></i></div>
+            <div id="dBar" class="dbar"></div>
+          </div>
+          <div class="dbox dside"><div id="dTabs" class="etabs"></div><div id="dPane" class="dpane"></div></div>
+        </div>
+        <div class="dbox dlines"><div id="dTools" class="dtools"></div><div id="dList" class="dlist"></div><div id="dEmpty" class="dempty" hidden></div></div>
+      </div>
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="dubLook" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" /></filter><g id="dubLooks"></g></svg>
     </section>
 
     <!-- MUSIC VIDEO -->
@@ -622,6 +645,8 @@
           <div class="cin"><button data-goflow>Open Flow account tab</button></div><span class="cst"></span><button data-test="flow">Test</button></div>
         <div class="conn" data-conn="gemini"><div><b>Gemini API (texts, Nano Banana Pro)</b><span class="muted small">Songs, stories, ideas, lyric timing and captions, pictures with Nano Banana Pro, and videos with Gemini Omni (if chosen). aistudio.google.com → Get API key.</span></div>
           <div class="cin"><span id="gKeySt" class="muted small"></span><input id="gKey" type="password" placeholder="paste to set / replace" /></div><span class="cst"></span><button data-test="gemini">Test</button></div>
+        <div class="conn" data-conn="azure"><div><b>Azure Speech (Khmer voices)</b><span class="muted small">Microsoft's voices for Dubbing: Khmer and 100 more languages. The free plan has 0.5 million letters a month. portal.azure.com → create "Speech service" (price F0) → Keys and Endpoint → KEY 1 and its region.</span></div>
+          <div class="cin"><span id="azSt" class="muted small"></span><input id="azKey" type="password" placeholder="paste to set / replace" /><select id="azRegion" title="Region: the same as in the Azure portal"></select></div><span class="cst"></span><button data-test="azure">Test</button></div>
         <div class="conn" data-conn="claude"><div><b>Claude API</b><span class="muted small">Claude in the Video Editor, best stories and songs. platform.claude.com → API keys.</span></div>
           <div class="cin"><span id="cKeySt" class="muted small"></span><input id="cKey" type="password" placeholder="paste to set / replace" /></div><span class="cst"></span><button data-test="claude">Test</button></div>
         <div class="conn" data-conn="fal"><div><b>fal.ai (lip-sync)</b><span class="muted small">Makes the singer's mouth match the song on Flow / Veo / your own clips. fal.ai → Dashboard → Keys.</span></div>

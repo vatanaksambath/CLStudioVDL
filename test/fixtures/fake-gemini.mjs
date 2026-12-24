@@ -23,7 +23,7 @@ function speech(text) {
 const wavFile = pcm => { const h = Buffer.alloc(44); h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVEfmt ", 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(24000, 24); h.writeUInt32LE(48000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(pcm.length, 40); return Buffer.concat([h, pcm]); };
 
 export async function fakeGemini() {
-  const state = { chinese: false, calls: [], down: false, heard: null };
+  const state = { chinese: false, calls: [], down: false, heard: null, dub: {}, short: {}, slow: 0 };          // dub, short: translations and shorter texts for the Dubbing Studio, by the text they are made from
   let base = "";
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, "http://x"), chunks = [];
@@ -63,6 +63,10 @@ export async function fakeGemini() {
         return text({ clips: Array.from({ length: n }, (_, i) => ({ hook: HOOKS[i % HOOKS.length], caption: `${EN[(i * 2) % 8]} ${EN[(i * 2 + 1) % 8]} Would you live in a house like this?`, hashtags: ["#bamboohouse", "#offgrid", "#handmade", "#jungle"],
           narration: voice ? SAY[i % SAY.length] : "" })) });
       }
+      const rows = () => [...user.matchAll(/^(\d+)\. \[[^\]]*\] (.*)$/gm)].map(x => ({ n: Number(x[1]), text: x[2] }));
+      if (/You translate the dialogue of a video for dubbing/.test(sys)) return setTimeout(() => text({ lines: rows().flatMap(r => (state.dub[r.text] === null ? [] : [{ n: r.n, text: state.dub[r.text] ?? `${r.text} (translated)` }])) }), state.slow);
+      if (/You shorten lines of a dubbed video/.test(sys)) return text({ lines: rows().map(r => ({ n: r.n, text: state.short[r.text] ?? r.text.split(" ").slice(0, -1).join(" ") })) });
+      if (/You write the post text for a video/.test(sys)) return text(state.post ?? { caption: "Can a house of bamboo stand in the rain? Would you live in it?", hashtags: ["#bamboohouse", "#handmade", "#jungle", "#offgrid"] });
       if (/You choose search words/.test(sys)) return text({ words: ["竹屋 建造", "竹子 手工", "竹编 教程"] });
       json({ error: { code: 400, message: "not faked: " + sys.slice(0, 120) } }, 400);
     });

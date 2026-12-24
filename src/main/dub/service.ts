@@ -151,7 +151,7 @@ export class DubService {
         this.spread(p);
       }
       if (x.sound) { const s = { ...p.sound, ...x.sound }; p.sound = { mode: ["music", "duck", "quiet", "off"].includes(s.mode) ? s.mode : "music", original: clamp(s.original, 0, 1.5, 1), voice: clamp(s.voice, 0, 2, 1) }; }
-      if (x.subs) { const s = { ...p.subs, ...x.subs }; p.subs = { on: !!s.on, text: ["translation", "original", "both"].includes(s.text) ? s.text : "translation", size: clamp(s.size, 2.5, 10, 5), y: clamp(s.y, 8, 98, 92), color: /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : "#FFFFFF", box: !!s.box }; }
+      if (x.subs) { const s = { ...p.subs, ...x.subs }; p.subs = { on: !!s.on, text: ["translation", "original", "both"].includes(s.text) ? s.text : "translation", size: clamp(s.size, 2.5, 14, 7), y: clamp(s.y, 8, 98, 93), color: /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : "#FFFFFF", box: !!s.box }; }
       if (x.look) {
         const l = { ...p.look, ...x.look }, long = p.media.duration / 2;
         p.look = { id: l.id, brightness: clamp(l.brightness, -1, 1, 0), contrast: clamp(l.contrast, 0.5, 1.6, 1), saturation: clamp(l.saturation, 0, 2, 1), warm: clamp(l.warm, -1, 1, 0), vignette: clamp(l.vignette, 0, 1, 0), fadeIn: clamp(l.fadeIn, 0, Math.min(5, long), 0), fadeOut: clamp(l.fadeOut, 0, Math.min(5, long), 0) };

@@ -1,11 +1,12 @@
 // Shared UI kit: icons, toasts with friendly fixes, confirm dialog, empty states, drag-and-drop,
 // theme (light/dark) and Simple/Pro mode, keyboard-shortcut help.
 import type { Api } from "../preload/preload";
+import { t } from "./i18n";
 import {
   ArrowRight, AudioLines, BookOpen, Bot, CalendarDays, Captions, ChartColumn, Check, ChevronLeft, ChevronRight, CircleCheck, CircleHelp, CircleX, Clapperboard,
-  Clock, Copy, Crop, Disc3, Download, Eye, Film, Flame, FolderOpen, Globe, House, Image, Info, Keyboard, KeyRound, Languages, Layers, Lightbulb, Link, ListChecks,
-  LogIn, Mic, Monitor, Moon, Music, Package, Palette, Paperclip, PartyPopper, Pause, Play, Plus, RefreshCw, Rocket, ScrollText, Scissors, Search, Send, Settings,
-  ShieldCheck, SlidersHorizontal, Smartphone, Sparkles, Square, Sun, Target, Trash2, TrendingUp, TriangleAlert, Type, Upload, WandSparkles, X, Zap,
+  Clock, Copy, Crop, Disc3, Download, Ear, Ellipsis, Eye, Film, Flame, FolderOpen, Globe, House, Image, Info, Keyboard, KeyRound, Languages, Layers, Lightbulb, Link, ListChecks,
+  LogIn, Mic, Monitor, Moon, Music, Package, Palette, Paperclip, PartyPopper, Pause, Play, Plus, Redo2, RefreshCw, Rocket, ScrollText, Scissors, Search, Send, Settings,
+  ShieldCheck, SkipBack, SlidersHorizontal, Smartphone, Sparkles, Square, Sun, Target, Trash2, TrendingUp, TriangleAlert, Type, Undo2, Upload, UsersRound, Volume2, WandSparkles, X, Zap,
   type IconNode,
 } from "lucide";
 
@@ -28,11 +29,11 @@ export async function copyText(text: string, b?: HTMLElement) {
 const ICONS: Record<string, IconNode> = {
   "arrow-right": ArrowRight, audio: AudioLines, book: BookOpen, bot: Bot, calendar: CalendarDays, captions: Captions, chart: ChartColumn, check: Check,
   "chevron-left": ChevronLeft, "chevron-right": ChevronRight, ok: CircleCheck, help: CircleHelp, fail: CircleX, clapper: Clapperboard, clock: Clock, copy: Copy, crop: Crop,
-  disc: Disc3, download: Download, eye: Eye, film: Film, flame: Flame, folder: FolderOpen, globe: Globe, home: House, image: Image, info: Info, keyboard: Keyboard,
-  key: KeyRound, languages: Languages, layers: Layers, bulb: Lightbulb, link: Link, list: ListChecks, login: LogIn, mic: Mic, monitor: Monitor, moon: Moon,
-  music: Music, package: Package, palette: Palette, clip: Paperclip, party: PartyPopper, pause: Pause, play: Play, plus: Plus, refresh: RefreshCw, rocket: Rocket, log: ScrollText,
-  scissors: Scissors, search: Search, send: Send, settings: Settings, shield: ShieldCheck, sliders: SlidersHorizontal, phone: Smartphone, sparkles: Sparkles, stop: Square,
-  sun: Sun, target: Target, trash: Trash2, trending: TrendingUp, warn: TriangleAlert, type: Type, upload: Upload, wand: WandSparkles, x: X, zap: Zap,
+  disc: Disc3, download: Download, ear: Ear, eye: Eye, film: Film, flame: Flame, folder: FolderOpen, globe: Globe, home: House, image: Image, info: Info, keyboard: Keyboard,
+  key: KeyRound, languages: Languages, layers: Layers, bulb: Lightbulb, link: Link, list: ListChecks, login: LogIn, mic: Mic, monitor: Monitor, moon: Moon, more: Ellipsis,
+  music: Music, package: Package, palette: Palette, clip: Paperclip, party: PartyPopper, pause: Pause, play: Play, plus: Plus, redo: Redo2, refresh: RefreshCw, rocket: Rocket, log: ScrollText,
+  scissors: Scissors, search: Search, send: Send, settings: Settings, shield: ShieldCheck, sliders: SlidersHorizontal, phone: Smartphone, sparkles: Sparkles, start: SkipBack, stop: Square,
+  sun: Sun, target: Target, trash: Trash2, trending: TrendingUp, warn: TriangleAlert, type: Type, undo: Undo2, upload: Upload, users: UsersRound, volume: Volume2, wand: WandSparkles, x: X, zap: Zap,
 };
 /** SVG markup of an icon, for HTML strings. */
 export function icon(name: string, cls = ""): string {
@@ -109,7 +110,7 @@ export function ask(title: string, body = "", o: { ok?: string; cancel?: string;
     const d = document.createElement("div");
     d.className = "modal-back";
     d.innerHTML = `<div class="modal sm" role="dialog" aria-modal="true"><h3>${esc(title)}</h3>${body ? `<p class="mbody">${esc(body).replace(/\n/g, "<br>")}</p>` : ""}
-      <div class="mfoot"><button id="askNo">${esc(o.cancel ?? "Cancel")}</button><button id="askOk" class="${o.danger ? "danger" : "primary"}">${esc(o.ok ?? "OK")}</button></div></div>`;
+      <div class="mfoot"><button id="askNo">${esc(o.cancel ?? t("Cancel"))}</button><button id="askOk" class="${o.danger ? "danger" : "primary"}">${esc(o.ok ?? t("OK"))}</button></div></div>`;
     const done = (v: boolean) => { d.remove(); document.removeEventListener("keydown", key, true); resolve(v); };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); done(false); } if (e.key === "Enter") { e.stopPropagation(); done(true); } };
     d.querySelector<HTMLButtonElement>("#askNo")!.onclick = () => done(false);
@@ -135,6 +136,23 @@ export function modal(html: string, cls = "", onClose?: () => void): { el: HTMLE
   document.addEventListener("keydown", key, true);
   document.body.append(back);
   return { el: back.firstElementChild as HTMLElement, close };
+}
+
+export interface MenuItem { label: string; icon?: string; off?: boolean; run: () => void }
+/** Small menu at a button (null = a line between two parts). It closes with a click beside it, Esc, or when something scrolls. */
+export function menu(at: HTMLElement, items: (MenuItem | null)[]): void {
+  document.querySelector(".menu")?.remove();
+  const m = document.createElement("div"), list = items.filter((x, i) => x || (items.slice(0, i).some(Boolean) && items.slice(i + 1).some(Boolean) && items[i - 1])), r = at.getBoundingClientRect();
+  m.className = "menu"; m.setAttribute("role", "menu");
+  m.innerHTML = list.map((x, i) => (x ? `<button role="menuitem" data-i="${i}" ${x.off ? "disabled" : ""}>${icon(x.icon ?? "")}<span>${esc(x.label)}</span></button>` : "<hr />")).join("");
+  const close = () => { m.remove(); for (const e of ["pointerdown", "keydown", "scroll", "resize"]) window.removeEventListener(e, away, true); };
+  const away = (e: Event) => { if (e.type === "keydown" && (e as KeyboardEvent).key !== "Escape") return; if (e.type !== "keydown" && m.contains(e.target as Node)) return; if (e.type === "keydown") e.stopPropagation(); close(); };
+  m.addEventListener("click", e => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button"); if (b && !b.disabled) { close(); list[Number(b.dataset.i)]!.run(); } });
+  document.body.append(m);
+  const w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.right - w))}px`;
+  m.style.top = `${r.bottom + 4 + h > innerHeight - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4}px`;
+  for (const e of ["pointerdown", "keydown", "scroll", "resize"]) window.addEventListener(e, away, true);
 }
 
 // Pages are drawn as HTML text. `redraw` changes only what is different, so a click, the cursor, typed text, scroll places and playing videos are not lost.
@@ -226,6 +244,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
   ["Everywhere", [["?", "Show this help"], ["Ctrl + 1 … 9", "Go to a page in the menu"], ["Esc", "Close a window"]]],
   ["Video Editor", [["Space", "Play / pause"], ["S", "Split at the playhead"], ["Delete", "Delete the selected clip / text"], ["Ctrl + Z / Ctrl + Y", "Undo / redo"],
     ["Ctrl + D", "Duplicate"], ["← / →", "Back / forward one frame"], ["Shift + ← / →", "Back / forward 1 second"], ["Home / End", "Go to the start / end"], ["Ctrl + Enter", "Send to Claude (in the Claude box)"]]],
+  ["Dubbing", [["Space", "Play / pause"], ["← / →", "Back / forward 1 second"], ["Shift + ← / →", "Back / forward 5 seconds"], ["↑ / ↓", "The line before / after"], ["Enter", "In a text: save it and go to the next line"], ["Ctrl + Enter", "In a text: make this voice and hear it"], ["Ctrl + Z / Ctrl + Y", "Undo / redo"], ["Delete", "Delete the selected lines"]]],
   ["Lyrics timing (tap to sync)", [["Space", "This line starts now"], ["Backspace", "Back one line"], ["Esc", "Stop"]]],
 ];
 export function showShortcuts() {

@@ -17,7 +17,7 @@ import { StudioError } from "../src/main/studio/http";
 import { DEFAULT_DUB, DEFAULT_LOOK, DEFAULT_SOUND, DEFAULT_SUBS, DUB_LANGUAGES, EFFECTS, GEMINI_VOICES, LOCAL_VOICES, LOOKS, guessSeconds, letters, lookMatrix, oldGain, plan, readSubs, samePicture, spoken, subTimes, toSrt, toVtt, voiceSpeed, type DubCharacter, type DubLine, type DubProject, type DubSettings } from "../src/shared/dub";
 import type { Settings } from "../src/shared/types";
 import { ffmpeg, mediaDuration } from "../src/main/music/ffmpeg";
-import { probe } from "../src/main/editor/media";
+import { hdEnd, probe } from "../src/main/editor/media";
 import { measureLoudness } from "../src/main/studio/render";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dub Zara's វីដេអូ-")), at = (...n: string[]) => path.join(tmp, ...n), FONTS = path.resolve("assets/fonts"), VAD = path.resolve("assets/speech/silero_vad.onnx");
@@ -166,13 +166,13 @@ test("the window shows the same colours as the finished video", async () => {
   const N = 5, B = 8, W = N * N * B, H = N * B, sheet = Buffer.alloc(W * H * 3), at3 = (k: number) => { const r = Math.floor(k / (N * N)), g = Math.floor(k / N) % N, b = k % N; return ((b * B + B / 2) * W + (r * N + g) * B + B / 2) * 3; };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) [Math.floor(x / B / N), Math.floor(x / B) % N, Math.floor(y / B)].forEach((c, i) => { sheet[(y * W + x) * 3 + i] = Math.round((c / (N - 1)) * 255); });
   fs.writeFileSync(at("sheet.raw"), sheet);
-  const look = async (f: string, n: string) => { await ffmpeg(["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-i", at("sheet.raw"), "-vf", `scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709${f ? `,${f}` : ""},scale=in_color_matrix=bt709:in_range=tv,format=rgb24`, "-frames:v", "1", "-f", "rawvideo", at(n)]); return fs.readFileSync(at(n)); };
+  const look = async (f: string, n: string) => { const all = f ? `${f},${hdEnd(f)}` : ""; await ffmpeg(["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-i", at("sheet.raw"), "-vf", `scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709${all ? `,${all}` : ""},scale=in_color_matrix=bt709:in_range=tv,format=rgb24`, "-frames:v", "1", "-f", "rawvideo", at(n)]); return fs.readFileSync(at(n)); };
   const plainPicture = await look("", "sheet-0.raw"), k255 = (x: number) => Math.min(1, Math.max(0, x)) * 255;
   await Promise.all([...LOOKS.map(l => ({ ...DEFAULT_LOOK, id: l.id })), { ...DEFAULT_LOOK, warm: 1 }, { ...DEFAULT_LOOK, warm: -1 }, { ...DEFAULT_LOOK, brightness: 0.5 }, { ...DEFAULT_LOOK, brightness: -0.6, contrast: 1.3 }, { ...DEFAULT_LOOK, saturation: 1.6 }, { ...DEFAULT_LOOK, id: "vintage" as const, warm: 0.5, contrast: 1.2 }].map(async (l, i) => {
     const got = await look(lookFilters(l).replace(/,?vignette=[^,]*/, ""), `sheet-${i + 1}.raw`), m = lookMatrix(l); let sum = 0, change = 0;
     for (let c = 0; c < N ** 3; c++) { const p = at3(c), rgb = [0, 1, 2].map(j => plainPicture[p + j] / 255); for (let j = 0; j < 3; j++) { sum += Math.abs(got[p + j] - k255(rgb[0] * m[j * 5] + rgb[1] * m[j * 5 + 1] + rgb[2] * m[j * 5 + 2] + m[j * 5 + 4])); change += Math.abs(got[p + j] - plainPicture[p + j]); } }
     const off = sum / N ** 3 / 3, moved = change / N ** 3 / 3;     // both in steps of 255, on average
-    assert.ok(off < 5 && off <= moved * 0.45, `${JSON.stringify(l)}: the window is ${off.toFixed(1)} away from the video, the look itself changes ${moved.toFixed(1)}`);
+    assert.ok(off < 3.5 && off <= moved * 0.3, `${JSON.stringify(l)}: the window is ${off.toFixed(1)} away from the video, the look itself changes ${moved.toFixed(1)}`);
   }));
 });
 

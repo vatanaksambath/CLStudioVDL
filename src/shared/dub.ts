@@ -148,7 +148,7 @@ export interface DubProject {
   lastExport?: DubExport;
 }
 export const DEFAULT_SOUND: DubSound = { mode: "music", original: 1, voice: 1 };
-export const DEFAULT_SUBS: DubSubs = { on: true, text: "translation", size: 5, y: 92, color: "#FFFFFF", box: false };
+export const DEFAULT_SUBS: DubSubs = { on: true, text: "translation", size: 7, y: 93, color: "#FFFFFF", box: false };
 export const DEFAULT_LOOK: DubLook = { id: "none", brightness: 0, contrast: 1, saturation: 1, warm: 0, vignette: 0, fadeIn: 0, fadeOut: 0 };
 export const samePicture = (p: Pick<DubProject, "look" | "logo" | "subs" | "lines">): boolean => !p.logo && !(p.subs.on && p.lines.length) && JSON.stringify(p.look) === JSON.stringify(DEFAULT_LOOK);
 
@@ -176,9 +176,10 @@ export function lookMatrix(l: DubLook): number[] {
   const W = [0.2126, 0.7152, 0.0722], int = Math.trunc;
   let m = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]];
   for (const x of lookSteps(l)) {
-    // ffmpeg counts light and contrast in whole steps of the picture's numbers (16…235 for black…white), and a new strength of the colours also moves them by one step
-    const eq = (c: number, b: number) => int((int(100 * b + 100 + 1e-9) * 511) / 200) - 128 - int(int(c * 4096) / 32);
-    const k = "rgb" in x ? x.rgb.map(([lo, hi], i) => [0, 1, 2].map(j => (i === j ? hi - lo : 0)).concat(lo))
+    // ffmpeg counts light and contrast in whole steps of the picture's numbers (16…235 for black…white) and always rounds down; a new strength of the colours also moves them by one step.
+    // It keeps the settings as short numbers (float): 0.06 is a tiny bit less than 0.06 there, and that makes two steps
+    const eq = (c: number, b: number) => int((int(100 * Math.fround(b) + 100) * 511) / 200) - 128 - int(int(Math.fround(c) * 4096) / 32) - (c === 1 || !c ? 0 : 0.5);
+    const k = "rgb" in x ? x.rgb.map(([lo, hi], i) => [0, 1, 2].map(j => (i === j ? hi - lo : 0)).concat(lo - 0.005))          // and it rounds down once more on the way to red, green, blue and back
       : [0, 1, 2].map(i => W.map((y, j) => (i === j ? x.s : 0) + (x.c - x.s) * y).concat((x.c === 1 && !x.b ? 0 : (16 * x.c + eq(x.c, x.b) - 16) / 219) + (x.s === 1 ? 0 : ((128 * x.s + eq(x.s, 0) - 128) / 224) * [1.5748, -0.6555, 1.8556][i])));
     m = k.map(r => [0, 1, 2, 3].map(j => r[0] * m[0][j] + r[1] * m[1][j] + r[2] * m[2][j] + (j === 3 ? r[3] : 0)));
   }
