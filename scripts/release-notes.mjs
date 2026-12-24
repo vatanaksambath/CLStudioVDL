@@ -13,7 +13,8 @@ const repo = (pkg.repository?.url ?? "").replace(/^.*github\.com\//, "").replace
 console.log(`${section}
 
 ### How to start
-1. Download \`CLStudioVDL-${version}-portable.exe\` below (or the \`.zip\`).
-2. Double-click it. The setup guide opens on the first start.
-3. Read the [User guide](https://github.com/${repo}/blob/v${version}/docs/USER_GUIDE.md) (also attached as a PDF).
+- **Windows**: download \`CLStudioVDL-${version}-portable.exe\` below (or the \`.zip\`) and double-click it.
+- **Mac**: download \`CLStudioVDL-${version}-mac.dmg\`, open it, and drag CLStudioVDL into Applications. The first time you open the app, click **Done**, then **System Settings → Privacy & Security → Open Anyway** ([all steps](https://github.com/${repo}/blob/v${version}/docs/USER_GUIDE.md#mac)).
+
+The setup guide opens on the first start. Everything else is in the [User guide](https://github.com/${repo}/blob/v${version}/docs/USER_GUIDE.md) (also attached as a PDF).
 `);

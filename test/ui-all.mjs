@@ -136,7 +136,7 @@ const fake = http.createServer((req, res) => {
         { type: "tool_use", id: "b4", name: "set_transition", input: { clipId: "all", type: "fade", duration: 0.3 } },
       ] });
     }
-    return reply({ stop_reason: "end_turn", content: [{ type: "text", text: "Done! I cut 2 pauses (5.5 s), added a title hook in the first 3 seconds, a warm look, and soft fades between the cuts. Press ▶ to watch. If you don't like it, press ↶ to undo everything I did." }] });
+    return reply({ stop_reason: "end_turn", content: [{ type: "text", text: "Done! I cut 2 pauses (5.5 s), added a title hook in the first 3 seconds, a warm look, and soft fades between the cuts. Press ▶ to watch. If you don't like it, press Undo, and everything I did is gone." }] });
   });
 });
 await new Promise(r => fake.listen(0, "127.0.0.1", r));
@@ -323,8 +323,8 @@ await step("06 Video Editor: new edit, import, split, trim, text, inspector", as
   await win.click('.etab[data-p="insp"]');
   // undo / redo
   const before = await win.locator("#eTrackV .eclip").count();
-  await win.keyboard.press("Control+z"); await win.keyboard.press("Control+z"); await win.keyboard.press("Control+z");
-  await win.keyboard.press("Control+y"); await win.keyboard.press("Control+y"); await win.keyboard.press("Control+y");
+  await win.keyboard.press("ControlOrMeta+z"); await win.keyboard.press("ControlOrMeta+z"); await win.keyboard.press("ControlOrMeta+z");
+  await win.keyboard.press("ControlOrMeta+y"); await win.keyboard.press("ControlOrMeta+y"); await win.keyboard.press("ControlOrMeta+y");
   await win.waitForFunction(n => document.querySelectorAll("#eTrackV .eclip").length === n, before);
 });
 

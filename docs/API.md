@@ -182,7 +182,7 @@ They can stand directly in the request or inside `"options"`. Everything is opti
 - **Item `status`**: `queued`, `downloading`, `repurposing`, `completed`, `failed`, `cancelled`, `skipped` (rights not confirmed).
 - **`type`**: `download`, `batch_download`, `download_and_repurpose`, `batch_download_and_repurpose`, `repurpose`.
 - **`stage`**: `waiting`, `finding_link`, `fetching_stream`, `checking_file`, `already_downloaded`, `downloaded`, `waiting_for_render`, `analyzing`, `listening`, `choosing_moments`, `writing_texts`, `rendering_clips`, `ready_to_export`, `cancelled`, `failed`, `interrupted` (the app was closed), `rights_not_confirmed`.
-- File paths start in the Studio folder: `Documents\CLStudioVDL\Studio`.
+- File paths start in the Studio folder: `Documents\CLStudioVDL\Studio` on Windows, `Movies/CLStudioVDL/Studio` on a Mac.
 
 Ask every 1 to 2 seconds. That is enough.
 

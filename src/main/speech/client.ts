@@ -88,4 +88,4 @@ export class SpeechProcess {
   }
 }
 
-const plain = (m: string) => (/Could not find sherpa-onnx|dlopen|not a valid Win32|specified module|ERR_DLOPEN/i.test(m) ? "The speech engine does not start on this computer. It needs Windows 10 or 11 (64-bit)." : m);
+const plain = (m: string) => (/Could not find sherpa-onnx|dlopen|not a valid Win32|specified module|ERR_DLOPEN/i.test(m) ? `The speech engine does not start on this computer. It needs ${process.platform === "darwin" ? "macOS 13 or newer" : "Windows 10 or 11 (64-bit)"}.` : m);

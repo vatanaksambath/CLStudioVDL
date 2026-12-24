@@ -16,7 +16,8 @@ import { DubService } from "../src/main/dub/service";
 import { StudioError } from "../src/main/studio/http";
 import { aiNote, DEFAULT_DUB, DEFAULT_LOOK, DEFAULT_SOUND, DEFAULT_SUBS, DUB_LANGUAGES, EFFECTS, GEMINI_VOICES, LOCAL_VOICES, LOOKS, guessSeconds, letters, lookMatrix, oldGain, plan, readSubs, samePicture, spoken, subTimes, toSrt, toVtt, voiceService, voiceSpeed, type DubCharacter, type DubLine, type DubProject, type DubSettings } from "../src/shared/dub";
 import type { Settings } from "../src/shared/types";
-import { ffmpeg, ffmpegSays, mediaDuration } from "../src/main/music/ffmpeg";
+import { ffmpeg, ffmpegSays, hasFilter, mediaDuration } from "../src/main/music/ffmpeg";
+import { pitchOf } from "../src/main/speech/lines";
 import { hdEnd, probe } from "../src/main/editor/media";
 import { measureLoudness } from "../src/main/studio/render";
 
@@ -126,6 +127,19 @@ test("voices: silence at the ends is cut, every voice gets the same loudness, al
   }));
   assert.ok(!fs.readdirSync(dir).some(x => x.includes("tmp")));
   const hot = louder(Int16Array.from([0, 20000, -20000]), 20); assert.ok(hot[1] < 30000 && hot[1] === -hot[2]);
+});
+
+test("a voice gets higher or lower also without rubberband (the ffmpeg of the Mac app has none), and stays as long", async () => {
+  const f = sample("say.wav", 3, 150, 0.4), has = await hasFilter("rubberband");
+  assert.equal(await hasFilter("volume"), true); assert.equal(await hasFilter("vol"), false, "only the whole name counts");
+  for (const pitch of [-9, -4, 3, 7, 12]) for (const rubberband of has ? [true, false] : [false]) {
+    const { f: chain } = voiceFilter(person("a", { pitch }), 1, rubberband), out = at(`pitch${pitch}${rubberband}.wav`);
+    assert.equal(chain.includes("rubberband"), rubberband);
+    await ffmpeg(["-i", f, "-af", chain, "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", out]);
+    const x = readWav(out).samples, slow = Float32Array.from({ length: Math.floor(x.length / 3) }, (_, i) => (x[i * 3] + x[i * 3 + 1] + x[i * 3 + 2]) / 3 / 32768), want = 150 * 2 ** (pitch / 12);
+    near(x.length / 48000, 3, 0.09, `seconds, ${pitch} half tones, rubberband: ${rubberband}`); near(pitchOf(slow) / want, 1, 0.03, `height, ${pitch} half tones, rubberband: ${rubberband}`);
+  }
+  assert.match(voiceFilter(person("a", { effect: "monster" }), 1, false).f, /asetrate=33600.*chorus/); assert.doesNotMatch(voiceFilter(person("a", { effect: "monster", pitch: 2 }), 1.2, false).f, /rubberband/);
 });
 
 test("all voices are put on one track, and the volume curve of the old sound is right", async () => {

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { KM, KM_SAID } from "../src/renderer/km";
-import { many, t, tSaid } from "../src/renderer/i18n";
+import { macWords, many, t, tSaid } from "../src/renderer/i18n";
 import { DUB_LANGUAGES, EFFECTS, ENGINES, GEMINI_VOICES, LOCAL_VOICES, LOOKS, PRESETS, ROLES, SOUND_MODES } from "../src/shared/dub";
 import { MODELS } from "../src/main/speech/models";
 
@@ -51,6 +51,11 @@ test("the Khmer texts are Khmer and keep the places for values", () => {
     assert.equal(km, km.normalize("NFC").trim(), en);
     assert.doesNotMatch(km, /\s[។?]|\.\s*$/, `the end of a sentence is written ។ without a space: ${en}`);
   }
+});
+
+test("a Mac gets the words of a Mac", () => {
+  for (const [windows, mac] of [["Ctrl + D", "⌘ + D"], ["Ctrl + Z / Ctrl + Y", "⌘ + Z / ⇧ + ⌘ + Z"], ["Undo (Ctrl+Z)", "Undo (⌘Z)"], ["Redo (Ctrl+Y)", "Redo (⇧⌘Z)"], ["Ctrl+Enter", "⌘Enter"], ["Ctrl + 1 … 9", "⌘ + 1 … 9"], ["S split · Del delete · Ctrl+D duplicate", "S split · ⌫ delete · ⌘D duplicate"],
+    ["This PC cannot show it", "This Mac cannot show it"], ["Free, on this PC", "Free, on this Mac"], ["This happens on your PC, free.", "This happens on your Mac, free."], ["Needs a PC with 8 GB memory.", "Needs a Mac with 8 GB memory."], ["Delete the PCM file", "Delete the PCM file"]]) assert.equal(macWords(windows), mac);
 });
 
 test("texts, numbers and messages in both languages", () => {

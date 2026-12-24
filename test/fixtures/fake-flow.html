@@ -40,7 +40,8 @@
     const ta = document.querySelector("textarea");
     const prompt = ta.value;
     if (!prompt.trim()) return;
-    ta.value = "";
+    // the old prompt stays in the box: the app has to replace it. The test asks the server which prompts really arrived.
+    fetch("/made?prompt=" + encodeURIComponent(prompt));
     const id = ++n;
     const tile = document.createElement("div");
     tile.className = "tile"; tile.textContent = "Generating… " + id;

@@ -21,6 +21,10 @@ export type EditView = EditProject & { canUndo?: boolean; canRedo?: boolean; dur
 const api = {
   info: () => ipcRenderer.invoke("app:info"),
   latestRelease: (): Promise<{ version: string; url: string; notes: string } | null> => ipcRenderer.invoke("app:latest"),
+  /** Asks for the microphone where the system wants that (Mac). */
+  microphone: (): Promise<boolean> => ipcRenderer.invoke("app:microphone"),
+  /** The menu at the top of a Mac: the name of a page, or "shortcuts". */
+  onMenu: (cb: (what: string) => void) => ipcRenderer.on("menu", (_e, w: string) => cb(w)),
   logs: (): Promise<LogLine[]> => ipcRenderer.invoke("logs:get"),
   onLog: (cb: (l: LogLine) => void) => ipcRenderer.on("log", (_e, l) => cb(l)),
 

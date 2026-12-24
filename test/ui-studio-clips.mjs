@@ -6,12 +6,13 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { must, studioTest } from "./studio-kit.mjs";
+import { SLOW } from "./ui-kit.mjs";
 
 const { win, step, tab, cutOff, stubDialog, clipboard, end, restart, sub, studio, top, still, until, jobDone, newestJob, media, plat, ai, at, run, tmp } = await studioTest(process.argv[2] ?? "test-results/ui-studio-clips");
 let talk = "", raft = "", job = "", first = "";
 const clips = async () => (await studio("job", job)).items.flatMap(i => i.clips), clip = async (n = 0) => (await clips())[n];
 /** Waits until the saved clip is as expected; changes are saved in the background. */
-const saved = async (what, ok, n = 0) => { let c; for (const late = Date.now() + 8000; Date.now() < late; await win.waitForTimeout(100)) { c = await clip(n); if (ok(c)) return c; } throw new Error(`${what}: ${JSON.stringify({ ...c, checks: undefined })}`); };
+const saved = async (what, ok, n = 0) => { let c; for (const late = Date.now() + 8000 * SLOW; Date.now() < late; await win.waitForTimeout(100)) { c = await clip(n); if (ok(c)) return c; } throw new Error(`${what}: ${JSON.stringify({ ...c, checks: undefined })}`); };
 const type = async (sel, v) => { await win.fill(sel, v); await win.press(sel, "Tab"); };
 const bar = () => win.locator("#cwBar").innerText();
 /** An error that this test causes on purpose: it must be shown, and is then forgotten. */

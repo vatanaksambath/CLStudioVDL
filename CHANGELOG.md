@@ -1,7 +1,24 @@
 # What's new in CLStudioVDL
 
-Every version is published on the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases) with a portable Windows app (no install needed).
+Every version is published on the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases): a portable Windows app (no install needed) and, since 1.3.0, a Mac app.
 Read the [User guide](docs/USER_GUIDE.md) to get started.
+
+## v1.3.0 (2026-12-24)
+
+### New: CLStudioVDL for Mac
+- **One file for every Mac**: `CLStudioVDL-1.3.0-mac.dmg` works on Macs with an Apple M chip and with Intel. You need macOS 13 or newer.
+- **Everything of the Windows app is in it**: music videos, Story Studio, Video Editor, Repurpose, Dubbing with the free voices, Grow, Review & Post.
+- **Made for the Mac**: shortcuts with `⌘`, a menu at the top of the screen, and your videos are saved in `Movies/CLStudioVDL`.
+- **The first opening needs one more step**, because the app is not registered with Apple yet: click **Done**, then **System Settings → Privacy & Security → Open Anyway**. The window of the `.dmg` shows it in English and Khmer, and the [User guide](https://github.com/vatanaksambath/CLStudioVDL/blob/main/docs/USER_GUIDE.md#mac) explains every step.
+
+### Better
+- **User guide as PDF**: a click on a chapter in the list of contents opens it now, and the PDF has bookmarks.
+- **Video Editor**: the buttons Undo and Redo are easier to see.
+
+### Download
+- **Windows**: `CLStudioVDL-1.3.0-portable.exe`: one file, no install. Double-click to start. Or `CLStudioVDL-1.3.0-win-x64.zip`: unzip anywhere, then open `CLStudioVDL.exe` (starts faster than the one-file version). Windows 10 or 11, 64-bit. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app is not code-signed yet).
+- **Mac**: `CLStudioVDL-1.3.0-mac.dmg`: open it and drag CLStudioVDL into Applications. macOS 13 or newer, Apple M chip or Intel.
+- Updating from an older version: use the new file instead of the old one. Your settings, keys and projects stay.
 
 ## v1.2.0 (2026-12-24)
 

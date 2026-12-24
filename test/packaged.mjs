@@ -2,8 +2,9 @@
 // and makes a real video, thumbnails, a compilation and two 9:16 clips (Repurpose) in a folder with a difficult name.
 // Then Dubbing with the REAL speech engine: it gets the models from the internet (415 MB), speaks English with two free voices,
 // hears its own video, dubs it into French, and hears the result again.
-// Run after `npm run dist:win`:  node test/packaged.mjs          (SPEECH=0: without the real models)
+// Run after `npm run dist:win` or `npm run dist:mac`:  node test/packaged.mjs          (SPEECH=0: without the real models)
 //   Windows: runs a copy of release/win-unpacked
+//   Mac:     opens the .dmg and copies the app out of it, like a user (works on Apple M chips and on Intel)
 //   Linux:   runs the same app.asar in the local Electron, with the Linux ffmpeg and speech engine put next to it (needs a display: xvfb-run -a)
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -15,30 +16,38 @@ const require = createRequire(import.meta.url);
 const { _electron } = require("playwright");
 const { version } = require("../package.json");
 
-const win = process.platform === "win32";
+const win = process.platform === "win32", mac = process.platform === "darwin";
 const built = path.resolve("release/win-unpacked");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "clstudio Zara's វីដេអូ-"));   // space, apostrophe, Khmer letters
-const here = path.join(tmp, "app"), resources = path.join(here, "resources"), modules = path.join(resources, "app.asar.unpacked", "node_modules");
-let executablePath = path.join(here, "CLStudioVDL.exe"), args = [];
+const here = path.join(tmp, "app"), bundle = path.join(here, "CLStudioVDL.app"), resources = mac ? path.join(bundle, "Contents", "Resources") : path.join(here, "resources"), modules = path.join(resources, "app.asar.unpacked", "node_modules");
+let executablePath = mac ? path.join(bundle, "Contents", "MacOS", "CLStudioVDL") : path.join(here, "CLStudioVDL.exe"), args = [];
 const env = { ...process.env, FAS_UPDATE_URL: "" };
 for (const k of ["FAS_FFMPEG", "ELECTRON_RUN_AS_NODE"]) delete env[k];
 const ff = path.join(modules, "ffmpeg-static", win ? "ffmpeg.exe" : "ffmpeg");
 // not fs.cpSync: on Windows, Node 22 writes to a wrong name when the path has Khmer letters
 const copy = (from, to) => { fs.mkdirSync(to, { recursive: true }); for (const f of fs.readdirSync(from, { withFileTypes: true })) (f.isDirectory() ? copy : fs.copyFileSync)(path.join(from, f.name), path.join(to, f.name)); };
-copy(win ? built : path.join(built, "resources"), win ? here : resources);
+if (mac) {
+  const disk = path.join(tmp, "disk"), sh = (...a) => execFileSync(a[0], a.slice(1), { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+  sh("hdiutil", "attach", path.resolve(`release/CLStudioVDL-${version}-mac.dmg`), "-nobrowse", "-readonly", "-mountpoint", disk);
+  try { fs.mkdirSync(here); assert.equal(fs.readlinkSync(path.join(disk, "Applications")), "/Applications"); sh("cp", "-R", path.join(disk, "CLStudioVDL.app"), here); } finally { sh("hdiutil", "detach", disk, "-force"); }
+  sh("codesign", "--verify", "--deep", "--strict", bundle);          // a broken signature would make "the app is damaged"
+  for (const f of [executablePath, ff]) assert.deepEqual(sh("lipo", "-archs", f).trim().split(" ").sort(), ["arm64", "x86_64"], `${f} is for both kinds of Mac`);
+  assert.doesNotMatch(sh(ff, "-hide_banner", "-buildconf"), /nonfree/, "this ffmpeg may be given to others");
+} else copy(win ? built : path.join(built, "resources"), win ? here : resources);
 const engines = fs.readdirSync(modules).filter(n => /^sherpa-onnx/.test(n));          // what is really in the package
-if (!win) {
+if (!win && !mac) {
   fs.copyFileSync("node_modules/ffmpeg-static/ffmpeg", ff);
   copy("node_modules/sherpa-onnx-linux-x64", path.join(modules, "sherpa-onnx-linux-x64"));
   executablePath = require("electron"); args = [path.join(resources, "app.asar"), "--no-sandbox"];
   Object.assign(env, { HOME: tmp, XDG_CONFIG_HOME: path.join(tmp, ".config") });
 }
-args.push(`--user-data-dir=${path.join(tmp, "app data ទិន្នន័យ")}`);          // settings and models, like in "C:\\Users\\សុខា"
+const data = path.join(tmp, "app data ទិន្នន័យ");
+args.push(`--user-data-dir=${data}`);          // settings and models, like in "C:\\Users\\សុខា"
 
 let app;
 const step = async (name, fn) => { const t = Date.now(); process.stdout.write(`• ${name} … `); await fn(); console.log(`ok (${((Date.now() - t) / 1000).toFixed(1)} s)`); };
 try {
-  await step("only the speech engine for Windows is in the package", () => assert.deepEqual(engines.sort(), ["sherpa-onnx-node", "sherpa-onnx-win-x64"]));
+  await step("only the speech engine for this system is in the package", () => assert.deepEqual(engines.sort(), mac ? ["sherpa-onnx-darwin-arm64", "sherpa-onnx-darwin-x64", "sherpa-onnx-node"] : ["sherpa-onnx-node", "sherpa-onnx-win-x64"]));
   const run = (...a) => execFileSync(ff, ["-v", "error", "-y", ...a]);
   const clip = path.join(tmp, "black clip.mp4");
   await step("its own ffmpeg runs", () => {
@@ -70,6 +79,25 @@ try {
     assert.equal((await page.evaluate(() => window.api.info())).version, version);
     await page.click("#oSkip");
     await page.waitForSelector("#tab-home #hNew", { state: "visible" });
+  });
+  if (win || mac) await step("keys are saved encrypted", async () => {
+    const KEY = "AIza-only-a-test-0123456789", s = await page.evaluate(k => window.api.setKey("gemini", k), KEY), saved = JSON.parse(fs.readFileSync(path.join(data, "settings.json"), "utf8")).secrets.gemini;
+    assert.ok(s.ai.hasGeminiKey); assert.ok(saved && !saved.startsWith("plain:") && !Buffer.from(saved, "base64").includes(KEY), "the key can be read in the file");
+    assert.equal(await app.evaluate(({ safeStorage }, x) => safeStorage.decryptString(Buffer.from(x, "base64")), saved), KEY);
+    assert.ok(!(await page.evaluate(() => window.api.setKey("gemini", ""))).ai.hasGeminiKey);
+  });
+  if (mac) await step("Mac: menu, ⌘ keys, output folder, and the window opens again from the Dock", async () => {
+    const menu = await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items.map(i => i.label || i.role)), press = label => app.evaluate(({ Menu }, l) => { for (const m of Menu.getApplicationMenu().items) for (const i of m.submenu?.items ?? []) if (i.label === l) return void i.click(); throw new Error(`no menu item ${l}`); }, label);
+    assert.equal(menu[0], "CLStudioVDL"); for (const m of ["File", "Edit", "View", "Window", "Help"]) assert.ok(menu.includes(m), `${m} in ${menu}`);
+    assert.equal((await page.evaluate(() => window.api.getSettings())).outputDir, path.join(os.homedir(), "Movies", "CLStudioVDL"));
+    await press("Settings…"); await page.waitForSelector("#tab-settings.active");
+    await page.keyboard.press("Meta+1"); await page.waitForSelector("#tab-home.active");
+    await press("Keyboard Shortcuts"); const help = await page.innerText("#kbd"); assert.match(help, /⌘/); assert.doesNotMatch(help, /Ctrl/); await page.keyboard.press("Escape");
+    const again = app.waitForEvent("window"), closed = page.waitForEvent("close");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close()); await closed;
+    await app.evaluate(({ app }) => void app.emit("activate"));
+    page = await again; page.on("pageerror", e => errors.push(String(e))); await page.waitForSelector("#tab-home #hNew", { state: "visible" });
+    if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, { recursive: true }); await page.waitForTimeout(800); await page.screenshot({ path: path.join(process.env.SHOTS, "0-app-home.png") }); }
   });
   await step("fonts are unpacked for ffmpeg", async () => {
     const root = await app.evaluate(({ app }) => app.getAppPath());
@@ -166,8 +194,9 @@ try {
       assert.equal(first.language, "en"); assert.ok(miss.length <= all.length * 0.15, `not heard: ${miss.join(", ")} in ${JSON.stringify(first.lines)}`); assert.deepEqual([...first.people].sort(), ["female", "male"]);
     });
     await step("Dubbing: takes the old voices out, speaks French, and the finished video has only the new voices", async () => {
-      const FR = [[/morning/i, "Bonjour à tous."], [/rain|roof/i, "La pluie est finie, on peut faire le toit."], [/news/i, "C'est une bonne nouvelle."], [/bamboo|river/i, "Je coupe le bambou près de la rivière."], [/careful/i, "Fais attention."], [/./, "Les pierres sont très mouillées."]];
-      const text = Object.fromEntries(first.lines.map(l => [l.id, FR.filter(([find]) => find.test(l.text)).slice(0, 2).map(x => x[1]).join(" ")]));
+      const FR = [[/morning/i, "Bonjour à tous."], [/rain|roof/i, "La pluie est finie, on peut faire le toit."], [/news/i, "C'est une bonne nouvelle."], [/bamboo|river/i, "Je coupe le bambou près de la rivière."], [/careful/i, "Fais attention."], [/stone|wet|slippery/i, "Les pierres sont très mouillées."]];
+      // each computer may cut the talk into other lines: every line gets only the French for its own words, else the voices are too long and speak at the same time
+      const text = Object.fromEntries(first.lines.map(l => [l.id, FR.filter(([find]) => find.test(l.text)).map(x => x[1]).join(" ") || "Oui."]));
       const french = await page.evaluate(async ({ id, text }) => {
         const d = window.api.dub; await d.patch(id, { target: "fr" });
         for (const [line, translation] of Object.entries(text)) await d.line(id, line, { translation });
@@ -175,7 +204,7 @@ try {
       }, { id: first.id, text });
       assert.deepEqual(french.made, { made: first.lines.length, failed: 0 }); assert.equal(french.subs.length, 4, JSON.stringify(french));
       const second = await hear(french.file), all = second.lines.map(l => l.text).join(" ").toLowerCase(), found = ["pluie", "toit", "nouvelle", "bambou", "rivière", "attention"].filter(w => all.includes(w));
-      assert.equal(second.language, "fr", all); assert.ok(found.length >= 4, `French words: ${found.join(", ")} in: ${all}`); assert.ok(!/bamboo|river\b|stopped|morning|careful/.test(all), `an old voice is still there: ${all}`);
+      assert.equal(second.language, "fr", all); assert.ok(found.length >= 4, `French words: ${found.join(", ")} in: ${all}, made from ${JSON.stringify(text)}`); assert.ok(!/bamboo|river\b|stopped|morning|careful/.test(all), `an old voice is still there: ${all}`);
     });
   }
   assert.deepEqual(errors, []);

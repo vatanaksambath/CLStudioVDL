@@ -1,7 +1,7 @@
 // Runs the click-through tests of the real app: the test of all screens, two parts for Repurpose and two parts for Dubbing.
 // Three lines run at the same time (each app has its own home folder, screen and fake servers), so it takes much less time.
 // Run: npm run test:ui   (screenshots go to docs/screenshots)      npm run test:ui -- studio   runs only the files whose name fits
-// UI_MINUTES=40: more time for each test on a slow computer (GitHub Actions). Normally 15 minutes.
+// UI_MINUTES=40: more time for each test on a slow computer (GitHub Actions). Normally 15 minutes. UI_SLOW=4: every step may take 4 times as long.
 import { spawn } from "node:child_process";
 
 const SHOTS = "docs/screenshots", MINUTES = Number(process.env.UI_MINUTES) || 15, only = process.argv.slice(2), all = [["ui-all"], ["ui-studio", "ui-studio-clips"], ["ui-dub", "ui-dub-more"]];

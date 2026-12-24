@@ -2,6 +2,7 @@
 // One place for all pages: it sees when a player has a problem, asks the main process for a small copy, and puts that into the player.
 import type { Api } from "../preload/preload";
 import type { PlayerProblem } from "../shared/types";
+import { words } from "./i18n";
 import { errMsg, fileUrl } from "./ui";
 
 const api = (window as unknown as { api: Api }).api;
@@ -38,7 +39,7 @@ api.preview.onProgress(p => {
   if (p.copy) copies.set(k, p.copy);
   if (copies.has(k) || p.failed) texts.delete(k);
   else {
-    const what = p.kind === "picture" ? `This PC cannot show ${p.name ? `${p.name} videos` : "this kind of video"} here` : `The preview cannot play ${p.name ? `${p.name} sound` : "this kind of sound"}`;
+    const what = p.kind === "picture" ? `${words("This PC")} cannot show ${p.name ? `${p.name} videos` : "this kind of video"} here` : `The preview cannot play ${p.name ? `${p.name} sound` : "this kind of sound"}`;
     texts.set(k, { sound: p.kind === "sound", text: `${what}. Making a small copy for the preview: ${p.pct} %. Exports use your original file.` });
   }
   notes();

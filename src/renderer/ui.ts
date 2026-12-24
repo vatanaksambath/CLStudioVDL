@@ -1,7 +1,7 @@
 // Shared UI kit: icons, toasts with friendly fixes, confirm dialog, empty states, drag-and-drop,
 // theme (light/dark) and Simple/Pro mode, keyboard-shortcut help.
 import type { Api } from "../preload/preload";
-import { T, t } from "./i18n";
+import { cmd, T, t, words } from "./i18n";
 import {
   ArrowRight, AudioLines, BookOpen, Bot, CalendarDays, Captions, ChartColumn, Check, ChevronLeft, ChevronRight, CircleCheck, CircleHelp, CircleX, Clapperboard,
   Clock, Copy, Crop, Disc3, Download, Ear, Ellipsis, Eye, Film, Flame, FolderOpen, Globe, House, Image, Info, Keyboard, KeyRound, Languages, Layers, Lightbulb, Link, ListChecks,
@@ -23,6 +23,12 @@ export async function copyText(text: string, b?: HTMLElement) {
   try { await navigator.clipboard.writeText(text); }
   catch { const t = document.createElement("textarea"); t.value = text; document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); }
   if (b) { const o = b.innerHTML; b.textContent = "✅"; setTimeout(() => (b.innerHTML = o), 1000); }
+}
+
+/** The microphone, or null when there is none or the user did not allow it. (A Mac asks the user the first time; only the main process can start that question.) */
+export async function microphone(): Promise<MediaStream | null> {
+  if (!(await api.microphone().catch(() => true))) return null;
+  return navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
 }
 
 // ------------------------------------------------------------ icons (Lucide, ISC license)
@@ -253,7 +259,7 @@ export function showShortcuts() {
   const d = document.createElement("div");
   d.className = "modal-back"; d.id = "kbd";
   d.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><div class="mhead"><h3>${icon("keyboard")} Keyboard shortcuts</h3><button class="ghost icon" id="kbdX">${icon("x")}</button></div>
-    <div class="kbdgrid">${SHORTCUTS.map(([g, rows]) => `<div><h4>${g}</h4>${rows.map(([k, v]) => `<div class="krow"><span>${v}</span><span>${k.split(" ").map(x => (/^[+/…]$/.test(x) ? ` ${x} ` : `<kbd>${esc(x)}</kbd>`)).join("")}</span></div>`).join("")}</div>`).join("")}</div></div>`;
+    <div class="kbdgrid">${SHORTCUTS.map(([g, rows]) => `<div><h4>${g}</h4>${rows.map(([k, v]) => `<div class="krow"><span>${v}</span><span>${words(k).split(" ").map(x => (/^[+/…]$/.test(x) ? ` ${x} ` : `<kbd>${esc(x)}</kbd>`)).join("")}</span></div>`).join("")}</div>`).join("")}</div></div>`;
   const close = () => { d.remove(); document.removeEventListener("keydown", key, true); };
   const key = (e: KeyboardEvent) => { if (e.key === "Escape" || e.key === "?") { e.preventDefault(); e.stopPropagation(); close(); } };
   d.querySelector<HTMLButtonElement>("#kbdX")!.onclick = close;
@@ -264,7 +270,7 @@ export function showShortcuts() {
 const typing = (t: EventTarget | null) => !!t && /^(INPUT|TEXTAREA|SELECT)$/.test((t as HTMLElement).tagName);
 document.addEventListener("keydown", e => {
   if (e.key === "?" && !typing(e.target) && !document.querySelector(".modal-back")) { e.preventDefault(); showShortcuts(); }
-  if (e.ctrlKey && !e.shiftKey && !e.altKey && /^[1-9]$/.test(e.key) && !typing(e.target)) {
+  if (cmd(e) && !e.shiftKey && !e.altKey && /^[1-9]$/.test(e.key) && !typing(e.target)) {
     const tabs = [...document.querySelectorAll<HTMLButtonElement>(".nav .tab")];
     tabs[Number(e.key) - 1]?.click(); e.preventDefault();
   }
