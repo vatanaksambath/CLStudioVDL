@@ -1,0 +1,41 @@
+name: mac-trial   # only while the Mac version is made: looks at real Macs. Deleted before the release.
+
+on:
+  push:
+    branches: [mac-1.3]
+
+permissions:
+  contents: write
+
+jobs:
+  look:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: About this Mac
+        run: |
+          sw_vers; uname -m; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; csrutil status; spctl --status || true
+          system_profiler SPDisplaysDataType | head -40; security list-keychains; security default-keychain; locale; df -h / | tail -1
+          mkdir -p "$RUNNER_TEMP/shots"; screencapture -x "$RUNNER_TEMP/shots/screen-${{ matrix.os }}.png" && sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP/shots/screen-${{ matrix.os }}.png"
+      - run: npm ci
+      - run: npm run typecheck
+      - name: ffmpeg of Jellyfin
+        run: |
+          a=$([ "$(uname -m)" = arm64 ] && echo macarm64 || echo mac64)
+          curl -fsSL -o "$RUNNER_TEMP/ff.tar.xz" "https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/v7.1.4-3/jellyfin-ffmpeg_7.1.4-3_portable_$a-gpl.tar.xz"
+          shasum -a 256 "$RUNNER_TEMP/ff.tar.xz"; mkdir -p "$RUNNER_TEMP/ff"; tar -xJf "$RUNNER_TEMP/ff.tar.xz" -C "$RUNNER_TEMP/ff"
+          "$RUNNER_TEMP/ff/ffmpeg" -version | head -3; codesign -dv "$RUNNER_TEMP/ff/ffmpeg" 2>&1 | head; "$RUNNER_TEMP/ff/ffmpeg" -hide_banner -filters | grep -c .
+          for f in zscale tonemap subtitles ass loudnorm xfade speechnorm afftfilt acrusher chorus aecho rubberband drawtext minterpolate; do "$RUNNER_TEMP/ff/ffmpeg" -hide_banner -filters | grep -qw "$f" && echo "has $f" || echo "NO $f"; done
+      - name: Tests with the ffmpeg of npm
+        if: always()
+        run: node scripts/ci-run.mjs --minutes=25 "Tests ${{ matrix.os }}" npm test
+      - name: Tests with the ffmpeg of Jellyfin
+        if: always()
+        run: FAS_FFMPEG="$RUNNER_TEMP/ff/ffmpeg" node scripts/ci-run.mjs --minutes=25 "Tests Jellyfin ${{ matrix.os }}" npm test
