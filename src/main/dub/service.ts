@@ -18,7 +18,7 @@ import { languageOf } from "../speech/lines";
 import { SpeechModels } from "../speech/models";
 import { StudioError } from "../studio/http";
 import { cleanTags } from "../studio/localize";
-import { listen, modelFor, plainSound, speakers, splitSound, type Ears, type ListenRun, type Person } from "./listen";
+import { listen, plainSound, speakers, splitSound, type Ears, type ListenRun, type Person } from "./listen";
 import { makeVideo, mixSound, outSize, subViews } from "./mix";
 import { readWav, type Placed } from "./sound";
 import { shortenLines, translateDub } from "./translate";
@@ -142,7 +142,14 @@ export class DubService {
     return this.change(id, p => {
       if (x.name !== undefined) p.name = x.name.replace(/\s+/g, " ").trim().slice(0, 100) || p.name;
       if (x.source !== undefined) p.source = x.source;
-      if (x.target !== undefined && dubLanguage(x.target)) p.target = x.target;
+      if (x.target !== undefined && dubLanguage(x.target) && x.target !== p.target) {
+        // translations and voices belong to the old language ("Undo" brings them back)
+        p.target = x.target;
+        for (const l of p.lines) { l.translation = ""; delete l.voice; delete l.error; }
+        const by = voicesFor(p.target, this.azureList());
+        for (const c of p.characters) if (c.voice && !by[c.voice.engine].some(v => v.id === c.voice!.id)) c.voice = null;
+        this.spread(p);
+      }
       if (x.sound) { const s = { ...p.sound, ...x.sound }; p.sound = { mode: ["music", "duck", "quiet", "off"].includes(s.mode) ? s.mode : "music", original: clamp(s.original, 0, 1.5, 1), voice: clamp(s.voice, 0, 2, 1) }; }
       if (x.subs) { const s = { ...p.subs, ...x.subs }; p.subs = { on: !!s.on, text: ["translation", "original", "both"].includes(s.text) ? s.text : "translation", size: clamp(s.size, 2.5, 10, 5), y: clamp(s.y, 8, 98, 92), color: /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : "#FFFFFF", box: !!s.box }; }
       if (x.look) {
@@ -295,6 +302,8 @@ export class DubService {
   async makeVoices(id: string, only?: string[], again = false): Promise<{ made: number; failed: number }> {
     return this.task(id, "Making the voices", async (signal, stage) => {
       await this.loadAzure().catch(() => undefined);
+      // the first voices of this project: characters that share a voice get different heights
+      if (!this.get(id).lines.some(l => l.voice?.from === "ai")) this.change(id, q => this.spread(q), false);
       const p = this.get(id), used = this.used(p), want = only && new Set(only), jobs = p.lines.filter(l => (!want || want.has(l.id)) && spoken(p, l)).filter(l => again || this.view(id, p).lines.find(x => x.id === l.id)?.state !== "ok");
       if (!jobs.length) { if (!p.lines.some(l => spoken(p, l))) throw new Error("There is no translated text yet. Translate the lines first."); return { made: 0, failed: 0 }; }
       const none = jobs.map(l => p.characters.find(c => c.id === l.speaker)).find(c => c && !used.get(c.id));
@@ -344,8 +353,7 @@ export class DubService {
     if (!c || !v) throw new StudioError("not_supported", `There is no voice for ${dubLangName(p.target)} yet.`, { hint: "Add your Azure Speech key or Gemini key in Settings → Connections." });
     const mine = p.lines.filter(l => l.speaker === c.id).map(l => spoken(p, l)).filter(t => t.length >= 8 && t.length <= 90), text = mine[0] ?? dubLanguage(p.target)?.hello ?? "Hello!";
     const style = styleOf(v, c.preset, this.azureList()), f = this.file(p, "voices", `${voiceKey(text, v, style, p.target)}.wav`);
-    if (!fs.existsSync(f)) await say(text, v, style, p.target, f, this.sayWith(), { onModel: (x, what) => this.d.emit("dub:model", { id: "voices", share: x, what }) });
-    this.d.emit("dub:model", { id: "voices", share: 1, what: "ready" });
+    if (!fs.existsSync(f)) await say(text, v, style, p.target, f, this.sayWith(), { onModel: (x, what) => this.d.emit("dub:model", { id: "voices", share: x, what }) }).finally(() => this.d.emit("dub:model", { id: "voices", share: 1, what: "done" }));
     return finishVoice(f, c, c.speed, this.file(p, "finished"));
   }
   /** The finished voices of these lines (pitch, speed, effect), for the player. */
@@ -376,7 +384,7 @@ export class DubService {
   }
   cancel(id: string): void { this.running.get(id)?.ctl.abort(); }
   /** The app closes. */
-  stop(): void { for (const r of this.running.values()) r.ctl.abort(); this.engine.stop(); }
+  stop(): void { this.stopModel(); for (const r of this.running.values()) r.ctl.abort(); this.engine.stop(); }
 
   private ears(): Ears { return { engine: this.engine, models: this.models, vad: this.d.vadFile, geminiKey: this.d.keys().geminiKey, geminiModel: this.d.settings().ai.geminiModel, log: this.d.log }; }
   /** The voices of the video alone (16,000 values per second), for listening. Takes the sound apart when that has not been done yet. */
@@ -487,15 +495,16 @@ export class DubService {
   }
 
   // ------------------------------------------------------------ SRT and VTT
-  /** Reads a subtitles file. Tells first what is in it, so the window can ask how to use it. */
-  peekSubs(id: string, file: string): { lines: number; language: string; first: string } {
-    const s = readSubs(fs.readFileSync(file, "utf8")), p = this.get(id);
+  /** Reads a subtitles file. Tells first what is in it, so the window can ask how to use it. `late` = lines that come after the end of this video (they are left out). */
+  peekSubs(id: string, file: string): { lines: number; late: number; language: string; first: string } {
+    const s = readSubs(fs.readFileSync(file, "utf8")), end = this.get(id).media.duration;
     if (!s.length) throw new Error("There are no subtitles in this file. Use an .srt or .vtt file.");
-    return { lines: s.length, language: languageOf(s.slice(0, 60).map(x => x.text).join(" ")) || (p.target === "km" ? "" : ""), first: s[0].text };
+    return { lines: s.length, late: s.filter(x => x.start >= end - 0.1).length, language: languageOf(s.slice(0, 60).map(x => x.text).join(" ")), first: s[0].text };
   }
   importSubs(id: string, file: string, as: "original" | "translation"): DubView {
     const s = readSubs(fs.readFileSync(file, "utf8"));
     if (!s.length) throw new Error("There are no subtitles in this file. Use an .srt or .vtt file.");
+    if (s.every(x => x.start >= this.get(id).media.duration - 0.1)) throw new Error("All lines of this file come after the end of the video. Does the file belong to another video?");
     return this.change(id, p => {
       const end = p.media.duration, list = s.filter(x => x.start < end - 0.1).map(x => ({ ...x, end: Math.min(end, Math.max(x.end, x.start + 0.2)) }));
       const who = (name?: string) => { if (!name) return this.firstCharacter(p).id; const c = p.characters.find(x => x.name.toLowerCase() === name.toLowerCase()); if (c) return c.id; const n = this.newCharacter(p, { name: name.slice(0, 40), gender: ROLES.find(r => r.name.toLowerCase() === name.toLowerCase())?.gender ?? "unknown" }); p.characters.push(n); return n.id; };
@@ -584,7 +593,15 @@ export class DubService {
     const s = this.d.settings(), k = this.d.keys(), { hasAzureKey, ...dub } = s.dub;
     return { models: this.models.list(), hasAi: !!this.d.ai || !!k.geminiKey || !!k.claudeKey, hasGemini: !!k.geminiKey, hasAzure: hasAzureKey, running: [...this.running.values()].map(r => r.now), settings: dub };
   }
-  async getModel(model: SpeechModelId, signal?: AbortSignal): Promise<ModelInfo[]> { await modelFor(model, { models: this.models }, { signal, onStage: (s, share) => this.d.emit("dub:model", { id: model, share, what: /^Unpacking/.test(s) ? "unpack" : "download" }) }); this.d.emit("dub:model", { id: model, share: 1, what: "ready" }); return this.models.list(); }
+  private loading: AbortController | null = null;
+  /** Downloads one model before it is needed. */
+  async getModel(id: SpeechModelId): Promise<ModelInfo[]> {
+    if (this.loading) throw new Error("A download is running. Wait until it is done.");
+    const ctl = (this.loading = new AbortController());
+    try { await this.models.get(id, { signal: ctl.signal, onProgress: (share, what) => this.d.emit("dub:model", { id, share, what }) }); return this.models.list(); }
+    finally { this.loading = null; this.d.emit("dub:model", { id, share: 1, what: "done" }); }
+  }
+  stopModel(): void { this.loading?.abort(); }
   removeModel(model: SpeechModelId): ModelInfo[] { if (this.running.size) throw new Error("The app is still working. Wait until it is done."); this.models.remove(model); return this.models.list(); }
 }
 

@@ -74,7 +74,9 @@
         "assets/**",
         "build/icon.png",
         "package.json",
-        "!node_modules/ffmpeg-static/ffmpeg"
+        "!node_modules/ffmpeg-static/ffmpeg",
+        "!node_modules/sherpa-onnx-linux*/**",
+        "!node_modules/sherpa-onnx-darwin*/**"
       ]
     },
     "mac": {
@@ -88,7 +90,9 @@
         "assets/**",
         "build/icon.png",
         "package.json",
-        "!node_modules/ffmpeg-static/ffmpeg.exe"
+        "!node_modules/ffmpeg-static/ffmpeg.exe",
+        "!node_modules/sherpa-onnx-linux*/**",
+        "!node_modules/sherpa-onnx-win*/**"
       ]
     },
     "linux": {
@@ -102,12 +106,17 @@
         "assets/**",
         "build/icon.png",
         "package.json",
-        "!node_modules/ffmpeg-static/ffmpeg.exe"
+        "!node_modules/ffmpeg-static/ffmpeg.exe",
+        "!node_modules/sherpa-onnx-darwin*/**",
+        "!node_modules/sherpa-onnx-win*/**"
       ]
     },
     "asarUnpack": [
       "node_modules/ffmpeg-static/**",
-      "assets/fonts/**"
+      "node_modules/sherpa-onnx*/**",
+      "dist/speech.js",
+      "assets/fonts/**",
+      "assets/speech/**"
     ],
     "publish": null,
     "portable": {

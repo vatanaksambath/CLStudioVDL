@@ -23,7 +23,7 @@ function speech(text) {
 const wavFile = pcm => { const h = Buffer.alloc(44); h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVEfmt ", 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(24000, 24); h.writeUInt32LE(48000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(pcm.length, 40); return Buffer.concat([h, pcm]); };
 
 export async function fakeGemini() {
-  const state = { chinese: false, calls: [], down: false };
+  const state = { chinese: false, calls: [], down: false, heard: null };
   let base = "";
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, "http://x"), chunks = [];
@@ -46,6 +46,7 @@ export async function fakeGemini() {
       const b = JSON.parse(Buffer.concat(chunks).toString()), sys = JSON.stringify(b.systemInstruction ?? ""), parts = b.contents.flatMap(c => c.parts), user = parts.map(p => p.text ?? "").join("\n");
       state.calls.push({ model: u.pathname, sys, user });
       const say = p => json({ candidates: [{ content: { role: "model", parts: [p] }, finishReason: "STOP" }] }), text = o => say({ text: JSON.stringify(o) });
+      if (parts.some(p => p.inlineData?.mimeType === "audio/mpeg")) return state.heard ? text(state.heard) : json({ error: { code: 400, message: "nothing to hear" } }, 400);          // the Dubbing Studio listens to parts of 5 minutes
       if (parts.some(p => p.fileData)) {
         const sec = Number(/this (\d+)-second/.exec(user)[1]), lines = state.chinese ? ZH : EN;
         return text({ segments: Array.from({ length: Math.max(1, Math.floor(sec / 3.4)) }, (_, i) => ({ start: i * 3.4 + 0.2, end: Math.min(i * 3.4 + 3, sec), text: lines[i % lines.length] })) });

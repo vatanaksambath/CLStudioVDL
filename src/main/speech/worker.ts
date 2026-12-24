@@ -38,13 +38,23 @@ function keep<T>(kind: string, key: string, make: () => T): T {
   return it;
 }
 
+/**
+ * Loads a model from its folder. The engine cannot open files whose folder has letters like in "C:\Users\សុខា" on Windows,
+ * so this process goes into the folder for a moment and gives the engine only the names of the files.
+ */
+function inside<T>(dir: string, make: () => T): T {
+  const was = process.cwd();
+  process.chdir(dir);
+  try { return make(); } finally { process.chdir(was); }
+}
+
 /** Sound of the whole video: one track, 16,000 values per second, 16 bit (made by ffmpeg). */
 function readSound(file: string): Int16Array { const b = fs.readFileSync(file); return new Int16Array(b.buffer, b.byteOffset, b.byteLength >> 1); }
 const part = (s: Int16Array, from: number, to: number) => { const a = Math.max(0, Math.round(from * RATE)), b = Math.min(s.length, Math.round(to * RATE)), out = new Float32Array(Math.max(0, b - a)); for (let i = 0; i < out.length; i++) out[i] = s[a + i] / 32768; return out; };
 
 /** The parts where somebody speaks. */
 async function findSpeech(s: Int16Array, vad: string, tell?: Tell): Promise<Span[]> {
-  const W = 512, v = new (E().Vad)({ sileroVad: { model: vad, threshold: 0.45, minSpeechDuration: 0.2, minSilenceDuration: 0.25, maxSpeechDuration: 20, windowSize: W }, sampleRate: RATE, numThreads: 1, debug: false }, 60), out: Span[] = [];
+  const W = 512, out: Span[] = [], v = inside(path.dirname(vad), () => new (E().Vad)({ sileroVad: { model: path.basename(vad), threshold: 0.45, minSpeechDuration: 0.2, minSilenceDuration: 0.25, maxSpeechDuration: 20, windowSize: W }, sampleRate: RATE, numThreads: 1, debug: false }, 60));
   const take = () => { while (!v.isEmpty()) { const x = v.front(COPY), start = x.start / RATE; v.pop(); out.push({ start, end: start + x.samples.length / RATE }); } };
   for (let i = 0; i + W <= s.length; i += W) {
     v.acceptWaveform(part(s, i / RATE, (i + W) / RATE)); take();
@@ -57,12 +67,12 @@ async function findSpeech(s: Int16Array, vad: string, tell?: Tell): Promise<Span
 
 async function listen(j: ListenJob, tell: Tell): Promise<ListenResult> {
   const s = readSound(j.sound), speech = await findSpeech(s, j.vad, x => tell(x * 0.04)), letters = j.kind === "letters";
-  const f = (n: string) => path.join(j.dir, n), out: HeardLine[] = [];
+  const out: HeardLine[] = [];
   let language = j.language, unclear = 0;
   if (!speech.length) return { language, lines: [], speech, seconds: s.length / RATE, unclear };
-  const rec = keep<Recognizer>("listen", `${j.dir}|${j.threads}`, () => new (E().OfflineRecognizer)({ modelConfig: {
-    ...(letters ? { omnilingual: { model: f("model.int8.onnx") } } : { whisper: { encoder: f(`${j.name}-encoder.int8.onnx`), decoder: f(`${j.name}-decoder.int8.onnx`), language: "", task: "transcribe", enableSegmentTimestamps: true } }),
-    tokens: f(letters ? "tokens.txt" : `${j.name}-tokens.txt`), numThreads: j.threads, debug: false, provider: "cpu" } }));
+  const rec = keep<Recognizer>("listen", `${j.dir}|${j.threads}`, () => inside(j.dir, () => new (E().OfflineRecognizer)({ modelConfig: {
+    ...(letters ? { omnilingual: { model: "model.int8.onnx" } } : { whisper: { encoder: `${j.name}-encoder.int8.onnx`, decoder: `${j.name}-decoder.int8.onnx`, language: "", task: "transcribe", enableSegmentTimestamps: true } }),
+    tokens: letters ? "tokens.txt" : `${j.name}-tokens.txt`, numThreads: j.threads, debug: false, provider: "cpu" } })));
   const hear = (a: number, b: number, lang: string) => {
     const st = rec.createStream();
     if (!letters) st.setOption("language", lang);
@@ -98,7 +108,7 @@ const talk = (c: Span[]) => c.reduce((n, x) => n + x.end - x.start, 0);
 /** Who speaks which line. A line that two people share comes back in parts. */
 async function who(j: WhoJob, tell: Tell): Promise<WhoResult> {
   const s = readSound(j.sound), speech = await findSpeech(s, j.vad, x => tell(x * 0.1));
-  const x = keep<VoicePrint>("who", `${j.model}|${j.threads}`, () => new (E().SpeakerEmbeddingExtractor)({ model: j.model, numThreads: j.threads, debug: false, provider: "cpu" }));
+  const x = keep<VoicePrint>("who", `${j.model}|${j.threads}`, () => inside(path.dirname(j.model), () => new (E().SpeakerEmbeddingExtractor)({ model: path.basename(j.model), numThreads: j.threads, debug: false, provider: "cpu" })));
   const pieces: (Span & { line: number; pitch: number })[] = [], prints: (Float32Array | null)[] = [];
   for (const [i, l] of j.lines.entries()) {
     const own = speech.map(p => ({ start: Math.max(p.start, l.start), end: Math.min(p.end, l.end) })).filter(p => p.end - p.start > 0.15);
@@ -126,7 +136,7 @@ async function who(j: WhoJob, tell: Tell): Promise<WhoResult> {
 async function separate(j: SeparateJob, tell: Tell): Promise<{ seconds: number }> {
   const SR = 44100, BLOCK = 30 * SR, LAP = SR / 2, inFd = fs.openSync(j.sound, "r"), total = Math.floor(fs.statSync(j.sound).size / 4), outFd = fs.openSync(j.out, "w"), voFd = fs.openSync(j.voices, "w");
   try {
-    const sep = keep<Separator>("separate", `${j.vocals}|${j.threads}`, () => new (E().OfflineSourceSeparation)({ model: { spleeter: { vocals: j.vocals, accompaniment: j.music }, numThreads: j.threads, debug: false, provider: "cpu" } }));
+    const sep = keep<Separator>("separate", `${j.vocals}|${j.threads}`, () => inside(path.dirname(j.vocals), () => new (E().OfflineSourceSeparation)({ model: { spleeter: { vocals: path.basename(j.vocals), accompaniment: path.basename(j.music) }, numThreads: j.threads, debug: false, provider: "cpu" } })));
     // for both results, the music (stereo) and the voices alone (one track): the end of the block before, for a soft change
     let tail: Float32Array[] | null = null;
     for (let at = 0; at < total; at += BLOCK) {
@@ -150,8 +160,7 @@ async function separate(j: SeparateJob, tell: Tell): Promise<{ seconds: number }
 }
 
 function speak(j: SpeakJob): { seconds: number } {
-  const f = (n: string) => path.join(j.dir, n);
-  const tts = keep<Tts>("speak", `${j.dir}|${j.threads}`, () => new (E().OfflineTts)({ model: { supertonic: { durationPredictor: f("duration_predictor.int8.onnx"), textEncoder: f("text_encoder.int8.onnx"), vectorEstimator: f("vector_estimator.int8.onnx"), vocoder: f("vocoder.int8.onnx"), ttsJson: f("tts.json"), unicodeIndexer: f("unicode_indexer.bin"), voiceStyle: f("voice.bin") }, numThreads: j.threads, debug: false, provider: "cpu" }, maxNumSentences: 1 }));
+  const tts = keep<Tts>("speak", `${j.dir}|${j.threads}`, () => inside(j.dir, () => new (E().OfflineTts)({ model: { supertonic: { durationPredictor: "duration_predictor.int8.onnx", textEncoder: "text_encoder.int8.onnx", vectorEstimator: "vector_estimator.int8.onnx", vocoder: "vocoder.int8.onnx", ttsJson: "tts.json", unicodeIndexer: "unicode_indexer.bin", voiceStyle: "voice.bin" }, numThreads: j.threads, debug: false, provider: "cpu" }, maxNumSentences: 1 })));
   const a = tts.generate({ text: j.text, enableExternalBuffer: COPY, generationConfig: new (E().GenerationConfig)({ sid: j.voice, speed: j.speed, numSteps: 8, extra: { lang: j.language } }) });
   const n = a.samples.length, head = Buffer.alloc(44), body = Buffer.alloc(n * 2);
   head.write("RIFF", 0); head.writeUInt32LE(36 + n * 2, 4); head.write("WAVEfmt ", 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);

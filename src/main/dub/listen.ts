@@ -71,9 +71,10 @@ export async function hearWithGemini(sound16: string, seconds: number, speech: S
       });
       if (!r.text) throw new StudioError("bad_response", "Gemini sent no text.", { hint: "Try again, or choose a model that works on this PC." });
       const h = HeardSchema.parse(JSON.parse(r.text)), said = h.lines.map(l => ({ start: p.start + Math.max(0, l.start), end: p.start + Math.min(len, Math.max(l.end, l.start + 0.2)), text: l.text.replace(/\s+/g, " ").trim() })).filter(l => l.text).sort((a, b) => a.start - b.start);
-      votes.set(h.language.toLowerCase().slice(0, 3).replace(/[^a-z]/g, ""), (votes.get(h.language) ?? 0) + said.length);
+      const code = /^[a-z]{2,3}/.exec(h.language.trim().toLowerCase())?.[0] ?? "";
+      if (code) votes.set(code, (votes.get(code) ?? 0) + said.length);
       const here = speech.map(s => ({ start: Math.max(s.start, p.start), end: Math.min(s.end, p.end) })).filter(s => s.end - s.start > 0.1);
-      const spans = said.length && here.length ? placeTexts(said.map(l => l.text), here, said.map(l => l.end)) : said;
+      const spans = said.length && here.length ? placeTexts(said.map(l => l.text), here, said.map(l => l.end), true) : said;
       out.push(...said.map((l, k) => ({ ...spans[k], text: l.text })));
     } catch (e) { stopped(o); throw e instanceof StudioError ? e : geminiError(e); } finally { fs.rmSync(mp3, { force: true }); }
     o.onStage?.("Listening", (i + 1) / parts.length);

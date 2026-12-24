@@ -20,7 +20,8 @@ export const SHORTER_SYSTEM = `You shorten lines of a dubbed video. A voice must
 Return every line with its number n.`;
 
 type Work = Pick<DubProject, "name" | "lines" | "characters" | "media" | "source" | "target">;
-const clean = (t: string) => t.replace(/^\s*\d+\s*[.):]\s*(?=\D)/, "").replace(/\s+/g, " ").replace(/^["“”«»「『]+|["“”«»」』]+$/g, "").trim();
+/** Without the number in front, and without quotation marks around the whole text. */
+const clean = (t: string) => { const x = t.replace(/^\s*\d+\s*[.):]\s*(?=\D)/, "").replace(/\s+/g, " ").trim(); return (/^["“”«»„「『]([^"“”«»„「」『』]*)["“”«»」』]$/.exec(x)?.[1] ?? x).trim(); };
 const person = (c: DubCharacter | undefined) => (c ? `${c.name}${c.gender === "unknown" || new RegExp(`\\b${c.gender === "male" ? "man|boy|hero" : "woman|girl|heroine"}\\b`, "i").test(c.name) ? "" : c.gender === "male" ? " (man)" : " (woman)"}${c.preset === "child" && !/child/i.test(c.name) ? " (child)" : c.preset === "old" && !/old/i.test(c.name) ? " (old)" : ""}` : "Somebody");
 
 /** Letters that fit into every line: its own time and most of the pause after it. */

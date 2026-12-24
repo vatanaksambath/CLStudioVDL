@@ -41,7 +41,7 @@ export function speechLevel(x: Int16Array, rate: number): number | null {
   return 10 * Math.log10(mean(loud.filter(e => e >= limit)));
 }
 /** All voices speak at this level (dB); it is about -18 LUFS. */
-export const VOICE_LEVEL = -18.5;
+export const VOICE_LEVEL = -16.5;
 /** Louder or quieter by this many dB. Only the highest peaks are pressed down a little, so nothing crackles. */
 export function louder(x: Int16Array, db: number): Int16Array {
   const k = 10 ** (db / 20) / 32768, out = new Int16Array(x.length);

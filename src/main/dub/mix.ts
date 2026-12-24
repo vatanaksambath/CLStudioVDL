@@ -91,11 +91,17 @@ export async function mixSound(j: MixJob): Promise<number | null> {
   g.push(`${old ? `[v]${s.mode === "quiet" ? "[o]" : "[od]"}amix=inputs=2:normalize=0:duration=first` : "[v]anull"}${fades},atrim=end=${T},alimiter=limit=0.97:level=0[a]`);
   const mix = path.join(j.work, "mix.wav");
   await ffmpeg([...args, "-filter_complex", g.join(";"), "-map", "[a]", "-c:a", "pcm_s24le", "-ar", String(SR), mix], { signal: j.signal, onProgress: x => j.onProgress?.((x / total) * 0.6) });
-  const l = await measureLoudness(mix, j.signal);
-  const level = l ? `loudnorm=I=${LOUDNESS.lufs}:TP=${LOUDNESS.peak}:LRA=11:measured_I=${l.i}:measured_TP=${l.tp}:measured_LRA=${l.lra}:measured_thresh=${l.thresh}:offset=${l.offset}:linear=true,` : "";
-  await ffmpeg(["-i", mix, "-af", `${level}aresample=${SR},aformat=sample_fmts=s16`, "-c:a", "pcm_s16le", out], { signal: j.signal, onProgress: x => j.onProgress?.(0.6 + (x / total) * 0.4) });
+  // One volume for the whole video, and only the highest peaks are pressed down: ffmpeg's own "loudnorm" would make the quiet old sound louder whenever nobody speaks.
+  let now = (await measureLoudness(mix, j.signal))?.i ?? null, gain = 0;
+  for (let turn = 0; turn < 3; turn++) {
+    if (now !== null) gain = Math.max(-30, Math.min(30, gain + LOUDNESS.lufs - now));
+    await ffmpeg(["-i", mix, "-af", `volume=${gain.toFixed(2)}dB,alimiter=limit=${(10 ** ((LOUDNESS.peak - 0.4) / 20)).toFixed(3)}:attack=4:release=90:level=0,aresample=${SR},aformat=sample_fmts=s16`, "-c:a", "pcm_s16le", out], { signal: j.signal, onProgress: x => j.onProgress?.(0.6 + (turn ? 0.4 : (x / total) * 0.4)) });
+    if (now === null) break;
+    now = (await measureLoudness(out, j.signal))?.i ?? null;
+    if (now === null || Math.abs(now - LOUDNESS.lufs) < 0.5 || Math.abs(gain) >= 30) break;
+  }
   fs.rmSync(mix, { force: true }); fs.rmSync(track, { force: true });
-  return l ? LOUDNESS.lufs : null;
+  return now;
 }
 
 // ------------------------------------------------------------ picture

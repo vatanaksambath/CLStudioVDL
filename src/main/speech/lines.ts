@@ -34,14 +34,15 @@ const EMPTY = /^[\s♪♫🎵🎶.…,\-–—*]*$|^[\s♪]*[[(（【][^\])）�
 const INVENTED = /thank(s| you)( so much)? for watching|(like and )?subscribe|subtitles? (by|made)|amara\.org|字幕|请(不吝)?(点赞|订阅)|ご視聴ありがとう|시청해\s*주셔서|mbc 뉴스|copyright ©/i;
 export const isNoise = (l: HeardLine) => EMPTY.test(l.text) || (INVENTED.test(l.text) && (l.end - l.start < 2.2 || spokenLetters(l.text) / Math.max(0.2, l.end - l.start) > 28));
 
-export const sentences = (text: string): string[] => text.split(/(?<=[.!?…។៕]["'”»)]*)\s+|(?<=[。！？][”」』）]*)(?=\S)/u).map(s => s.trim()).filter(Boolean);
+export const sentences = (text: string): string[] => text.split(/(?<=[.!?…។៕。！？]["'”»)」』）]*)\s+|(?<=[。！？][”」』）]*)(?=\S)/u).map(s => s.trim()).filter(Boolean);
 
 /**
  * Puts the borders between texts into the real pauses of the speech. `want` = where the borders should be (seconds; null = not known).
  * All borders are chosen together, so that they are near their time, lie in long pauses, and nobody has to speak impossibly fast.
+ * `rough`: the times in `want` can be wrong by a second or more, so a border in the middle of speech is less likely.
  * Returns one span per text; they are in order and do not cover each other.
  */
-export function placeTexts(texts: string[], speech: Span[], want: (number | null)[]): Span[] {
+export function placeTexts(texts: string[], speech: Span[], want: (number | null)[], rough = false): Span[] {
   const first = speech[0].start, last = speech[speech.length - 1].end, n = texts.length - 1;
   if (n < 1) return [{ start: first, end: last }];
   const letters = texts.map(t => Math.max(1, spokenLetters(t))), all = letters.reduce((a, b) => a + b, 0), talk = speech.reduce((x, s) => x + s.end - s.start, 0);
@@ -52,9 +53,9 @@ export function placeTexts(texts: string[], speech: Span[], want: (number | null
   let sum = 0;
   const steps = letters.slice(0, n).map((x, i) => {
     sum += x;
-    const fair = moment((talk * sum) / all), goal = want[i] ?? fair, cut = Math.min(last - 0.05, Math.max(first + 0.05, goal));
-    // a border can lie in any pause; or there is none, then the next sentence follows at once
-    return [...gaps.map(g => ({ start: g.start, end: g.end, cost: far(goal, g) + 0.35 * far(fair, g) - 0.5 * Math.min(1, g.end - g.start) })), { start: cut, end: cut, cost: 0.45 }, { start: fair, end: fair, cost: 0.6 + 0.5 * Math.abs(fair - goal) }].map(c => ({ ...c, talk: spokenUntil(c.start) })).sort((a, b) => a.start - b.start);
+    const fair = moment((talk * sum) / all), goal = want[i] ?? fair, known = want[i] !== null, cut = Math.min(last - 0.05, Math.max(first + 0.05, goal));
+    // a border can lie in any pause; or there is none, then the next sentence follows at once. A time that is only guessed from the length of the text says little: then pauses count more
+    return [...gaps.map(g => ({ start: g.start, end: g.end, cost: (known ? far(goal, g) + 0.35 * far(fair, g) : 0.6 * far(fair, g)) - 0.5 * Math.min(1, g.end - g.start) })), { start: cut, end: cut, cost: known && !rough ? 0.45 : 0.9 }, { start: fair, end: fair, cost: known ? (rough ? 0.9 : 0.6) + 0.5 * Math.abs(fair - goal) : 0.9 }].map(c => ({ ...c, talk: spokenUntil(c.start) })).sort((a, b) => a.start - b.start);
   });
   /** Too much or too little text for this time costs something. */
   const pace = (i: number, sec: number) => { const r = Math.abs(Math.log((letters[i] / all) / Math.max(1e-3, sec / talk))); return sec < 0.12 ? 9 : Math.max(0, r - 0.45) * 1.6; };
@@ -107,6 +108,9 @@ export function linesFromLetters(h: Heard, speech: Span[], at: number, pause = 0
     const t = at + (times[i] ?? 0), text = raw.replace(/[▁|]/g, " ");
     if (/^\s/.test(text) || !text.trim()) open = false;
     if (!text.trim()) return;
+    // Khmer, Thai, Chinese… have no spaces between words: there a pause ends the word (but never inside a letter with its signs)
+    const last = ws[ws.length - 1];
+    if (open && t - last.end >= pause && NO_SPACES.test(text[0]) && !MARK.test(text[0]) && !last.text.endsWith("\u17D2")) open = false;
     if (open) { const w = ws[ws.length - 1]; w.text += text.trim(); w.end = t; } else ws.push({ text: text.trim(), start: t, end: t });
     open = !/\s$/.test(text);
   });

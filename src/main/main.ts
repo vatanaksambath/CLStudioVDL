@@ -6,6 +6,8 @@ import { MusicService, type Variant } from "./music/service";
 import { GrowService, type GrowSource } from "./grow/service";
 import { StudioService, type DownloadRequest } from "./studio/service";
 import { errorInfo } from "./studio/http";
+import { DubService } from "./dub/service";
+import type { DubExportOptions, DubListenOptions, DubRights, SpeechModelId } from "../shared/dub";
 import type { ClipPatch, QueueQuery, RepurposeOptions, RightsInput, SourcePlatform, TrendQuery } from "../shared/studio";
 import type { BrandKit, CalendarItem, CompilationItem, Platform, ReleaseMeta, ShortMoment, TrendItem, VideoIdea } from "../shared/grow";
 import { testConnection, type ConnectionId } from "./connections";
@@ -28,8 +30,9 @@ import { machineId, verifyLicense } from "./license";
 import type { Job, LogLine, NewJob, PlayerProblem, SecretName, Settings, StoryRequest } from "../shared/types";
 import type { LyricLine, MusicProject, PostItem } from "../shared/music";
 
-// fonts for ffmpeg (lyrics, titles). In the installed app they are unpacked next to app.asar, because ffmpeg cannot read inside it.
-const FONTS_DIR = () => path.join(app.getAppPath().replace(/app\.asar$/, "app.asar.unpacked"), "assets", "fonts");
+// files that other programs read (ffmpeg, the speech engine). In the installed app they are unpacked next to app.asar, because only the app itself can read inside it.
+const outside = (...p: string[]) => path.join(app.getAppPath().replace(/app\.asar$/, "app.asar.unpacked"), ...p);
+const FONTS_DIR = () => outside("assets", "fonts");          // lyrics, titles, subtitles
 
 let ui: BrowserWindow | null = null;
 let driver: FlowDriver;
@@ -39,6 +42,7 @@ let editor: EditorService;
 let assistant: EditAssistant;
 let grow: GrowService;
 let studio: StudioService;
+let dub: DubService;
 let previews: PreviewCopies;
 const logs: LogLine[] = [];
 
@@ -84,7 +88,7 @@ function registerIpc(): void {
     return s;
   });
   ipcMain.handle("settings:setKey", (_e, which: SecretName, value: string) => {
-    if (!["gemini", "claude", "klingAccess", "klingSecret", "facebook", "fal", "youtube", "tikhub", "dtk"].includes(which)) throw new Error("Unknown key");
+    if (!["gemini", "claude", "klingAccess", "klingSecret", "facebook", "fal", "youtube", "tikhub", "dtk", "azure"].includes(which)) throw new Error("Unknown key");
     return setApiKey(which, value);
   });
   ipcMain.handle("dialog:folder", async () => {
@@ -253,9 +257,10 @@ function registerIpc(): void {
 
   // ---------- repurpose ----------
   // the window gets errors as one text: what happened and what to do next
-  const st = <A extends unknown[]>(name: string, fn: (...a: A) => unknown) => ipcMain.handle(`studio:${name}`, async (_e, ...a: unknown[]) => {
+  const plain = (area: string) => <A extends unknown[]>(name: string, fn: (...a: A) => unknown) => ipcMain.handle(`${area}:${name}`, async (_e, ...a: unknown[]) => {
     try { return await fn(...(a as A)); } catch (e) { const i = errorInfo(e); throw new Error(i.hint ? `${i.message} ${i.hint}` : i.message); }
   });
+  const st = plain("studio"), db = plain("dub");
   st("state", () => studio.state());
   st("trends", (q: TrendQuery) => studio.trends(q));
   st("links", (text: string) => studio.links(text));
@@ -287,6 +292,50 @@ function registerIpc(): void {
   st("apiKey", () => studio.apiKey());
   st("newApiKey", () => studio.newApiKey());
   st("setApi", (on: boolean, port?: number) => studio.setApi(on, port));
+
+  // ---------- dubbing ----------
+  type D = DubService;
+  db("state", () => dub.state());
+  db("list", () => dub.list());
+  db("get", (id: string) => dub.view(id));
+  db("create", (video: string, r: Pick<DubRights, "kind" | "note">) => dub.create(video, r));
+  db("relink", (id: string, video: string) => dub.relink(id, video));
+  db("remove", (id: string) => dub.remove(id));
+  db("patch", (id: string, x: Parameters<D["patch"]>[1]) => dub.patch(id, x));
+  db("logo", (id: string, file: string) => dub.setLogo(id, file));
+  db("undo", (id: string) => dub.undoStep(id));
+  db("redo", (id: string) => dub.redoStep(id));
+  db("line", (id: string, line: string, x: Parameters<D["setLine"]>[2]) => dub.setLine(id, line, x));
+  db("speaker", (id: string, lines: string[], c: string) => dub.setSpeaker(id, lines, c));
+  db("addLine", (id: string, at: number) => dub.addLine(id, at));
+  db("removeLines", (id: string, lines: string[]) => dub.removeLines(id, lines));
+  db("split", (id: string, line: string, at?: number) => dub.splitLine(id, line, at));
+  db("join", (id: string, lines: string[]) => dub.joinLines(id, lines));
+  db("addCharacter", (id: string, x: Parameters<D["addCharacter"]>[1]) => dub.addCharacter(id, x));
+  db("character", (id: string, c: string, x: Parameters<D["setCharacter"]>[2]) => dub.setCharacter(id, c, x));
+  db("removeCharacter", (id: string, c: string, to?: string) => dub.removeCharacter(id, c, to));
+  db("listen", (id: string, o: DubListenOptions) => dub.listen(id, o));
+  db("speakers", (id: string, count: number) => dub.findSpeakers(id, count));
+  db("translate", (id: string, lines?: string[], again?: boolean) => dub.translate(id, lines, again));
+  db("shorten", (id: string, lines?: string[]) => dub.shorten(id, lines));
+  db("voices", (lang: string) => dub.voices(lang));
+  db("makeVoices", (id: string, lines?: string[], again?: boolean) => dub.makeVoices(id, lines, again));
+  db("tryVoice", (id: string, c: string) => dub.tryVoice(id, c));
+  db("voiceFile", (id: string, line: string, file: string) => dub.ownVoice(id, line, { file }));
+  db("record", (id: string, line: string, data: Uint8Array, ext: string) => dub.ownVoice(id, line, { data, ext }));
+  db("dropVoices", (id: string, lines: string[]) => dub.dropVoices(id, lines));
+  db("sounds", (id: string, lines: string[]) => dub.sounds(id, lines));
+  db("peekSubs", (id: string, file: string) => dub.peekSubs(id, file));
+  db("importSubs", (id: string, file: string, as: "original" | "translation") => dub.importSubs(id, file, as));
+  db("exportSubs", (id: string, what: "original" | "translation", format: "srt" | "vtt") => dub.exportSubs(id, what, format));
+  db("export", (id: string, o: DubExportOptions) => dub.export(id, o));
+  db("toReview", (id: string) => dub.toReview(id));
+  db("toEditor", (id: string) => dub.toEditor(id));
+  db("cancel", (id: string) => dub.cancel(id));
+  db("getModel", (m: SpeechModelId) => dub.getModel(m));
+  db("stopModel", () => dub.stopModel());
+  db("removeModel", (m: SpeechModelId) => dub.removeModel(m));
+  ipcMain.handle("dialog:subs", pick("Subtitles", ["srt", "vtt"]));
 
   ipcMain.handle("story:toQueue", (_e, plan: StoryPlan, dna?: string) =>
     queue.add(planToJobs(plan, safeName(plan.seriesTitle), dna)));
@@ -329,8 +378,15 @@ app.whenReady().then(async () => {
   studio = new StudioService({
     settings: getSettings, updateSettings, keys: getApiKeys, secret: getSecret, setSecret: (n, v) => void setApiKey(n, v),
     dataDir: path.join(app.getPath("userData"), "studio"), fontsDir: FONTS_DIR(), faceFile: path.join(app.getAppPath(), "assets", "vision", "facefinder"), version: app.getVersion(),
-    queueFile: (...a) => music.queueFile(...a), fileInUse: f => music.posts().some(p => path.resolve(p.video) === path.resolve(f)) || editor.uses(f), editor, log, emit: (ch, data) => ui?.webContents.send(ch, data),
+    queueFile: (...a) => music.queueFile(...a), fileInUse: f => music.posts().some(p => path.resolve(p.video) === path.resolve(f)) || editor.uses(f) || dub.uses(f), editor, log, emit: (ch, data) => ui?.webContents.send(ch, data),
     ...(fake ? { bases: { youtube: `${fake}/yt`, graph: `${fake}/graph`, bilibili: `${fake}/bili`, bilibiliSearch: `${fake}/bilisearch`, tiktokWeb: `${fake}/ttweb`, youtubeWeb: `${fake}/ytweb` } } : {}),
+  });
+  dub = new DubService({
+    settings: getSettings, keys: getApiKeys, azureKey: () => getSecret("azure"), dataDir: app.getPath("userData"), fontsDir: FONTS_DIR(),
+    speechFile: outside("dist", "speech.js"), vadFile: outside("assets", "speech", "silero_vad.onnx"),
+    editor, queueFile: (video, title, caption, aspect, seconds, project) => music.queueFile(video, title, caption, aspect, seconds, project), log, emit: (ch, data) => ui?.webContents.send(ch, data),
+    // test only: local servers instead of Microsoft and GitHub
+    test: { azureBase: process.env.FAS_AZURE_BASE, modelHome: process.env.FAS_SPEECH_BASE, modelSums: process.env.FAS_SPEECH_SUMS ? JSON.parse(process.env.FAS_SPEECH_SUMS) as Record<string, string> : undefined },
   });
   previews = new PreviewCopies(path.join(app.getPath("userData"), "preview"), p => ui?.webContents.send("preview:progress", p), m => log(m, "warn"));
   previews.clean();
@@ -349,7 +405,7 @@ app.whenReady().then(async () => {
 let stopping = false;
 app.on("before-quit", e => {
   if (stopping || !studio) return;
-  e.preventDefault(); stopping = true; previews.stop();
+  e.preventDefault(); stopping = true; previews.stop(); dub.stop();
   void Promise.race([studio.stop(), new Promise(r => setTimeout(r, 4000))]).catch(() => undefined).then(() => app.quit());
 });
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
