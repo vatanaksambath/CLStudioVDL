@@ -75,7 +75,9 @@ const one = (p: SourcePlatform, id: string, url: string, c: AdapterContext, s?: 
 };
 
 export const tikhub: SourceAdapter = {
-  id: "tikhub", name: "TikHub", kind: "paid-service", platforms: ["douyin", "kuaishou", "xiaohongshu", "bilibili", "tiktok", "instagram"], topicPlatforms: ["douyin", "kuaishou", "bilibili", "tiktok"],
+  id: "tikhub", name: "TikHub", kind: "paid-service", platforms: ["douyin", "kuaishou", "xiaohongshu", "bilibili", "tiktok", "instagram"],
+  files: ["douyin", "kuaishou", "xiaohongshu", "tiktok", "instagram"],          // Bilibili streams picture and sound separately: attach the file
+  topicPlatforms: ["douyin", "kuaishou", "bilibili", "tiktok"],
   missing: c => (c.secret("tikhub") ? null : "Add your TikHub key in Repurpose → Sources (tikhub.io, paid per request)."),
   modes: () => ["trending", "keyword", "hashtag", "creator"],
   async check(c) {
@@ -94,7 +96,6 @@ export const tikhub: SourceAdapter = {
     return x ? topicsIn(p, await api(c, x[0], x[1], signal)) : [];
   },
   async media(v, own, c, signal): Promise<MediaLink | null> {
-    if (v.platform === "bilibili") return null;                      // Bilibili streams picture and sound separately: attach the file
     const data = await one(v.platform, v.video_id, v.source_url, c, signal);
     if (v.platform === "douyin" || v.platform === "tiktok") {
       const f = awemeFiles(data), headers = { Referer: v.platform === "douyin" ? "https://www.douyin.com/" : "https://www.tiktok.com/" };

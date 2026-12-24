@@ -123,6 +123,7 @@ export function planToJobs(plan: StoryPlan, project: string, characterDna?: stri
     project,
     name: `EP${String(ep.number).padStart(2, "0")}_S${sc.shot}`,
     kind: "text2video" as const,
+    aspect: "9:16",
     prompt: `${sc.imagePrompt} ${sc.motionPrompt}${dna && !sc.imagePrompt.includes(dna.slice(0, 40)) ? ` Character: ${dna}.` : ""}` +
       (sc.voiceover ? ` Voiceover narration, calm warm voice, narration only (no lip-sync): "${sc.voiceover}"` : ""),
   })));

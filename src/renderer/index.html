@@ -68,22 +68,25 @@
     <!-- FLOW -->
     <section id="tab-flow" class="panel">
       <h1>Connect your Google Flow account</h1>
-      <p class="muted">Videos are made with <b>your own</b> Google AI Pro/Ultra credits. Sign in once; the login is remembered.</p>
+      <p class="muted">Clips are made with the credits of <b>your own</b> Google account. Flow opens in your own browser: you sign in on Google's normal page, once. The app never sees your password.</p>
       <div class="row">
-        <button id="flowOpen" class="primary">Open Flow window</button>
+        <button id="flowOpen" class="primary">Open Google Flow</button>
+        <button id="flowDone" class="primary" hidden>I'm signed in</button>
         <button id="flowInspect">Inspect Flow (for support)</button>
       </div>
+      <div class="hint" id="flowSay"></div>
       <div class="cards">
-        <div class="card"><div class="k">Window</div><div class="v" id="stOpen">–</div></div>
+        <div class="card"><div class="k">Flow window</div><div class="v" id="stOpen">–</div></div>
         <div class="card"><div class="k">Signed in</div><div class="v" id="stLogin">–</div></div>
-        <div class="card"><div class="k">Prompt box ready</div><div class="v" id="stReady">–</div></div>
+        <div class="card"><div class="k">Project open</div><div class="v" id="stReady">–</div></div>
         <div class="card"><div class="k">Flow map</div><div class="v" id="stMap">–</div></div>
       </div>
       <ol class="steps">
-        <li>Click <b>Open Flow window</b> and sign in with your Google account.</li>
-        <li>Open or create a project in Flow, choose the model and 9:16 if you want vertical.</li>
-        <li>Go to <b>Story Studio</b> or <b>Batch queue</b> and press Start.</li>
+        <li>Click <b>Open Google Flow</b>. A new window of your browser opens. Sign in there with your Google account.</li>
+        <li>Choose the video model once in Flow (for example Veo Lite, it needs the fewest credits). Flow remembers it.</li>
+        <li>Go to <b>Story Studio</b>, <b>Batch queue</b> or <b>Music Video</b> and press Start. The app writes the prompts into this window, one after the other. Leave the window open; you can work in other windows.</li>
       </ol>
+      <p class="muted small">The window belongs to the app: it closes when you close the app, and your normal browser windows stay as they are. Do not make very many clips very fast: Google can then ask for a break (“unusual activity”).</p>
       <p class="muted small">If something stops working after Google changes Flow, click <b>Inspect Flow</b> and send the two files to support.</p>
     </section>
 
@@ -120,6 +123,7 @@
         <div class="row wrap">
           <label>Project <input id="qProject" value="MyProject" /></label>
           <label>Mode <select id="qKind"><option value="text2video">Text to video</option><option value="frames2video">Frames to video (picture first)</option></select></label>
+          <label>Shape <select id="qAspect"><option value="9:16">Vertical 9:16</option><option value="16:9">Wide 16:9</option><option value="">As it is set in Flow</option></select></label>
           <button id="qPickImg">Pick first-frame pictures…</button><span id="qImgs" class="muted small"></span>
         </div>
         <textarea id="qPrompts" rows="5" placeholder="One prompt per block. Separate prompts with an empty line."></textarea>
@@ -641,7 +645,7 @@
       <h1>Settings</h1>
       <fieldset class="conns"><legend>🔌 Connections: your own accounts and keys</legend>
         <p class="muted small">Connect each service with your own account. Keys are encrypted on this computer and sent only to that service. Press <b>Test</b> to check one, then <b>Save</b> at the bottom.</p>
-        <div class="conn" data-conn="flow"><div><b>Google Flow (Veo)</b><span class="muted small">Animates the pictures with your Google AI Pro/Ultra account. No key: sign in once in the Flow window.</span></div>
+        <div class="conn" data-conn="flow"><div><b>Google Flow (Veo)</b><span class="muted small">Animates the pictures with your Google AI Pro/Ultra account. No key: sign in once. Flow opens in your own browser.</span></div>
           <div class="cin"><button data-goflow>Open Flow account tab</button></div><span class="cst"></span><button data-test="flow">Test</button></div>
         <div class="conn" data-conn="gemini"><div><b>Gemini API (texts, Nano Banana Pro)</b><span class="muted small">Songs, stories, ideas, lyric timing and captions, pictures with Nano Banana Pro, and videos with Gemini Omni (if chosen). aistudio.google.com → Get API key.</span></div>
           <div class="cin"><span id="gKeySt" class="muted small"></span><input id="gKey" type="password" placeholder="paste to set / replace" /></div><span class="cst"></span><button data-test="gemini">Test</button></div>
@@ -676,7 +680,7 @@
           <label class="adv">Run at the same time (1–4) <input id="conc" type="number" min="1" max="4" /></label>
           <label class="adv">Attempts per prompt <input id="att" type="number" min="1" max="5" /></label>
           <label class="adv">Pause between prompts (seconds) <span class="row"><input id="dMin" type="number" min="0" /> – <input id="dMax" type="number" min="0" /></span></label>
-          <label class="adv">Clip length in Flow (seconds) <input id="clipS" type="number" min="4" max="20" /></label>
+          <label class="adv">Clip length in Flow (seconds) <input id="clipS" type="number" min="3" max="15" /></label>
           <label>License key <input id="lic" /></label>
         </fieldset>
       </div>

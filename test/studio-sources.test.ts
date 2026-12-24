@@ -8,7 +8,7 @@ import { fakePlatforms } from "./fixtures/fake-platforms.mjs";
 import { makeHttp, RateLimiter, StudioError, backoffMs, errorInfo } from "../src/main/studio/http.ts";
 import { expandShort, findLinks, parseLink } from "../src/main/studio/urls.ts";
 import { count, makeSource, seconds, when } from "../src/main/studio/adapters/normalize.ts";
-import { candidates, type AdapterContext } from "../src/main/studio/adapters/index.ts";
+import { candidates, givesFiles, type AdapterContext } from "../src/main/studio/adapters/index.ts";
 import { tikhub } from "../src/main/studio/adapters/tikhub.ts";
 import { dtk, dtkVersion } from "../src/main/studio/adapters/dtk.ts";
 import { meta } from "../src/main/studio/adapters/meta.ts";
@@ -130,7 +130,7 @@ test("file links: other people's videos only with the platform's own mark and on
   assert.match((await tikhub.media!(v, true, c))!.url, /clean-7419/);
   const off = await tikhub.byLink!(parseLink("https://www.douyin.com/video/7420")!, c);
   await assert.rejects(tikhub.media!(off, false, c), (e: StudioError) => e.code === "download_not_allowed" && /Attach file/.test(e.o.hint ?? ""));
-  assert.equal(await tikhub.media!(await tikhub.byLink!(parseLink("https://www.bilibili.com/video/BV1xx411c7mD")!, c), false, c), null);
+  assert.deepEqual([givesFiles(c, "bilibili", [tikhub]), givesFiles(c, "douyin", [tikhub])?.id], [null, "tikhub"]);
   assert.ok(!/clean/.test(v.media_url ?? ""), "the list keeps only the marked link");
 });
 

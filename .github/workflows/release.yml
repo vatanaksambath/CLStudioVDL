@@ -62,7 +62,7 @@ jobs:
     needs: [check, test]
     if: needs.check.outputs.release == 'true'
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     env:
       VERSION: ${{ needs.check.outputs.version }}
     steps:
@@ -72,6 +72,8 @@ jobs:
       - run: npm ci
       - name: Tests on Windows
         run: node scripts/ci-run.mjs "Tests on Windows" npm test
+      - name: Google Flow in the browser on Windows
+        run: node scripts/ci-run.mjs "Flow on Windows" npm run test:e2e
       - name: Build the portable app and the zip
         run: node scripts/ci-run.mjs "Windows build" npm run dist:win
         env:
@@ -122,7 +124,7 @@ jobs:
       - run: node scripts/mac-parts.mjs
       - name: Tests on a Mac
         run: node scripts/ci-run.mjs "Tests on ${{ matrix.os }}" npm test
-      - name: The Flow window on a Mac
+      - name: Google Flow in the browser on a Mac
         run: node scripts/ci-run.mjs "Flow window on ${{ matrix.os }}" npm run test:e2e
 
   mac:   # one .dmg for both kinds of Mac

@@ -37,6 +37,8 @@ export interface SourceAdapter {
    * `own` = the user's own video: the clean original may be used. For everybody else's video, only the file the platform
    * itself offers for download (with its mark) is returned; null when there is none, so the user asks the owner for the file.
    */
+  /** The platforms whose video files `media` can give. Not set = all of its platforms. */
+  files?: SourcePlatform[];
   media?(v: SourceVideo, own: boolean, c: AdapterContext, signal?: AbortSignal): Promise<MediaLink | null>;
 }
 export type { FeedSource };

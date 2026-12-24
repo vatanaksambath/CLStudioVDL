@@ -54,7 +54,7 @@ async function v5(c: AdapterContext, path: string, o: { method?: "GET" | "POST";
 const v4 = (c: AdapterContext, path: string, signal?: AbortSignal) => c.http(`${base(c)}/api/${path}`, { service: SERVICE, signal, timeoutMs: 45_000, retries: 1 });
 
 export const dtk: SourceAdapter = {
-  id: "dtk", name: "Your own Douyin/TikTok server", kind: "own-server", platforms: ["douyin", "tiktok", "bilibili"], topicPlatforms: ["douyin"],
+  id: "dtk", name: "Your own Douyin/TikTok server", kind: "own-server", platforms: ["douyin", "tiktok", "bilibili"], files: ["douyin", "tiktok"], topicPlatforms: ["douyin"],
   missing: c => (base(c) ? null : "Add the address of your own Douyin_TikTok_Download_API server in Repurpose → Sources."),
   modes: p => (p === "douyin" ? ["creator"] : p === "tiktok" ? ["keyword", "hashtag", "creator"] : []),
 
@@ -97,7 +97,6 @@ export const dtk: SourceAdapter = {
   },
 
   async media(v, own, c, signal) {
-    if (v.platform === "bilibili") return null;
     const referer: Record<string, string> = v.platform === "douyin" ? { Referer: "https://www.douyin.com/" } : { Referer: "https://www.tiktok.com/" };
     if (await dtkVersion(c, signal) === 4) {
       const f = awemeFiles(await v4(c, `hybrid/video_data?url=${encodeURIComponent(v.source_url)}&minimal=false`, signal));

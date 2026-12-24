@@ -113,6 +113,20 @@ test("batch: videos without rights are skipped, a dead link fails alone, retry r
   assert.throws(() => s.download(["tiktok_555", "tiktok_556"]), /None of the 2 videos/);
 });
 
+test("a platform that gives no files (Bilibili): said before the start, and it works with the attached file", async () => {
+  const { s } = service(), bili = "bilibili_BV1xx411c7mD", tt = "tiktok_7399988877760001112";
+  await s.links(`https://www.bilibili.com/video/BV1xx411c7mD ${tiktok("7399988877760001112")}`);
+  approve(s, bili, tt);
+  assert.deepEqual(["bilibili", "youtube", "tiktok"].map(p => s.state().platforms.find(x => x.id === p)!.can.files), [null, null, "TikHub"]);
+  for (const start of [() => s.download([bili]), () => s.download([bili], {})]) assert.throws(start, (e: any) => e.code === "no_media_link" && /Bilibili gives no file/.test(e.message) && /Attach file/.test(e.o.hint));
+  assert.equal(s.jobs.list().length, 0, "no job that can only fail");
+  const j = s.download([bili, tt]); await s.jobs.wait(j.job_id);
+  assert.deepEqual(j.items.map(i => [i.status, i.error?.code]), [["skipped", "no_media_link"], ["completed", undefined]]);
+  assert.throws(() => s.jobs.retry(j.job_id), /Nothing to retry/);
+  await s.attach(bili, clipB); s.jobs.retry(j.job_id); await s.jobs.wait(j.job_id);
+  assert.deepEqual(j.items.map(i => i.status), ["completed", "completed"]);
+});
+
 test("downloads switched off by the creator, web page or broken file instead of a video: clear errors, and Attach file as the way out", async () => {
   const { s } = service();
   await s.links("https://www.douyin.com/video/7410 https://www.douyin.com/video/7411000001");

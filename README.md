@@ -7,7 +7,7 @@ Desktop app (Electron) that turns one idea into a batch of videos in **Google Fl
 
 1. **Story Studio**: an idea in Khmer or English → Gemini or Claude writes episodes, shots, Flow prompts, voiceover, captions and hashtags
 2. **Character Lock**: the same look in every prompt
-3. **Batch queue**: types each prompt into Flow, clicks Create, waits, downloads `EP01_S1.mp4`… (parallel, retries, human-like pauses)
+3. **Batch queue**: Flow runs in the user's own browser (Chrome, Edge, Brave), where they sign in themselves; the app types each prompt, waits, downloads `EP01_S1.mp4`…, and stops when something needs the user
 4. **Flow map from a server**: when Google changes Flow, the selectors are updated remotely (`config/flow-selectors.json`, `selectorsUrl` setting)
 5. **Inspect Flow**: saves a JSON map + screenshot of the Flow page for remote debugging
 6. **🎵 Music Video**: song kit for Suno → beats → lyric timing → scenes → pictures (**Nano Banana Pro**) → animation (**Google Flow / Veo**) → **lip-sync singing scenes** → render **two videos from one song: portrait 9:16 (TikTok, Reels, Shorts) + landscape 16:9 (YouTube)** → Review & Post
@@ -25,7 +25,7 @@ npm install
 npm start            # build + run the app
 npm run typecheck
 npm test             # all unit + render tests (npm test -- editor  runs only matching files)
-npm run test:e2e     # real app vs. test/fixtures/fake-flow.html (needs ffmpeg; xvfb on Linux)
+npm run test:e2e     # the Flow driver and the real app in a real browser on a practice copy of Flow, test/flow-kit.mjs (needs Chrome; xvfb on Linux)
 npm run test:ui      # drives every screen of the real app with Playwright, saves docs/screenshots (npm run test:ui -- studio  runs only the Repurpose parts, -- dub  only Dubbing)
 npm run dist:win     # portable .exe + .zip for Windows in release/ (also works on Linux: it gets the Windows ffmpeg and speech engine by itself)
 npm run dist:mac     # one .dmg for Apple M chips and Intel in release/ (only on a Mac)
@@ -42,7 +42,8 @@ The app checks the newest release on start and tells users when an update is rea
 ## Layout
 | Path | What |
 |---|---|
-| `src/main/flow/driver.ts` | Controls the Flow window: trusted clicks/typing via the Chrome DevTools Protocol, result detection, downloads, inspect |
+| `src/main/flow/browser.ts`, `cdp.ts` | Opens Flow in the user's own browser with its own profile, and the line to it (Chrome DevTools Protocol) |
+| `src/main/flow/driver.ts` | Works on the Flow page: real clicks/typing, settings, pictures, whose clip is whose, downloads, inspect |
 | `src/main/flow/pageScript.ts` | Code injected into the Flow page (element finder, video list, page dump) |
 | `config/flow-selectors.json` | The Flow map (bundled fallback; remote copy wins) |
 | `src/main/queue.ts` | Job queue: concurrency, retries, delays, cancel |
@@ -78,7 +79,7 @@ A full music-video workflow inside the app (tab **🎵 Music Video**, then **�
 4. **Lyric timing**: Gemini listens to the song and times every line. Other options: spread evenly, tap-to-sync with the Space key, or .lrc import/export.
 5. **Scenes**: cuts land on the beat (faster in the chorus) and are grouped into scenes (max scenes setting = cost control). The AI writes a picture prompt and a motion prompt per scene, with the character description in every one, and you can add reference pictures so the face stays the same.
 6. **Pictures**: Gemini image model ("auto" = newest). You can also use your own picture for any scene.
-7. **Animation**: Kling (official API, JWT from your Access/Secret key), Gemini Omni (Gemini API), Flow (your own Google account through the Flow window) or a free slow zoom. You can also use your own clip for any scene. A cost estimate is shown before animating.
+7. **Animation**: Kling (official API, JWT from your Access/Secret key), Gemini Omni (Gemini API), Flow (your own Google account in your own browser) or a free slow zoom. You can also use your own clip for any scene. A cost estimate is shown before animating.
 8. **Edit & export**: beat-cut edit, color look, flash on chorus downbeats, on-screen lyrics (karaoke word-by-word, big bold center, minimal, lyric card) in bundled Montserrat/Anton fonts, title, watermark, fade out, audio normalised to -14 LUFS. Shapes: 9:16, 16:9 or 1:1. Also exports a 30–60 s chorus clip for Reels, .srt, .lrc and post.txt.
 9. **Review & Post**: rendered videos wait in a Review list, and **nothing is posted until you click "Approve & post"** on that video. You can post now or schedule (good US Eastern times are suggested). Short 9:16 videos go up as Reels, the full song as a Page video (Graph API, version set in Settings). Captions include "Music and video made with AI" (can be switched off).
 

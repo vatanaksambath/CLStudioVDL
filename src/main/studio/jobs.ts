@@ -40,6 +40,8 @@ export interface JobDeps {
   work: JobWork;
   source(id: string): SourceVideo;
   requireRights(id: string): SourceVideo;
+  /** Why there is no way to the file of this video (its platform gives none, nobody has added it); null = there is one. */
+  noFile(v: SourceVideo): StudioError | null;
   downloadsAtOnce(): number;
   changed(job: StudioJob): void;
   log(msg: string, level?: "info" | "warn" | "error"): void;
@@ -99,7 +101,7 @@ export class JobManager {
     const batch = o.batch ?? list.length > 1, refused: StudioError[] = [];
     const items = list.map((id, i): StudioJobItem => {
       const base = { item_id: `itm_${String(i + 1).padStart(3, "0")}`, source_id: id, attempts: 0, source_file: null, metadata_file: null, clips: [], notes: [], progress_pct: 0 };
-      try { const v = this.d.requireRights(id); return { ...base, platform: v.platform, title: v.title, status: "queued", stage: "waiting", error: null }; }
+      try { const v = this.usable(id); return { ...base, platform: v.platform, title: v.title, status: "queued", stage: "waiting", error: null }; }
       catch (e) {
         if (!(e instanceof StudioError) || !batch) throw e;
         refused.push(e);
@@ -114,6 +116,12 @@ export class JobManager {
     this.touch(j, true);
     this.start(j);
     return j;
+  }
+
+  private usable(id: string): SourceVideo {
+    const v = this.d.requireRights(id), e = this.d.noFile(v);
+    if (e) throw e;          // said before the start, not after a failed job
+    return v;
   }
 
   private start(j: StudioJob) {
@@ -185,7 +193,7 @@ export class JobManager {
     if (this.running.has(id)) throw new StudioError("conflict", "This job is still running. Stop it first or wait.", { retryable: false });
     let n = 0;
     for (const i of j.items) {
-      if (i.status === "skipped") { try { this.d.requireRights(i.source_id); } catch { continue; } } else if (i.status !== "failed" && i.status !== "cancelled") continue;
+      if (i.status === "skipped") { try { this.usable(i.source_id); } catch { continue; } } else if (i.status !== "failed" && i.status !== "cancelled") continue;
       for (const c of i.clips) if (c.status === "failed") { c.status = "planned"; c.error = null; }
       i.status = "queued"; i.stage = "waiting"; i.error = null; i.progress_pct = 0; n++;
     }

@@ -9,6 +9,9 @@ import { DEFAULT_GROW } from "../shared/grow";
 import { market } from "../shared/markets";
 import { DEFAULT_STUDIO, SOURCE_PLATFORMS, type StudioSettings } from "../shared/studio";
 import { DEFAULT_DUB, dubLanguage, type DubSettings } from "../shared/dub";
+import { BUNDLED, MAP_URL } from "./flow/selectors";
+
+const FLOW_URL = BUNDLED.flowUrl;
 
 type Stored = Omit<Settings, "ai" | "music" | "facebook" | "grow" | "studio" | "dub"> & {
   studio: StudioSettings;
@@ -25,8 +28,8 @@ const file = () => path.join(app.getPath("userData"), "settings.json");
 function defaults(): Stored {
   return {
     outputDir: path.join(app.getPath(process.platform === "darwin" ? "videos" : "documents"), "CLStudioVDL"),          // on a Mac "Movies": macOS asks no question for it, and iCloud does not upload it
-    flowUrl: process.env.FAS_FLOW_URL || "https://labs.google/fx/tools/flow",
-    selectorsUrl: process.env.FAS_SELECTORS_URL || "",
+    flowUrl: process.env.FAS_FLOW_URL || FLOW_URL,
+    selectorsUrl: process.env.FAS_SELECTORS_URL ?? MAP_URL,
     queue: { concurrency: 1, maxAttempts: 2, delayMinMs: 4000, delayMaxMs: 9000 },
     clipSeconds: 8,
     ai: { provider: "gemini", geminiModel: "gemini-flash-latest", claudeModel: "claude-opus-5-5" },
@@ -53,7 +56,10 @@ function read(): Stored {
       studio: { ...d.studio, ...j.studio }, dub: cleanDub({ ...d.dub, ...j.dub }),
       secrets: { ...j.secrets } };
   } catch { cache = d; }
+  // Flow moved to flow.google.com, and the Flow map now comes from the app's own page on GitHub: old settings follow
+  if (/^https:\/\/labs\.google\//.test(cache.flowUrl)) cache.flowUrl = FLOW_URL;
   if (process.env.FAS_FLOW_URL) cache.flowUrl = process.env.FAS_FLOW_URL;
+  if (process.env.FAS_SELECTORS_URL !== undefined) cache.selectorsUrl = process.env.FAS_SELECTORS_URL; else cache.selectorsUrl ||= MAP_URL;
   return cache;
 }
 

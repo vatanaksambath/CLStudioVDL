@@ -75,7 +75,7 @@ The setup guide opens the first time you start the app. It takes about two minut
 
    ![AI keys](screenshots/00c-setup-ai-keys.png)
 
-3. **Accounts.** Click **Open Flow and sign in**. A Google Flow window opens: sign in with the Google account that has Google AI Pro or Ultra. The login is remembered. You can also add a YouTube Data API key here.
+3. **Accounts.** Click **Open Google Flow**. It opens in a new window of your own browser (Google Chrome; Edge or Brave work too). Click **Create with Google Flow** there and sign in with your Google account. The app sees it by itself and remembers it. You can also add a YouTube Data API key here.
 
    ![Accounts](screenshots/00d-setup-accounts.png)
 
@@ -232,7 +232,7 @@ Every found video waits here. The app does not download or edit it until you say
 - You can tick many videos and use the buttons above the list: **Confirm rights**, **Skip**, **Make clips**, **Download**, **Download + clips**.
 - A permission can have an end date. After it, the app stops using the video.
 - **Giving credit alone is not a permission.** Ask first. A simple message: *"Hello, I like your video. May I use it on my page with your name, also when the page earns money?"* Keep the answer.
-- **Attach file** (paper clip button): when the app cannot download a video, ask the owner for the file and attach it here.
+- **Attach file** (paper clip button): when the app cannot download a video, ask the owner for the file and attach it here. Videos from platforms that give no files (Bilibili, YouTube) show **Attach file** instead of **Make clips** until the file is there.
 
 ### Step 3: Make clips
 
@@ -503,9 +503,13 @@ For YouTube, TikTok and Instagram, use the files and text from the post kit and 
 
 ## 10. Story Studio, Flow account and Batch queue
 
-- **Flow account**: open the Flow window and sign in once with your Google AI Pro/Ultra account. The cards show if the window is open, signed in and ready.
+- **Flow account**: click **Open Google Flow**. Flow opens in a new window of your own browser, because Google does not allow a sign-in inside other apps. Click **Create with Google Flow** there and sign in. You do this once; the page in CLStudioVDL shows when you are signed in.
+  - You need Google Chrome (free: google.com/chrome). Microsoft Edge, Brave and Chromium work too.
+  - Leave the Flow window open while the app makes clips. You can use your normal browser at the same time.
+  - If Google does not accept the first window, a second one opens by itself. Sign in there, then click **I'm signed in** in the app.
+  - **Length**: Veo makes clips of 4, 6 or 8 seconds. For longer clips choose the model **Omni 1.2 Flash** in Flow: up to 15 seconds with a Google AI plan, up to 10 seconds without one. Set the length in Settings → **Clip length in Flow**.
 - **Story Studio**: write an idea and the character's look, choose a format and the number of episodes and shots, click **Write story**. Then **Send all shots to queue**.
-- **Batch queue**: every prompt becomes one Flow clip made with your account. Click **Start**. You can pause, retry failed ones and open the output folder.
+- **Batch queue**: every prompt becomes one Flow clip made with your account. Click **Start**. You can pause, retry failed ones and open the output folder. Choose the **Shape** (portrait or wide) above the prompts. When something needs you (sign-in, credits, a question of Google), the queue stops, keeps your clips and says why. Then press **Start** again.
 
 ![Story Studio](screenshots/02-story-studio.png)
 
@@ -519,7 +523,7 @@ For YouTube, TikTok and Instagram, use the files and text from the post kit and 
 
 | Service | What it is for | Where to get it |
 |---|---|---|
-| Google Flow (Veo) | Animates the scenes with your Google AI Pro/Ultra plan | No key: sign in in the Flow window |
+| Google Flow (Veo) | Animates the scenes with your Google AI Pro/Ultra plan | No key: sign in once in your browser |
 | Gemini API | Pictures (Nano Banana Pro), lyric timing, songs, ideas, translations, captions and AI voice in Repurpose, translation and voices in Dubbing | aistudio.google.com → Get API key |
 | Claude API (optional) | Claude in the Video Editor, best stories and songs | platform.claude.com → API keys |
 | Azure Speech (optional) | Khmer voices in Dubbing, and voices in 23 other languages | portal.azure.com → Speech service, price F0 (free) → Keys and Endpoint. [Step by step](#what-you-need) |
@@ -582,13 +586,16 @@ The tiers are only a guide: real CPM changes with the niche, the season (higher 
 | Mac: the microphone does not work | **System Settings → Privacy & Security → Microphone**: switch on CLStudioVDL, then open the app again. |
 | Antivirus stops the portable `.exe` | Use the `.zip` version instead. |
 | "No Gemini API key" / "Add a key in Settings" | Settings → Connections: paste the key, press **Test**, then **Save settings**. |
-| "Flow window is closed" or clips do not start | Flow account → **Open Flow window** and sign in with your Google AI Pro/Ultra account. |
+| "Couldn't sign you in: this browser or app may not be secure" | You have version 1.3.0 or older. Install the newest version: it opens Flow in your own browser. |
+| Clips do not start | Flow account → **Open Google Flow** and sign in. Leave this browser window open. |
+| Flow says "unusual activity" | It was too fast for Google. The queue stops by itself. Wait 30 to 60 minutes, then press **Start**. |
+| The app does not find something on the Flow page | Google has changed Flow. Flow account → **Inspect Flow** saves two files without your private data: send them to support. |
 | "Quota exceeded" (YouTube) | The free daily quota is used up. It resets at midnight Pacific time (about 3 PM in Cambodia). |
 | Lyrics are early or late | Fix the words in step 1, then **Auto-time** again, or use **Tap to sync**. |
 | The tempo (BPM) looks wrong | Switch to Pro mode and use **÷2** or **×2** in step 2. |
 | No translated titles in the post kit | Add a Gemini or Claude key. |
 | Repurpose: "Not connected for this search yet" | Open **Repurpose → Sources** and connect the platform, or paste links or your own files. |
-| Repurpose: "The platform gives no file" or the download is not allowed | Ask the owner for the file and press **Attach file**. |
+| Repurpose: "Bilibili gives no file" or "Needs your file" | Some platforms (Bilibili, YouTube) give no video files to other apps. Your own video: take the original from your phone. Another video: ask its owner. Then press **Attach file**. |
 | Repurpose: a cookie or key is too old | Renew it at the service, paste it in **Sources**, press **Save sources** and **Test**, then **Retry**. |
 | Repurpose: fewer clips than you asked for | The video is too short for more clips, because clips never overlap. Choose a shorter length. |
 | Dubbing: "There is no voice for Khmer yet" | Add an Azure Speech key once (free plan), or a Gemini key: [step by step](#what-you-need). |

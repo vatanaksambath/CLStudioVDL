@@ -23,9 +23,10 @@ export async function testConnection(which: ConnectionId, d: { music: MusicServi
     switch (which) {
       case "flow": {
         const st = await d.flow();
-        if (!st.open) return { ok: false, message: "Flow window is closed. Open it in the Flow account tab and sign in with your Google AI Pro/Ultra account." };
-        if (st.loggedIn === false) return { ok: false, message: "Not signed in. Sign in to Google in the Flow window." };
-        return st.promptReady ? { ok: true, message: "Signed in, Flow is ready." } : { ok: false, message: "Flow is open but no project is ready yet. Open a project in the Flow window." };
+        if (st.step === "no_browser") return { ok: false, message: "Flow needs Google Chrome on this computer (free: google.com/chrome)." };
+        if (!st.open) return { ok: false, message: "The Flow window is closed. Open it on the page Flow account." };
+        if (st.loggedIn === null) return { ok: false, message: "Flow is still loading. Try again in a moment." };
+        return st.loggedIn ? { ok: true, message: `Signed in. Flow is ready in ${st.browser}.` } : { ok: false, message: "Not signed in yet. Sign in to Google in the Flow window (page Flow account)." };
       }
       case "gemini": {
         const key = getApiKeys().geminiKey;

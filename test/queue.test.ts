@@ -45,3 +45,29 @@ test("waits a human-like delay between submissions", async () => {
   q.add(jobs(3)); q.start(); await q.idle();
   assert.ok(starts[1] - starts[0] >= 70 && starts[2] - starts[1] >= 70, `gaps: ${starts.map((s, i) => s - (starts[i - 1] ?? s))}`);
 });
+
+test("something only the user can do (sign in, credits): the queue stops, the clip stays, no try is counted", async () => {
+  let calls = 0, ok = false;
+  const q = new JobQueue(async () => { calls++; if (!ok) throw Object.assign(new Error("Sign in first."), { pause: true }); return "/ok.mp4"; }, { ...opts, concurrency: 1 });
+  q.add(jobs(3));
+  const why = new Promise<string>(r => q.once("paused", r)); q.start();
+  assert.equal(await why, "Sign in first."); assert.equal(calls, 1); assert.equal(q.isActive(), false);
+  assert.deepEqual(q.list().map(j => [j.status, j.attempts]), [["queued", 0], ["queued", 0], ["queued", 0]]);
+  ok = true; q.start(); await q.idle();
+  assert.ok(q.list().every(j => j.status === "done"));
+});
+
+test("a prompt that was already sent is never made twice by itself, because it costs credits", async () => {
+  let calls = 0;
+  const q = new JobQueue(async () => { calls++; throw Object.assign(new Error("already sent"), { final: true }); }, { ...opts, maxAttempts: 3 });
+  q.add(jobs(1)); q.start(); await q.idle();
+  assert.equal(calls, 1); assert.equal(q.list()[0].status, "failed");
+});
+
+test("three failed clips in a row: the queue stops instead of using up all prompts", async () => {
+  let calls = 0;
+  const q = new JobQueue(async () => { calls++; throw new Error("no"); }, { ...opts, concurrency: 1, maxAttempts: 1 });
+  q.add(jobs(6));
+  const why = new Promise<string>(r => q.once("paused", r)); q.start(); await why;
+  assert.equal(calls, 3); assert.equal(q.list().filter(j => j.status === "queued").length, 3);
+});

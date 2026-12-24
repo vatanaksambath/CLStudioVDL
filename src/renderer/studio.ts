@@ -74,6 +74,8 @@ function stateChip(v: SourceVideo): string {
   if (RIGHTS_OK.includes(v.rights_status)) return `<span class="st failed">Permission ended ${esc(v.rights?.expires_on ?? "")}</span>`;
   return `<span class="st ${v.rights_status === "rejected" ? "" : "pending"}">${esc(RIGHTS_LABEL[v.rights_status])}</span>`;
 }
+/** The platform gives the app no file of its videos: the user adds the original one. */
+const needsFile = (v: SourceVideo) => !v.file && v.platform !== "upload" && !st.platforms.find(p => p.id === v.platform)?.can.files;
 function vcard(v: SourceVideo): string {
   seen.set(v.id, v);
   const ok = rightsOk(v), e = v.engagement, id = `data-id="${esc(v.id)}"`, btn = (a: string, ic: string, title: string) => `<button class="icon ghost" data-act="${a}" ${id} title="${title}">${icon(ic)}</button>`;
@@ -89,9 +91,10 @@ function vcard(v: SourceVideo): string {
       ${v.license_hint ? `<div class="small vhint">${icon("info")} ${esc(v.license_hint)}</div>` : ""}
       ${v.duplicate_of ? `<div class="small warn">Same video as "${esc(seen.get(v.duplicate_of)?.title.slice(0, 40) ?? v.duplicate_of)}"</div>` : ""}
       <div class="vs">${stateChip(v)}${v.file ? `<span class="st" title="${esc(v.file)}">${icon("check")} On this computer</span>` : ""}</div>
-      <div class="vbtn">${ok ? `<button class="primary" data-act="make" ${id}>Make clips</button>${v.file ? "" : `<button data-act="download" ${id}>Download</button>`}` : v.rights_status === "rejected" ? `<button data-act="rights" ${id}>Check again</button>`
+      ${ok && needsFile(v) ? `<div class="small vhint">${icon("info")} ${esc(platformName(v.platform))} gives no file to the app. Add the original one: your own video from your phone, another video from its owner.</div>` : ""}
+      <div class="vbtn">${ok && needsFile(v) ? `<button class="primary" data-act="attach" ${id}>${icon("clip")} Attach file</button>` : ok ? `<button class="primary" data-act="make" ${id}>Make clips</button>${v.file ? "" : `<button data-act="download" ${id}>Download</button>`}` : v.rights_status === "rejected" ? `<button data-act="rights" ${id}>Check again</button>`
     : `<button class="primary" data-act="rights" ${id}>Check rights</button><button data-act="skip" ${id}>Skip</button>`}<span class="grow"></span>
-        ${ok ? btn("rights", "shield", "Change the rights") : ""}${v.file ? btn("folder", "folder", "Show the file") : btn("attach", "clip", "Attach file: use the original video from this computer")}${btn("forget", "trash", "Remove from the list")}</div></div></article>`;
+        ${ok ? btn("rights", "shield", "Change the rights") : ""}${v.file ? btn("folder", "folder", "Show the file") : ok && needsFile(v) ? "" : btn("attach", "clip", "Attach file: use the original video from this computer")}${btn("forget", "trash", "Remove from the list")}</div></div></article>`;
 }
 const videoIds = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>("[data-v]")].map(x => x.dataset.v!);
 
@@ -404,10 +407,10 @@ function notesOf(i: StudioJobItem): string[] {
   return [...all].map(([text, no]) => (no.length ? `Clip ${[...new Set(no)].join(", ")}: ${text}` : text));
 }
 function itemHtml(j: StudioJob, i: StudioJobItem): string {
-  const e = i.error, busy = ["queued", "downloading", "repurposing"].includes(i.status) && running(j), needFile = !!e && ["no_media_link", "download_not_allowed", "corrupt_file"].includes(e.code);
-  return `<div class="jitem"><div class="jrow"><span class="src">${esc(platformName(i.platform))}</span><b class="jt">${esc(i.title)}</b>${chip(i.status)}</div>
+  const e = i.error, busy = ["queued", "downloading", "repurposing"].includes(i.status) && running(j), needFile = !!e && ["no_media_link", "download_not_allowed", "corrupt_file"].includes(e.code), waits = needFile && !e!.retryable && e!.code !== "corrupt_file";
+  return `<div class="jitem"><div class="jrow"><span class="src">${esc(platformName(i.platform))}</span><b class="jt">${esc(i.title)}</b>${waits ? `<span class="st pending">Needs your file</span>` : chip(i.status)}</div>
     ${busy ? `<div class="prog" data-ip="${j.job_id}/${i.item_id}"><div style="width:${i.progress_pct}%"></div><span>${esc(STAGE[i.stage] ?? i.stage)} · ${i.progress_pct} %</span></div>` : ""}
-    ${e ? `<div class="row wrap jerr"><span class="${i.status === "skipped" ? "muted" : "err"}">${esc(e.message)}${e.hint ? ` ${esc(e.hint)}` : ""}</span>${i.status === "skipped" ? `<button data-act="rights" data-id="${esc(i.source_id)}">${icon("shield")} Check rights</button>` : needFile ? `<button data-act="attachjob" data-id="${esc(i.source_id)}" data-job="${j.job_id}">${icon("clip")} Attach file</button>` : ""}</div>` : ""}
+    ${e ? `<div class="row wrap jerr"><span class="${i.status === "skipped" || waits ? "muted" : "err"}">${esc(e.message)}${e.hint ? ` ${esc(e.hint)}` : ""}</span>${needFile ? `<button data-act="attachjob" data-id="${esc(i.source_id)}" data-job="${j.job_id}">${icon("clip")} Attach file</button>` : i.status === "skipped" ? `<button data-act="rights" data-id="${esc(i.source_id)}">${icon("shield")} Check rights</button>` : ""}</div>` : ""}
     ${notesOf(i).map(n => `<div class="small muted jnote">${icon("info")} ${esc(n)}</div>`).join("")}
     ${i.clips.length ? `<div class="cgridl">${i.clips.map((c, n) => clipCard(j, c, n)).join("")}</div>` : ""}
     ${i.status === "completed" && !i.clips.length ? `<div class="vbtn"><button class="primary" data-act="make" data-id="${esc(i.source_id)}">${icon("scissors")} Make clips</button><button data-act="folder" data-id="${esc(i.source_id)}">${icon("folder")} Show the file</button></div>` : ""}</div>`;

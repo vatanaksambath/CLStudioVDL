@@ -29,7 +29,8 @@ function finish(code) {
       if (/^\s*not ok/.test(lines[i])) {   // node:test: the reason is in the block below it, up to "..."
         let end = i + 1; while (end < lines.length && end < i + 30 && !/^\s*\.\.\.\s*$/.test(lines[end])) end++;
         why.push(...lines.slice(i, end)); i = end;
-      } else if (/Error:|FAILED|failed \(/.test(lines[i])) why.push(...lines.slice(i, i + 6));
+      } else if (/^FAIL /.test(lines[i])) { why.push(...lines.slice(i, i + 16)); i += 15; }          // test/flow-live.mjs and test/e2e.mjs
+      else if (/Error:|FAILED|failed \(/.test(lines[i])) why.push(...lines.slice(i, i + 6));
     }
     const text = [late ? `Stopped after ${minutes} minutes.` : `Exit code ${code}`, ...why.slice(0, 70), "--- last lines ---", ...lines.slice(-15)].map(l => l.slice(0, 400)).join("\n");
     console.log(`::error title=${title}::${text.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A")}`);

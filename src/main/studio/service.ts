@@ -14,7 +14,7 @@ import type { SecretName, Settings } from "../../shared/types";
 import { hasAi, makeAiJson, type AiJson, type AiKeys } from "../grow/ai";
 import { ffmpeg, mediaDuration } from "../music/ffmpeg";
 import { transcribeWithGemini } from "../editor/captions";
-import { ADAPTERS, type AdapterContext, type SourceAdapter } from "./adapters/index";
+import { ADAPTERS, givesFiles, noFile, type AdapterContext, type SourceAdapter } from "./adapters/index";
 import { StudioApi, type ApiStatus } from "./api";
 import { writeBundle, type BundleClip } from "./bundle";
 import { blocking, rightsCheck } from "./checklist";
@@ -83,7 +83,8 @@ export class StudioService {
       finder: () => (this.finder === undefined ? (this.finder = loadFaceFinder(d.faceFile)) : this.finder), niche: () => d.settings().grow.niche, aiMade: () => d.settings().facebook.discloseAi, inUse: f => d.fileInUse?.(f) ?? false, log: d.log,
     });
     this.jobs = new JobManager({
-      dir: path.join(d.dataDir, "jobs"), work: this.maker, source: id => this.library.get(id), requireRights: id => this.library.requireRights(id), downloadsAtOnce: () => studio().downloadsAtOnce,
+      dir: path.join(d.dataDir, "jobs"), work: this.maker, source: id => this.library.get(id), requireRights: id => this.library.requireRights(id),
+      noFile: v => (v.platform === "upload" || (v.file && fs.existsSync(v.file)) || givesFiles(this.ctx, v.platform, d.adapters) ? null : noFile(v.platform)), downloadsAtOnce: () => studio().downloadsAtOnce,
       changed: j => d.emit("studio:job", j), log: d.log,
     });
     this.api = new StudioApi({ service: this, version: d.version, token: () => this.token(), log: d.log });
@@ -118,7 +119,7 @@ export class StudioService {
       sources: list.map(a => ({ id: a.id, name: a.name, kind: a.kind, platforms: a.platforms, missing: a.missing(c) })),
       platforms: SOURCE_PLATFORMS.filter(p => p.id !== "upload").map(p => ({
         id: p.id, name: p.name, group: p.group, on: !s.disabled.includes(p.id),
-        can: { ...(Object.fromEntries((["trending", "keyword", "hashtag", "creator"] as const).map(m => [m, by(p.id, a => !!a.discover && a.modes(p.id).includes(m))])) as Record<"trending" | "keyword" | "hashtag" | "creator", string | null>), links: by(p.id, a => !!a.byLink), files: by(p.id, a => !!a.media) },
+        can: { ...(Object.fromEntries((["trending", "keyword", "hashtag", "creator"] as const).map(m => [m, by(p.id, a => !!a.discover && a.modes(p.id).includes(m))])) as Record<"trending" | "keyword" | "hashtag" | "creator", string | null>), links: by(p.id, a => !!a.byLink), files: givesFiles(c, p.id, list)?.name ?? null },
       })),
       watches: this.watches.all(), jobs: this.jobs.list(), counts: this.library.query({ per_page: 1 }).counts, root: this.root(), api: this.api.status(), ai: !!this.ai(), hears: !!this.listener(), speaks: !!this.speaker(),
     };

@@ -6,6 +6,7 @@ import { initEditor } from "./editor";
 import { initGrow } from "./grow";
 import { initStudio } from "./studio";
 import { initDub } from "./dub";
+import { flowSays } from "./flowText";
 import { initHome, settingsMarkets, showSettingsMarkets } from "./home";
 import { AZURE_REGIONS } from "../shared/dub";
 import { GUIDE_URL, newer, releaseUrl } from "../shared/app";
@@ -36,14 +37,21 @@ api.onLog(addLog);
 const yes = (b: boolean | null) => (b === null ? "…" : b ? "✅ yes" : "❌ no");
 async function refreshFlow() {
   const s = await api.flowStatus();
-  $("stOpen").textContent = s.open ? "✅ open" : "closed";
+  $("stOpen").textContent = s.open ? `✅ open (${s.browser})` : "closed";
   $("stLogin").textContent = s.open ? yes(s.loggedIn) : "–";
-  $("stReady").textContent = s.open ? yes(s.promptReady) : "–";
+  $("stReady").textContent = s.open && s.loggedIn ? (s.promptReady ? "✅ yes" : "not yet") : "–";
   $("stMap").textContent = s.selectorsVersion;
+  $("flowSay").textContent = flowSays(s);
+  $("flowDone").hidden = s.step !== "sign_in_plain";
 }
-$("flowOpen").onclick = () => api.flowOpen().then(refreshFlow);
-$("flowInspect").onclick = () => api.flowInspect().catch((e: Error) => showError("Inspect Flow", e));
-setInterval(refreshFlow, 4000); refreshFlow();
+const flowButton = (id: string, label: string, run: () => Promise<unknown>) => { const b = $<HTMLButtonElement>(id); b.onclick = async () => { b.disabled = true; try { await run(); } catch (e) { showError(label, e); } finally { b.disabled = false; } await refreshFlow(); }; };
+flowButton("flowOpen", "Google Flow", () => api.flowOpen());
+flowButton("flowDone", "Google Flow", () => api.flowSignedIn());
+flowButton("flowInspect", "Inspect Flow", () => api.flowInspect());
+document.querySelector('.tab[data-tab="flow"]')!.addEventListener("click", () => void refreshFlow());
+setInterval(() => { if ($("tab-flow").classList.contains("active")) void refreshFlow(); }, 3000); void refreshFlow();
+let flowNote: HTMLElement | null = null;          // only the newest one
+api.onNotice(m => { flowNote?.remove(); flowNote = toast(m, "warn", { title: "Google Flow", ms: 0, action: { label: "Open Flow account", run: () => openTab("flow") } }); });
 
 // ---------- queue ----------
 let images: string[] = [];
@@ -55,7 +63,7 @@ $("qAdd").onclick = async () => {
   if (kind === "frames2video" && images.length && images.length !== prompts.length && images.length !== 1)
     return void toast(`You picked ${images.length} pictures for ${prompts.length} prompts. Pick one picture, or one per prompt.`, "warn");
   await api.queueAdd(prompts.map((prompt, i) => ({
-    project: val("qProject") || "MyProject", name: `P${String(i + 1).padStart(3, "0")}`, kind, prompt,
+    project: val("qProject") || "MyProject", name: `P${String(i + 1).padStart(3, "0")}`, kind, prompt, aspect: val("qAspect") || undefined,
     imagePath: kind === "frames2video" ? images[images.length === 1 ? 0 : i] : undefined,
   })));
   ($<HTMLTextAreaElement>("qPrompts")).value = "";

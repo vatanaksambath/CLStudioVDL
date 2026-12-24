@@ -14,6 +14,7 @@ export interface Job {
   kind: JobKind;
   prompt: string;
   imagePath?: string;     // first frame for frames2video
+  aspect?: string;        // "9:16" or "16:9"; empty = as it is set in Flow
   status: JobStatus;
   attempts: number;
   error?: string;
@@ -23,7 +24,7 @@ export interface Job {
   finishedAt?: number;
 }
 
-export type NewJob = Pick<Job, "project" | "name" | "kind" | "prompt"> & { imagePath?: string };
+export type NewJob = Pick<Job, "project" | "name" | "kind" | "prompt"> & { imagePath?: string; aspect?: string };
 
 export interface QueueOptions {
   concurrency: number;    // prompts running in Flow at the same time
@@ -64,6 +65,10 @@ export interface FlowStatus {
   loggedIn: boolean | null;   // null = unknown (page still loading)
   promptReady: boolean;
   selectorsVersion: string;
+  /** The browser that Flow opens in ("Google Chrome"); null = none that the app can use. */
+  browser: string | null;
+  /** What happens now. "sign_in_plain": the user signs in in a window without any line to the app and then clicks "I'm signed in". */
+  step: "no_browser" | "closed" | "sign_in" | "sign_in_plain" | "loading" | "ready";
 }
 
 export interface StoryRequest {

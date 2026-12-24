@@ -1,7 +1,7 @@
 // The only bridge between the UI and the main process. API keys never cross it in plain text
 // (the UI can set a key, but can only read whether one is set).
 import { contextBridge, ipcRenderer, webUtils } from "electron";
-import type { Job, LogLine, NewJob, PlayerProblem, PreviewProgress, SecretName, Settings, StoryRequest } from "../shared/types";
+import type { FlowStatus, Job, LogLine, NewJob, PlayerProblem, PreviewProgress, SecretName, Settings, StoryRequest } from "../shared/types";
 import type { LyricLine, MusicProject, PostItem } from "../shared/music";
 import type { EditProject, ExportOptions } from "../shared/editor";
 import type { BrandKit, CalendarItem, CompilationItem, Insight, Platform, PostPack, ReleaseMeta, SafetyReport, ShortMoment, StatsSnapshot, TrendItem, VideoIdea, ChannelStat } from "../shared/grow";
@@ -43,7 +43,10 @@ const api = {
   pathForFile: (f: File): string => webUtils.getPathForFile(f),
 
   flowOpen: () => ipcRenderer.invoke("flow:open"),
-  flowStatus: () => ipcRenderer.invoke("flow:status"),
+  flowSignedIn: () => ipcRenderer.invoke("flow:signedIn"),
+  flowStatus: (): Promise<FlowStatus> => ipcRenderer.invoke("flow:status"),
+  /** Something the user has to see now, for example that the queue is paused. */
+  onNotice: (cb: (text: string) => void) => ipcRenderer.on("notice", (_e, m: string) => cb(m)),
   flowInspect: () => ipcRenderer.invoke("flow:inspect"),
 
   queueList: (): Promise<Job[]> => ipcRenderer.invoke("queue:list"),

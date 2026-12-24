@@ -388,7 +388,7 @@ export class MusicService {
         .map(s => ({ s, v })));
       if (!jobs.length) throw new Error("Make the pictures first (scenes without a picture are skipped).");
       let done = 0;
-      // Flow runs one at a time through the single Flow window; one shape after the other (fewer shape switches in Flow)
+      // Flow makes one clip at a time in its window; one shape after the other (fewer shape switches in Flow)
       for (const v of [0, 1] as Variant[]) {
         const todo = jobs.filter(j => j.v === v);
         if (!todo.length) continue;
@@ -406,6 +406,7 @@ export class MusicService {
           } catch (e) {
             this.markMedia(id, sc.id, v, { clipStatus: "failed", clipError: (e as Error).message });
             this.d.log(`Scene ${sc.id + 1}${v ? ` (${formats[1]})` : ""} clip: ${(e as Error).message}`, "warn");
+            if ((e as { pause?: boolean }).pause) throw e;          // Flow needs the user (sign in, credits, a break): the next scenes would fail too
           }
           this.progress({ id, stage: `Animating (${prov.id}${v ? `, ${formats[1]}` : ""})`, done: ++done, total: jobs.length });
         });

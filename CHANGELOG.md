@@ -3,6 +3,21 @@
 Every version is published on the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases): a portable Windows app (no install needed) and, since 1.3.0, a Mac app.
 Read the [User guide](docs/USER_GUIDE.md) to get started.
 
+## v1.3.1 (2026-12-24)
+
+### Fixed
+- **Google Flow: the sign-in works again.** Google showed "Couldn't sign you in: this browser or app may not be secure", because it does not allow a sign-in inside other apps. Now Flow opens in a window of your own browser (Google Chrome, Edge or Brave). You sign in there once.
+- **The app knows the new Google Flow page**, with its new prompt box and agent. Shape, length and start picture are set for you. Clips up to 15 seconds work with the model Omni 1.2 Flash.
+- **Your credits are safer**: a prompt that was already sent is never sent a second time by itself. If Flow needs you (sign-in, credits, "unusual activity"), the queue stops, keeps your clips and says why.
+- **Repurpose: no more failed jobs for Bilibili and YouTube.** These platforms give no video files to other apps. The app says it before the start now and shows **Attach file**, so you can add the original file.
+
+You need Google Chrome (free: google.com/chrome), Microsoft Edge or Brave on your computer.
+
+### Download
+- **Windows**: `CLStudioVDL-1.3.1-portable.exe`: one file, no install. Double-click to start. Or `CLStudioVDL-1.3.1-win-x64.zip`: unzip anywhere, then open `CLStudioVDL.exe` (starts faster than the one-file version). Windows 10 or 11, 64-bit. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app is not code-signed yet).
+- **Mac**: `CLStudioVDL-1.3.1-mac.dmg`: open it and drag CLStudioVDL into Applications. macOS 13 or newer, Apple M chip or Intel.
+- Updating from an older version: use the new file instead of the old one. Your settings, keys and projects stay.
+
 ## v1.3.0 (2026-12-24)
 
 ### New: CLStudioVDL for Mac

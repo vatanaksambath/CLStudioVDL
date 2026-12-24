@@ -21,6 +21,7 @@ import { lyricStats, SUNO_STEPS } from "./music/songwriter";
 import { bestPostTimes, upcomingSlots } from "../shared/markets";
 import { JobQueue } from "./queue";
 import { PreviewCopies } from "./preview";
+import { FlowBrowser } from "./flow/browser";
 import { FlowDriver } from "./flow/driver";
 import { loadSelectors } from "./flow/selectors";
 import { getApiKeys, getSecret, getSettings, setApiKey, updateSettings } from "./settings";
@@ -57,7 +58,7 @@ const safeName = (s: string) => s.replace(/[^\p{L}\p{N}_ -]+/gu, "_").trim().sli
 
 async function runJob(job: Job, signal: AbortSignal): Promise<string> {
   const s = getSettings();
-  const url = await driver.generate(job.prompt, { imagePath: job.kind === "frames2video" ? job.imagePath : undefined, signal });
+  const url = await driver.generate(job.prompt, { imagePath: job.kind === "frames2video" ? job.imagePath : undefined, aspect: job.aspect, seconds: s.clipSeconds, signal });
   const dest = path.join(s.outputDir, safeName(job.project), `${safeName(job.name)}.mp4`);
   await driver.download(url, dest);
   log(`✔ Saved ${dest}`);
@@ -174,7 +175,8 @@ function registerIpc(): void {
   ipcMain.handle("dialog:image", pick("Images", ["png", "jpg", "jpeg", "webp"]));
   ipcMain.handle("dialog:video", pick("Video", ["mp4", "mov", "webm"]));
 
-  ipcMain.handle("flow:open", () => { driver.open(); return true; });
+  ipcMain.handle("flow:open", async () => { await driver.open(); return true; });
+  ipcMain.handle("flow:signedIn", async () => { await driver.signedIn(); return true; });
   ipcMain.handle("flow:status", () => driver.status());
   ipcMain.handle("flow:inspect", async () => {
     const out = await driver.inspect(path.join(getSettings().outputDir, "_support"));
@@ -363,9 +365,11 @@ function registerIpc(): void {
 app.whenReady().then(async () => {
   const s = getSettings();
   const sel = await loadSelectors(s.selectorsUrl, app.getPath("userData"), m => log(m));
-  driver = new FlowDriver(sel, s.flowUrl, log);
+  driver = new FlowDriver(sel, s.flowUrl, new FlowBrowser(path.join(app.getPath("userData"), "flow-browser"), log), log);
+  driver.onNotice = m => ui?.webContents.send("notice", m);
   queue = new JobQueue(runJob, s.queue);
   queue.on("update", (jobs: Job[]) => ui?.webContents.send("queue:update", jobs));
+  queue.on("paused", (why: string) => { log(`Queue paused: ${why}`, "warn"); ui?.webContents.send("notice", `The queue is paused. ${why}`); });
   music = new MusicService({
     settings: getSettings, keys: getApiKeys, secret: getSecret,
     flow: () => ({ generate: (prompt, o) => driver.generate(prompt, o), download: (url, dest) => driver.download(url, dest) }),
@@ -431,7 +435,7 @@ let stopping = false;
 app.on("before-quit", e => {
   if (stopping || !studio) return;
   e.preventDefault(); stopping = true; previews.stop(); dub.stop();
-  void Promise.race([studio.stop(), new Promise(r => setTimeout(r, 4000))]).catch(() => undefined).then(() => app.quit());
+  void Promise.race([Promise.allSettled([studio.stop(), driver.close()]), new Promise(r => setTimeout(r, 4000))]).catch(() => undefined).then(() => app.quit());
 });
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
 app.on("activate", () => { if (!ui && started) createUi(); });          // Mac: a click on the icon in the Dock opens the window again

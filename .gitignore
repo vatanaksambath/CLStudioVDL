@@ -4,6 +4,7 @@ release/
 out/
 *.log
 test/fixtures/clip.mp4
+test/fixtures/flow-clips/
 .DS_Store
 test-results
 .test-build/

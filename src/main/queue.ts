@@ -6,11 +6,14 @@ import type { Job, NewJob, QueueOptions } from "../shared/types";
 
 export type Runner = (job: Job, signal: AbortSignal) => Promise<string>; // resolves to output path
 
+const FAILS = 3;          // so many failed jobs in a row: something is wrong, stop and tell the user
+
 export class JobQueue extends EventEmitter {
   private jobs: Job[] = [];
   private running = new Map<string, AbortController>();
   private active = false;
   private lastSubmit = 0;
+  private failed = 0;                 // jobs that failed one after the other
   private waking: NodeJS.Timeout | null = null;
 
   constructor(private runner: Runner, public opts: QueueOptions) { super(); }
@@ -28,7 +31,9 @@ export class JobQueue extends EventEmitter {
     return added;
   }
 
-  start(): void { this.active = true; this.changed(); this.pump(); }
+  start(): void { this.active = true; this.failed = 0; this.changed(); this.pump(); }
+
+  private pause(why: string): void { if (!this.active) return; this.active = false; this.emit("paused", why); }
 
   /** Stops taking new jobs; jobs already in Flow keep running unless cancelled. */
   stop(): void { this.active = false; this.changed(); }
@@ -101,11 +106,16 @@ export class JobQueue extends EventEmitter {
     try {
       job.outputPath = await this.runner({ ...job }, ctl.signal);
       if (job.status === "running") job.status = "done";
+      this.failed = 0;
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = e instanceof Error ? e.message : String(e), { pause, final } = e as { pause?: boolean; final?: boolean };
       if ((job.status as string) === "cancelled" || ctl.signal.aborted) job.status = "cancelled";
-      else if (job.attempts < this.opts.maxAttempts) { job.status = "queued"; job.error = `retrying: ${msg}`; }
-      else { job.status = "failed"; job.error = msg; }
+      // `pause`: the user has to do something first (sign in, answer Flow, wait). The job is kept, and the queue stops instead of failing one job after the other
+      else if (pause && !final) { job.status = "queued"; job.attempts--; job.error = msg; }
+      // `final`: the clip may exist already. Making it again costs money, so only the user decides that
+      else if (!final && job.attempts < this.opts.maxAttempts) { job.status = "queued"; job.error = `retrying: ${msg}`; }
+      else { job.status = "failed"; job.error = msg; this.failed++; }
+      if (job.status !== "cancelled" && (pause || this.failed >= FAILS)) this.pause(pause ? msg : `${this.failed} jobs in a row failed. The last one: ${msg}`);
     } finally {
       job.finishedAt = Date.now();
       this.running.delete(job.id);

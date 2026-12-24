@@ -1,52 +1,42 @@
-// End-to-end test: runs the real Electron app against test/fixtures/fake-flow.html.
-// Checks: new project click, trusted typing + clicking (every prompt replaces the one before), 2 videos downloaded, 1 failure detected + retried.
-import http from "node:http";
+// End-to-end test: the real app (Electron) makes clips on the practice copy of Flow (test/flow-kit.mjs), in a real browser.
+// Before that, test/flow-live.mjs goes through all layouts and errors of the page with the driver alone.
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { spawn, execFileSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { practiceFlow } from "./flow-kit.mjs";
 
-const fx = path.resolve("test/fixtures");
-const clip = path.join(fx, "clip.mp4");
-if (!fs.existsSync(clip)) {
-  execFileSync((await import("ffmpeg-static")).default, ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=360x640:d=2:r=24", "-pix_fmt", "yuv420p", clip]);
-}
+const live = spawnSync(process.execPath, ["test/flow-live.mjs"], { stdio: "inherit" });
 
-const made = [];          // the prompts that the page got
-const server = http.createServer((req, res) => {
-  const { pathname: p, searchParams } = new URL(req.url, "http://x");
-  if (p === "/made") { made.push(searchParams.get("prompt")); return void res.writeHead(204).end(); }
-  const f = p === "/clip.mp4" ? clip : path.join(fx, "fake-flow.html");
-  res.writeHead(200, { "content-type": p === "/clip.mp4" ? "video/mp4" : "text/html" });
-  fs.createReadStream(f).pipe(res);
-});
-await new Promise(r => server.listen(0, "127.0.0.1", r));
-const port = server.address().port;
-
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fas-e2e-"));
-const out = path.join(tmp, "result.json");
-const electron = (await import("electron")).default;
-const useXvfb = process.platform === "linux" && !process.env.DISPLAY;
-const cmd = useXvfb ? "xvfb-run" : electron;
-const args = [...(useXvfb ? ["-a", electron] : []), ".", "--no-sandbox", `--user-data-dir=${path.join(tmp, "profile")}`];
-const env = { ...process.env, FAS_E2E: "1", FAS_E2E_OUT: out, FAS_E2E_DIR: path.join(tmp, "inspect"),
-  FAS_FLOW_URL: `http://127.0.0.1:${port}/`, HOME: tmp };
-
-const child = spawn(cmd, args, { env, stdio: "inherit" });
+const flow = await practiceFlow({ layout: "panel" });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "Zara's e2e-")), out = path.join(tmp, "result.json"), profile = path.join(tmp, "profile");
+const electron = (await import("electron")).default, useXvfb = process.platform === "linux" && !process.env.DISPLAY;
+if (fs.existsSync("/opt/pw-browsers/chromium") && !process.env.FAS_BROWSER) process.env.FAS_BROWSER = "/opt/pw-browsers/chromium";
+if (process.platform === "linux") process.env.FAS_BROWSER_ARGS ??= "--no-sandbox";
+const env = { ...process.env, FAS_E2E: "1", FAS_E2E_OUT: out, FAS_E2E_DIR: path.join(tmp, "inspect"), FAS_FLOW_URL: flow.url, FAS_SELECTORS_URL: `${flow.url}flow-map.json`, HOME: tmp };
+const child = spawn(useXvfb ? "xvfb-run" : electron, [...(useXvfb ? ["-a", electron] : []), ".", "--no-sandbox", `--user-data-dir=${profile}`], { env, stdio: "inherit" });
+const slow = setTimeout(() => { console.error("The app did not end in time."); child.kill(); }, 240_000);
 const code = await new Promise(r => child.on("exit", r));
-server.close();
+clearTimeout(slow); flow.close();
 
-const result = JSON.parse(fs.readFileSync(out, "utf8"));
-if (!result.ok) { console.error(result.error); process.exit(1); }
-const byName = Object.fromEntries(result.jobs.map(j => [j.name, j]));
-const wanted = ["Drone shot of a bamboo forest at sunrise, a woman walks in.", "Close-up of hands tying bamboo with vine, satisfying.", ...Array(2).fill("FAIL_ME this prompt makes the fake page report an error.")];
+const result = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, "utf8")) : { ok: false, error: "no result" };
+if (!result.ok) { console.error(result.error, flow.made); process.exit(1); }
+const byName = Object.fromEntries(result.jobs.map(j => [j.name, j])), same = (job, prompt) => job?.status === "done" && fs.readFileSync(job.outputPath).equals(fs.readFileSync(flow.clips[flow.prompts().indexOf(prompt) % flow.clips.length]));
+const [one, two] = ["Drone shot of a bamboo forest at sunrise, a woman walks in.", "Close-up of hands tying bamboo with vine, satisfying."];
+const left = () => { try { return (process.platform === "win32" ? execFileSync("powershell", ["-NoProfile", "-Command", "Get-CimInstance Win32_Process | ForEach-Object CommandLine"], { encoding: "utf8" }) : execFileSync("ps", ["-ww", "-A", "-o", "command="], { encoding: "utf8" })).split("\n").filter(l => l.includes("flow-browser") && l.includes(path.basename(tmp))); } catch { return []; } };
+for (let n = 0; n < 20 && left().length; n++) await new Promise(r => setTimeout(r, 300));
 const checks = [
-  ["every prompt arrived alone, without the one before", JSON.stringify(made) === JSON.stringify(wanted) || void console.error(made)],
-  ["S1 downloaded", byName.EP01_S1?.status === "done" && fs.statSync(byName.EP01_S1.outputPath).size > 10000],
-  ["S2 downloaded", byName.EP01_S2?.status === "done" && fs.statSync(byName.EP01_S2.outputPath).size > 10000],
-  ["S1 and S2 got different videos", byName.EP01_S1?.outputPath !== byName.EP01_S2?.outputPath],
-  ["S3 failure detected and retried", byName.EP01_S3?.status === "failed" && byName.EP01_S3.attempts === 2],
+  ["the driver alone (all parts above)", live.status === 0],
+  ["the browser is a normal one for the sign-in page", flow.hello.length === 1 && flow.hello[0].webdriver === false],
+  ["every prompt arrived alone and complete", flow.prompts().slice(0, 2).join("|") === `${one}|${two}` || void console.error(flow.prompts())],
+  ["shape and length as asked", JSON.stringify(flow.made.slice(0, 2).map(m => [m.aspect, m.seconds, m.count])) === JSON.stringify([["9:16", 8, 1], ["16:9", 8, 1]]) || void console.error(flow.made)],
+  ["clip 1 downloaded", same(byName.EP01_S1, one)],
+  ["clip 2 downloaded", same(byName.EP01_S2, two)],
+  ["clip 3: error of Flow noticed, tried twice", byName.EP01_S3?.status === "failed" && byName.EP01_S3.attempts === 2 && /could not make this clip/.test(byName.EP01_S3.error) || void console.error(byName.EP01_S3)],
+  ["unusual activity: the queue stops and keeps the clip", /asks for a break/.test(result.paused.why) && result.paused.job.status === "queued" && !result.paused.active && flow.prompts().filter(p => /UNUSUAL/.test(p)).length === 1 || void console.error(result.paused)],
+  ["only real clicks and keys", flow.untrusted === 0],
   ["inspect files written", fs.existsSync(result.inspect.json) && fs.existsSync(result.inspect.png)],
+  ["the Flow window closed with the app", left().length === 0 || void console.error(left())],
 ];
 for (const [name, ok] of checks) console.log(`${ok ? "PASS" : "FAIL"}  ${name}`);
 console.log("electron exit code", code, "| output in", tmp);

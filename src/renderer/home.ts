@@ -4,6 +4,7 @@ import type { Settings } from "../shared/types";
 import { CPM_LABEL, MARKETS, MARKET_PRESETS, acrossMarkets, clock, mainZone, market, marketLanguages, marketsOf } from "../shared/markets";
 import { LANGUAGES } from "../shared/grow";
 import { $, AUDIO_EXT, attempt, dropFiles, emptyState, esc, icon, openTab, toast } from "./ui";
+import { flowSays } from "./flowText";
 import { openMusic } from "./music";
 
 const api = (window as unknown as { api: Api }).api;
@@ -148,6 +149,7 @@ function zonedLabelTime(h: number, m: number, tz: string): Date {
 }
 
 // ------------------------------------------------------------ first-run setup
+let flowTimer = 0;
 const OSTEPS = ["Welcome", "Your countries", "AI keys", "Accounts", "Ready"];
 export async function openOnboarding() {
   if (document.getElementById("onb")) return;
@@ -189,8 +191,8 @@ export async function openOnboarding() {
     if (step === 2) page.innerHTML = `<h2>Connect the AI</h2><p class="muted">Keys are encrypted on this computer and only sent to that service. Press Test to check.</p>
       ${keyRow("oGem", "Gemini API key (needed)", "aistudio.google.com → Get API key. Makes pictures, times lyrics, writes songs.", "gemini", cur.ai.hasGeminiKey)}
       ${keyRow("oCla", "Claude API key (optional)", "platform.claude.com → API keys. Claude edits your videos and writes the best stories.", "claude", cur.ai.hasClaudeKey)}`;
-    if (step === 3) page.innerHTML = `<h2>Your accounts</h2><p class="muted">Videos are animated with your own Google Flow account. Sign in once; the login is remembered.</p>
-      <div class="okey"><label>Google Flow (Veo)<span class="muted small" id="oFlowSt">Not checked yet</span></label><button id="oFlow" class="primary">${icon("login")} Open Flow and sign in</button></div>
+    if (step === 3) page.innerHTML = `<h2>Your accounts</h2><p class="muted">Clips are made with your own Google Flow account. Flow opens in your own browser: sign in there once, on Google's normal page.</p>
+      <div class="okey"><label>Google Flow (Veo)<span class="muted small" id="oFlowSt">Not checked yet</span></label><button id="oFlow" class="primary">${icon("login")} Open Google Flow</button><button id="oFlowDone" class="primary" hidden>I'm signed in</button></div>
       ${keyRow("oYt", "YouTube Data API key (optional)", "For trends in your countries and your channel numbers. Free quota 10,000 a day.", "youtube", cur.grow.hasYoutubeKey)}
       <div class="hint">${icon("info")}<span>Facebook Page posting can be added later in Settings → Facebook Page. Every post waits for your approval.</span></div>`;
     if (step === 4) page.innerHTML = `<div class="empty" style="border:0;background:none"><div class="eico">${icon("party")}</div><h3>You're ready</h3>
@@ -220,15 +222,19 @@ export async function openOnboarding() {
   page.addEventListener("click", async e => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
     if (!b) return;
-    if (b.id === "oFlow") {
-      await attempt("Flow", () => api.flowOpen());
-      const st = page.querySelector("#oFlowSt")!;
-      st.textContent = "Flow window opened: sign in there, then come back.";
-      const t = setInterval(async () => {
-        if (!document.body.contains(st)) { clearInterval(t); return; }
-        const f = await api.flowStatus().catch(() => null) as { loggedIn?: boolean | null } | null;
-        if (f?.loggedIn) { localStorage.setItem("flowOk", "1"); st.innerHTML = '<span class="cst ok">✅ Signed in</span>'; clearInterval(t); }
-      }, 2000);
+    if (b.id === "oFlow" || b.id === "oFlowDone") {
+      b.disabled = true;
+      await attempt("Google Flow", () => (b.id === "oFlow" ? api.flowOpen() : api.flowSignedIn()));
+      b.disabled = false;
+      const st = page.querySelector("#oFlowSt")!, done = page.querySelector<HTMLButtonElement>("#oFlowDone")!;
+      const look = async () => {
+        if (!document.body.contains(st)) { clearInterval(flowTimer); return; }
+        const f = await api.flowStatus().catch(() => null);
+        if (!f) return;
+        done.hidden = f.step !== "sign_in_plain";
+        if (f.loggedIn) { localStorage.setItem("flowOk", "1"); st.innerHTML = '<span class="cst ok">✅ Signed in</span>'; clearInterval(flowTimer); } else st.textContent = flowSays(f);
+      };
+      clearInterval(flowTimer); flowTimer = window.setInterval(() => void look(), 2000); void look();
     }
     if (b.dataset.otest) {
       const inp = page.querySelector<HTMLInputElement>(`#${b.dataset.key}`)!, st = b.parentElement!.querySelector<HTMLElement>(".cst:last-child")!;
@@ -267,7 +273,7 @@ export async function initHome() {
   window.addEventListener("settings-saved", () => { if ($("tab-home").classList.contains("active")) void renderHome(); });
   $("setupBtn").onclick = () => void openOnboarding();
   // remember a successful Flow sign-in for the checklist
-  setInterval(async () => { const f = await api.flowStatus().catch(() => null) as { loggedIn?: boolean | null } | null; if (f?.loggedIn) localStorage.setItem("flowOk", "1"); }, 8000);
+  setInterval(async () => { if (localStorage.getItem("flowOk") === "1") return; const f = await api.flowStatus().catch(() => null); if (f?.loggedIn) localStorage.setItem("flowOk", "1"); }, 8000);
   await renderHome();
   if (!localStorage.getItem("onboarded")) void openOnboarding();
 }

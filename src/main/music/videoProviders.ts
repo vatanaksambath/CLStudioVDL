@@ -164,16 +164,16 @@ function omniError(e: unknown, model: string): Error {
   return new Error(`Gemini Omni: ${m.slice(0, 240)}`);
 }
 
-// ---------------- Flow (the user's own Google account, through the Flow window) ----------------
+// ---------------- Flow (the user's own Google account, in the user's own browser) ----------------
 export interface FlowLike {
-  generate(prompt: string, opts: { imagePath?: string; aspect?: string; signal: AbortSignal }): Promise<string>;
+  generate(prompt: string, opts: { imagePath?: string; aspect?: string; seconds?: number; signal: AbortSignal }): Promise<string>;
   download(url: string, dest: string): Promise<string>;
 }
 export class FlowProvider implements VideoProvider {
   id = "flow" as const;
   constructor(private driver: FlowLike) {}
   async animate(job: AnimateJob): Promise<string> {
-    const url = await this.driver.generate(job.prompt, { imagePath: job.image, aspect: job.aspect, signal: job.signal ?? new AbortController().signal });
+    const url = await this.driver.generate(job.prompt, { imagePath: job.image, aspect: job.aspect, seconds: Math.round(job.seconds), signal: job.signal ?? new AbortController().signal });
     return this.driver.download(url, job.out);
   }
 }
