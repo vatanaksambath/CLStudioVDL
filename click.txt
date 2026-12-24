@@ -29,3 +29,6 @@ start
 ⚡ Done in 956ms
 built dist/
 [ui-dub] Downloading Electron binary...
+[ui-dub] • 50 Test videos … ok
+[ui-dub] • 51 Home -> Dubbing: what is needed; the key for the Khmer voices in Settings (wrong key, right key) … ok
+[ui-dub] • 52 A new video: first the question whose it is … ok
