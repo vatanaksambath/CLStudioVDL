@@ -324,7 +324,7 @@
         <select id="eNewAspect" title="Shape for a new edit"><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option><option value="4:5">4:5</option></select>
         <button id="eImport" class="primary">📥 Import media</button>
         <span class="sep"></span>
-        <button id="eUndo" title="Undo (Ctrl+Z)">↶</button><button id="eRedo" title="Redo (Ctrl+Y)">↷</button>
+        <button id="eUndo" title="Undo (Ctrl+Z)"><i data-icon="undo"></i></button><button id="eRedo" title="Redo (Ctrl+Y)"><i data-icon="redo"></i></button>
         <span class="sep"></span>
         <select id="eQuality" title="Export quality"><option value="draft">Draft (fast)</option><option value="standard" selected>Standard</option><option value="high">High</option></select>
         <select id="eRes" title="Export size"><option value="">Project size</option><option value="2160">4K</option><option value="1080">1080p (16:9) / 1920 (9:16)</option><option value="720">720p</option></select>
@@ -383,7 +383,7 @@
             </div>
             <textarea id="eAsk" rows="3" placeholder="Tell Claude what to do, e.g. &quot;cut the boring parts, add music under it and a title&quot;"></textarea>
             <div class="row"><button id="eSend" class="primary" title="Ctrl+Enter">Send</button><button id="eStop">Stop</button><span class="grow"></span><button id="eNewChat" title="Start a new conversation">New chat</button></div>
-            <p class="muted small">Claude edits this project with your Claude API key. One click on ↶ undoes everything it did in one reply.</p>
+            <p class="muted small">Claude edits this project with your Claude API key. The <b>Undo</b> button takes back everything it did in one reply.</p>
           </div>
           <div id="ep-proj" class="epane">
             <fieldset><legend>Canvas</legend>

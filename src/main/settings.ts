@@ -63,8 +63,11 @@ function write(s: Stored): void {
   fs.writeFileSync(file(), JSON.stringify(s, null, 2));
 }
 
-const enc = (v: string) => safeStorage.isEncryptionAvailable()
-  ? safeStorage.encryptString(v).toString("base64") : "plain:" + Buffer.from(v).toString("base64");
+const enc = (v: string) => {
+  if (safeStorage.isEncryptionAvailable()) return safeStorage.encryptString(v).toString("base64");
+  if (process.platform === "darwin") throw new Error("Your Mac did not open its keychain, so the key was not saved. Save it again, type the password of your Mac and click Always Allow.");          // the user clicked "Deny"
+  return "plain:" + Buffer.from(v).toString("base64");
+};
 const dec = (v?: string) => {
   if (!v) return undefined;
   if (v.startsWith("plain:")) return Buffer.from(v.slice(6), "base64").toString();

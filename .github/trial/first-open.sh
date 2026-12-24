@@ -22,6 +22,7 @@ se 'get {name, name of every button of windows} of (every process whose visible 
 se 'key code 53'; sleep 1
 osascript -e 'quit app "System Settings"'; sleep 1
 # after "Open Anyway" the app is like one without the mark of the browser
+echo "left by the test before:"; ls -la ~/Library/Application\ Support/CLStudioVDL | head -30; rm -rf ~/Library/Application\ Support/CLStudioVDL          # this Mac is thrown away after the test
 xattr -dr com.apple.quarantine /Applications/CLStudioVDL.app; open /Applications/CLStudioVDL.app; sleep 15; pic 5-app
 pgrep -lf "CLStudioVDL" | cut -c1-160 | head; ls -la ~/Library/Application\ Support/ | grep -i clstudio; ls ~/Movies
 se 'tell process "CLStudioVDL" to get name of every menu bar item of menu bar 1'

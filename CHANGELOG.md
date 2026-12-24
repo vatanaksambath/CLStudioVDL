@@ -13,6 +13,7 @@ Read the [User guide](docs/USER_GUIDE.md) to get started.
 
 ### Better
 - **User guide as PDF**: a click on a chapter in the list of contents opens it now, and the PDF has bookmarks.
+- **Video Editor**: the buttons Undo and Redo are easier to see.
 
 ### Download
 - **Windows**: `CLStudioVDL-1.3.0-portable.exe`: one file, no install. Double-click to start. Or `CLStudioVDL-1.3.0-win-x64.zip`: unzip anywhere, then open `CLStudioVDL.exe` (starts faster than the one-file version). Windows 10 or 11, 64-bit. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app is not code-signed yet).

@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26-intel, macos-26, macos-15]
+        os: [macos-26-intel, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -61,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-26-intel]
+        os: [macos-15, macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -89,8 +89,12 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: node scripts/mac-parts.mjs && npm install --no-save playwright@1
-      - run: node scripts/ci-run.mjs --minutes=60 "Click test ${{ matrix.part }}" npm run test:ui -- ${{ matrix.part == 'ui-studio' && 'studio' || matrix.part == 'ui-dub' && 'dub' || 'ui-all' }}
-        env: { UI_MINUTES: "40", UI_KEEP_GOING: "1" }
+      - shell: bash
+        env: { UI_MINUTES: "25", UI_KEEP_GOING: "1" }
+        run: |
+          l="$RUNNER_TEMP/livelog"; mkdir -p "$l"; git -C "$l" init -q; echo start > "$RUNNER_TEMP/click.txt"
+          (while sleep 40; do cp "$RUNNER_TEMP/click.txt" "$l/click.txt"; git -C "$l" add -A; git -C "$l" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Log of the Mac trial"; git -C "$l" push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/mac-trial-log-${{ matrix.part }}; done) > /dev/null 2>&1 &
+          node scripts/ci-run.mjs --minutes=55 "Click test ${{ matrix.part }}" npm run test:ui -- ${{ matrix.part == 'ui-studio' && 'studio' || matrix.part == 'ui-dub' && 'dub' || 'ui-all' }} 2>&1 | tee -a "$RUNNER_TEMP/click.txt"
       - name: Keep the pictures
         if: always()
         run: |

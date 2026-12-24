@@ -106,49 +106,58 @@ jobs:
             release/CLStudioVDL-${{ env.VERSION }}-win-x64.zip
             release/CLStudioVDL-User-Guide.pdf
 
-  mac:   # builds one app for both kinds of Mac and tries it on Intel
+  mac-tests:   # one Mac with Intel (macOS 26), one with an Apple M chip (macOS 15: the M chip Macs with macOS 26 are often all in use)
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    strategy:
+      matrix:
+        os: [macos-26-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node scripts/mac-parts.mjs
+      - name: Tests on a Mac
+        run: node scripts/ci-run.mjs "Tests on ${{ matrix.os }}" npm test
+      - name: The Flow window on a Mac
+        run: node scripts/ci-run.mjs "Flow window on ${{ matrix.os }}" npm run test:e2e
+
+  mac:   # one .dmg for both kinds of Mac
     needs: check
     if: needs.check.outputs.release == 'true'
     runs-on: macos-26-intel
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: node scripts/mac-parts.mjs
-      - name: Tests on a Mac
-        run: node scripts/ci-run.mjs "Tests on a Mac with Intel" npm test
-      - name: Build the .dmg
-        run: node scripts/ci-run.mjs "Mac build" npm run dist:mac
-      - name: The built app starts and makes videos
-        run: |
-          npm install --no-save playwright@1
-          node scripts/ci-run.mjs "Built app on a Mac with Intel" node test/packaged.mjs
+      - run: node scripts/ci-run.mjs "Mac build" npm run dist:mac
       - uses: actions/upload-artifact@v4
         with: { name: files-mac, path: "release/*.dmg", compression-level: 0, if-no-files-found: error }
 
-  mac-m:   # the same file on a Mac with an Apple M chip
-    needs: [check, mac]
-    runs-on: macos-26
+  mac-app:   # nothing is published unless the finished app really works on both kinds of Mac
+    needs: mac
+    strategy:
+      matrix:
+        os: [macos-26-intel, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - run: npm ci
+      - run: npm ci && npm install --no-save playwright@1
       - uses: actions/download-artifact@v4
         with: { name: files-mac, path: release }
-      - run: node scripts/mac-parts.mjs
-      - name: Tests on a Mac
-        run: node scripts/ci-run.mjs "Tests on a Mac with an M chip" npm test
       - name: The built app starts and makes videos
-        run: |
-          npm install --no-save playwright@1
-          node scripts/ci-run.mjs "Built app on a Mac with an M chip" node test/packaged.mjs
+        run: node scripts/ci-run.mjs "Built app on ${{ matrix.os }}" node test/packaged.mjs
 
   publish:
-    needs: [check, windows, mac, mac-m]
+    needs: [check, windows, mac-tests, mac, mac-app]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

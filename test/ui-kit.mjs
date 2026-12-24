@@ -1,5 +1,6 @@
 // Shared by the click-through tests: starts the real app (Playwright + Electron), with a clean home folder and only local servers,
 // and collects everything that must not happen: page errors, error toasts, native dialogs.
+import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -7,7 +8,13 @@ const { _electron } = createRequire(import.meta.url)("playwright");
 
 export async function launch({ tmp, shots, env = {}, args = [], cleanup = () => {} }) {
   let xvfb = null;
-  const all = { ...process.env, HOME: tmp, XDG_CONFIG_HOME: path.join(tmp, ".config"), NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost", ...env };
+  const mac = process.platform === "darwin", home = mac ? {} : { HOME: tmp, XDG_CONFIG_HOME: path.join(tmp, ".config") };
+  if (mac) {          // a Mac keeps its home folder, because the keychain is in it; the app gets its own folders for settings and finished videos
+    const profile = path.join(tmp, "profile"), settings = path.join(profile, "settings.json");
+    if (!fs.existsSync(settings)) { fs.mkdirSync(profile, { recursive: true }); fs.writeFileSync(settings, JSON.stringify({ outputDir: path.join(tmp, "Movies", "CLStudioVDL") })); }
+    args = [`--user-data-dir=${profile}`, ...args];
+  }
+  const all = { ...process.env, ...home, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost", ...env };
   // a Linux computer without a UTF-8 locale cannot keep page settings in a folder with a Khmer name (Windows and normal desktops can)
   if (process.platform === "linux" && !/utf-?8/i.test(all.LC_ALL || all.LANG || "")) all.LC_ALL = all.LANG = "C.UTF-8";
   if (process.platform === "linux" && !process.env.DISPLAY) {

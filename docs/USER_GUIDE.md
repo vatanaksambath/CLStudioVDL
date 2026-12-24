@@ -42,13 +42,20 @@ You also need an internet connection.
 ### Mac
 
 1. Open the `.dmg` file. Drag **CLStudioVDL** into **Applications**.
-2. Open **CLStudioVDL** in the Applications folder. The first time, macOS says **"CLStudioVDL" Not Opened**, because the app is not registered with Apple yet. Click **Done** (not "Move to Trash").
-3. Open **System Settings → Privacy & Security** and scroll down to **Security**. Next to the line about CLStudioVDL click **Open Anyway**. The button stays there for about one hour after step 2.
+
+   ![The window of the .dmg file](screenshots/00g-mac-dmg.png)
+
+2. Open **CLStudioVDL** in the Applications folder. macOS first checks the app; this can take a minute or two. Then it says **"CLStudioVDL" Not Opened**, because the app is not registered with Apple yet. Click **Done** (not "Move to Trash").
+3. Open **System Settings → Privacy & Security** and scroll down to **Security**. Next to *"CLStudioVDL" was blocked to protect your Mac* click **Open Anyway**. The button stays there for about one hour after step 2.
+
+   ![Click Done, then Open Anyway](screenshots/00h-mac-first-opening.png)
+
 4. Click **Open Anyway** again and type the password of your Mac.
 
 You do this only one time for each version. After that the app opens like every other app.
 
-**Where your work is saved**
+### Where your work is saved
+
 - Your settings and encrypted keys: on Windows in `%APPDATA%\CLStudioVDL`, on a Mac in `~/Library/Application Support/CLStudioVDL`. They stay when you update the app.
 - Your projects and videos (the **output folder**): on Windows `Documents\CLStudioVDL`, on a Mac `Movies/CLStudioVDL` (change it in **Settings → Generation → Output folder**). In Music Video, the **Folder** button opens the project's folder.
 
@@ -183,7 +190,7 @@ Choose the quality, color look and lyric style (karaoke, big bold, minimal, lyri
 - Tools: **＋ Text / title**, **Remove silences**, **Auto captions** (Gemini listens and writes timed captions), **Fit music to video**, **Fade between all clips**.
 - **Export MP4**: Draft (fast), Standard or High quality, up to 4K. Long videos are fine. After the export, **Send to Review & Post** puts it in the posting queue.
 
-**Claude in the editor.** Open the **Claude** tab on the right and write what you want in one sentence, for example *"Cut the pauses, add a hook title in the first 3 seconds, warm look, soft fades."* Press **Send** (or `Ctrl + Enter`). Claude looks at your timeline and does the edit. If you do not like it, press undo (↶ or `Ctrl + Z`). (Needs a Claude key.)
+**Claude in the editor.** Open the **Claude** tab on the right and write what you want in one sentence, for example *"Cut the pauses, add a hook title in the first 3 seconds, warm look, soft fades."* Press **Send** (or `Ctrl + Enter`). Claude looks at your timeline and does the edit. If you do not like it, press **Undo** (or `Ctrl + Z`). (Needs a Claude key.)
 
 ![Claude in the editor](screenshots/07-editor-claude-assistant.png)
 
