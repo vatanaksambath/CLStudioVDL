@@ -1,0 +1,68 @@
+start
+
+> clstudiovdl@1.3.0 test:ui
+> npm run build && node scripts/ui-tests.mjs dub
+
+
+> clstudiovdl@1.3.0 build
+> node scripts/build.mjs
+
+
+  dist/preload.js      15.8kb
+  dist/preload.js.map  35.8kb
+
+⚡ Done in 29ms
+
+  dist/speech.js      26.1kb
+  dist/speech.js.map  77.4kb
+
+⚡ Done in 143ms
+
+  dist/renderer/renderer.js      411.1kb
+  dist/renderer/renderer.js.map  957.8kb
+
+⚡ Done in 822ms
+
+  dist/main.js      3.4mb ⚠️
+  dist/main.js.map  9.7mb
+
+⚡ Done in 956ms
+built dist/
+[ui-dub] Downloading Electron binary...
+[ui-dub] • 50 Test videos … ok
+[ui-dub] • 51 Home -> Dubbing: what is needed; the key for the Khmer voices in Settings (wrong key, right key) … ok
+[ui-dub] • 52 A new video: first the question whose it is … ok
+[ui-dub] • 53 Listen: choose a model, Stop, listen again; then it translates and makes the voices by itself … ok
+[ui-dub] • 54 A voice that is too long: one click makes the text shorter, and only this voice is made again … ok
+[ui-dub] • 55 The player: new voices, original sound, subtitles, keys … ok
+[ui-dub] • 56 Characters: name, voice, style, pitch, speed, effect, colour; hear it; add one, give it lines, delete it … ok
+[ui-dub] • 57 Lines: write, Enter, Ctrl+Enter, times, add, cut, join, delete, undo and redo … ok
+[ui-dub] • 58 Search, filter, several lines at once … ok
+[ui-dub] • 59 Own voice: record with the microphone, use a sound file, take the AI voice again … ok
+[ui-dub] • 60 Subtitles, sound, colours and logo; every change is seen at once and can be undone … ok
+[ui-dub] • 61 Export: progress, Stop, then the finished video with subtitles files; it looks like the preview … [4.6 s: 5.4, 0.0 %] [11.04 s: 5.5, 0.0 %] [23.04 s: 5.4, 0.0 %] ok
+[ui-dub] • 62 On to Review & Post (nothing is posted) and to the Video Editor … ok
+[ui-dub] In-app questions answered OK: Delete “Narrator”? | Replace your own recording?
+[ui-dub] • 63 After the start everything is still there; the old language comes back with Undo … ok
+[ui-dub] In-app questions answered OK: Dub into Vietnamese?
+[ui-dub] Dubbing test, part 1 passed. Screenshots in /Users/runner/work/CLStudioVDL/CLStudioVDL/docs/screenshots
+[ui-dub] passed (177 s)
+[ui-dub-more] • 70 Test videos and subtitles files … ok
+[ui-dub-more] • 71 Without any key: the page says what is free and what needs a key … ok
+[ui-dub-more] • 72 Listening is free; translating says what to do without a key … ok
+[ui-dub-more] • 73 Save the lines as SRT, translate them somewhere else, import them again … ok
+[ui-dub-more] • 74 Free voices of the app: first the question with the rules, Cancel, Stop, then they speak … ok
+[ui-dub-more] • 75 Export with nothing in the picture: the picture is taken over as it is … ok
+[ui-dub-more] • 76 A video with a finished SRT file; the music without the old voices; who speaks … ok
+[ui-dub-more] • 77 The work goes on while the user does something else … ok
+[ui-dub-more] • 78 A portrait video without sound: lines by hand … ok
+[ui-dub-more] • 79 A Khmer video: the app asks for the model that knows Khmer … ok
+[ui-dub-more] • 80 The video was moved: find it again … ok
+[ui-dub-more] • 81 The speech engine breaks down: a clear message, and the next try works. Models can be deleted … ok
+[ui-dub-more] • 82 The window in Khmer: no English words are left … ok
+[ui-dub-more] • 83 Small windows and the light theme, in both languages … ok
+[ui-dub-more] • 84 Delete projects: the videos of the user stay … ok
+[ui-dub-more] In-app questions answered OK: Get the free voices? | Get the free voices? | Get the free voices? | This video is in Khmer | បកប្រែប្រយោគទាំងអស់ម្តងទៀតឬ? | Delete “moved”? | Delete “silent portrait”? | Delete “Zara builds the roof”? | Delete “Zara builds the roof”?
+[ui-dub-more] Dubbing test, part 2 passed. Screenshots in /Users/runner/work/CLStudioVDL/CLStudioVDL/docs/screenshots
+[ui-dub-more] passed (94 s)
+UI tests passed: ui-dub, ui-dub-more. Screenshots in docs/screenshots
