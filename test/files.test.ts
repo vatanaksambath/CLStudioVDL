@@ -15,12 +15,14 @@ import { burnDual } from "../src/main/grow/subtitles.ts";
 import { renderCompilation } from "../src/main/grow/compile.ts";
 import { cutShort } from "../src/main/grow/shorts.ts";
 import { bestFrames } from "../src/main/grow/thumbs.ts";
+import { makeVideo, mixSound } from "../src/main/dub/mix.ts";
 import { decodeAudio, ffmpegPath, mediaDuration } from "../src/main/music/ffmpeg.ts";
 import { renderMusicVideo } from "../src/main/music/render.ts";
 import { inspect } from "../src/main/studio/analyze.ts";
 import { hear } from "../src/main/studio/localize.ts";
 import { places } from "../src/main/studio/captions.ts";
 import { viewGraph } from "../src/main/studio/render.ts";
+import { DEFAULT_LOOK, DEFAULT_SOUND, DEFAULT_SUBS, type DubProject } from "../src/shared/dub.ts";
 import type { Clip, EditProject } from "../src/shared/editor.ts";
 import { DEFAULT_RENDER, type Scene } from "../src/shared/music.ts";
 import type { Settings } from "../src/shared/types.ts";
@@ -52,6 +54,14 @@ async function exportOne(file: string, clip: Partial<Clip> = {}, o: { aspect?: E
   await renderEdit({ project: p, out, fontsDir: fonts, opts: { quality: "draft", height: o.height ?? 360 } });
   return out;
 }
+/** Export of a dubbing project without lines: only the old sound. `again` = the picture is made new, not copied. */
+async function dubOne(file: string, again = false): Promise<{ out: string; copied: boolean }> {
+  const m = await probe(file), work = f(`dub${++made}`), out = f(`dub${made}.mp4`); fs.mkdirSync(work);
+  const p: DubProject = { id: "d", name: "Dub", dir: work, createdAt: 0, updatedAt: 0, video: file, media: { duration: m.duration, width: m.width, height: m.height, fps: m.fps, hasAudio: m.hasAudio }, rights: { kind: "own", note: "", at: 1 }, source: "en", target: "km",
+    lines: [], characters: [], sound: { ...DEFAULT_SOUND, mode: "quiet" }, subs: { ...DEFAULT_SUBS }, logo: null, look: { ...DEFAULT_LOOK, ...(again ? { fadeOut: 0.02 } : {}) } };
+  const job = { project: p, voices: [], music: null, work, out, fontsDir: fonts, options: { size: "original" as const, subsFiles: false } };
+  await mixSound(job); return { out, copied: (await makeVideo(job)).copied };
+}
 const quiet = async (file: string) => (await detectSilence(file, 0.3, -40)).map(q => [q.start, q.end]);
 const near = (got: number[][], from: number, to: number, what: string) => assert.ok(got.some(q => Math.abs(q[0] - from) <= 0.1 && Math.abs(q[1] - to) <= 0.1), `${what}: ${JSON.stringify(got)}`);
 const music = async (p: EditProject, out: string) => { await mixdownAudio(p, out); return quiet(out); };
@@ -69,12 +79,18 @@ test("phone videos, wide pixels, HDR, recordings without a length: right shape, 
   assert.deepEqual([phone.width, phone.height], [360, 640], "a phone video that lies on its side is a portrait video");
   const up = await exportOne(f("phone.mp4"), {}, { aspect: "9:16" });
   assert.deepEqual([colour(up, 1, 50, 20), colour(up, 1, 50, 80), colour(up, 1, 4, 50)], ["blue", "red", "green"]);
+  for (const again of [false, true]) {
+    const d = await dubOne(f("phone.mp4"), again), m = await probe(d.out); assert.equal(d.copied, !again); assert.deepEqual([m.width, m.height], [360, 640], "Dubbing");
+    assert.deepEqual([colour(d.out, 1, 50, 20), colour(d.out, 1, 50, 80), colour(d.out, 1, 4, 50)], ["blue", "red", "green"], "Dubbing");
+  }
 
   ff(...pattern(640, 720, 3), ...beep(3), "-vf", "setsar=2", ...x264, ...aac, f("wide.mp4"));
   const wide = await probe(f("wide.mp4"));
   assert.deepEqual([wide.width, wide.height], [1280, 720], "the size that people see");
   const w = await exportOne(f("wide.mp4"));
   assert.deepEqual([colour(w, 1, 3, 60), colour(w, 1, 97, 60)], ["red", "blue"], "fills the screen, not squeezed");
+  const wd = await dubOne(f("wide.mp4")), wf = await facts(wd.out);
+  assert.deepEqual([wd.copied, wf.width, wf.height, wf.pixel, colour(wd.out, 1, 3, 60), colour(wd.out, 1, 97, 60)], [false, 1280, 720, 1, "red", "blue"], "Dubbing makes normal pixels");
   const raw = await inspect(f("wide.mp4"));
   assert.deepEqual([raw.width, raw.height, raw.sar, raw.orientation], [640, 720, 2, "landscape"], "Repurpose cuts in the pixels of the file");
 
@@ -83,6 +99,10 @@ test("phone videos, wide pixels, HDR, recordings without a length: right shape, 
   assert.ok((await facts(f("hdr.mp4"))).hdr);
   for (const [fit, aspect] of [["fill", "16:9"], ["fit-blur", "9:16"]] as const) assert.equal((await facts(await exportOne(f("hdr.mp4"), { fit }, { aspect }))).hdr, false);
   for (const width of [320, 341]) assert.ok(fs.statSync(await thumbnail(await probe(f("hdr.mp4")), 0.5, f("hdr.jpg"), width)).size > 500, "small preview picture");
+  const hd = await dubOne(f("hdr.mp4")), hf = await facts(hd.out);
+  assert.deepEqual([hd.copied, hf.codec, hf.hdr, hf.usual, hf.width, hf.height, hf.sound], [false, "h264", false, true, 854, 480, true], "Dubbing makes a video that every phone plays");
+  ff(...pattern(640, 360), "-pix_fmt", "yuv422p10le", "-c:v", "libx264", "-preset", "ultrafast", f("camera 10 bit.mp4"));
+  const deep = await dubOne(f("camera 10 bit.mp4")); assert.deepEqual([deep.copied, (await facts(deep.out)).usual], [false, true], "10 bit video of a camera");
 
   // a browser that records does not write how long the video is
   fs.writeFileSync(f("live.webm"), execFileSync(F, ["-v", "error", ...pattern(640, 360), ...beep(2), "-c:v", "libvpx", "-deadline", "realtime", "-cpu-used", "8", "-c:a", "libopus", "-f", "webm", "-live", "1", "-"], { maxBuffer: 1e8 }));
@@ -90,6 +110,7 @@ test("phone videos, wide pixels, HDR, recordings without a length: right shape, 
   const live = await probe(f("live.webm"));
   assert.ok(live.kind === "video" && Math.abs(live.duration - 2) < 0.1, `${live.duration}`);
   assert.ok((await bestFrames(f("live.webm"), 2, f("frames"))).length >= 1);
+  assert.ok(Math.abs((await facts((await dubOne(f("live.webm"))).out)).seconds - 2) < 0.1, "Dubbing");
 });
 
 test("pictures: GIF, WebP, AVIF, BMP, JFIF, phone photos, strange names", { timeout: 180_000 }, async () => {
@@ -141,6 +162,7 @@ test("colours: a picture looks the same in every tool", { timeout: 120_000 }, as
   same(await exportOne(clip), "that video, exported again");
   ff("-loop", "1", "-t", "1", "-i", f("bars.png"), "-vf", "scale=640:360:out_color_matrix=bt601:out_range=tv,setparams=colorspace=smpte170m:color_primaries=smpte170m:color_trc=smpte170m", ...x264, "-crf", "8", f("old.mp4"));
   same(await exportOne(f("old.mp4")), "old small video");
+  for (const x of [clip, f("old.mp4")]) same((await dubOne(x, true)).out, "dubbed video");
   same(await thumbnail(await probe(clip), 0.5, f("bars.jpg")), "small picture of a video");
   // music video: a picture (slow zoom, so only the bars in the middle), then a clip
   ff(...beep(4), f("song.wav"));
@@ -158,6 +180,7 @@ test("colours: a picture looks the same in every tool", { timeout: 120_000 }, as
 test("sound that starts late or has a hole stays in its place", { timeout: 180_000 }, async () => {
   near(await quiet(await exportOne(late)), 0, 1.5, "editor");
   near(await quiet(await exportOne(late, { speed: 2 })), 0, 0.75, "editor, twice as fast");
+  for (const again of [false, true]) near(await quiet((await dubOne(late, again)).out), 0, 1.5, "Dubbing");
   near(await quiet(await exportOne(late, { reverse: true })), 2.5, 4, "editor, backwards");
   const p = project(), m = await probe(late); p.media.push(m); T.addClip(p, m.id);
   near(await music(p, f("for-captions.mp3")), 0, 1.5, "sound for captions");
@@ -184,6 +207,7 @@ test("a second sound track (iPhone 16, screen recorders): every tool listens to 
     assert.deepEqual([m.kind, m.hasAudio, m.width, m.height], ["video", true, 360, 640], name);
     near(await quiet(file), 0, 1.5, `${name}: quiet parts`);
     near(await quiet(await exportOne(file, {}, { aspect: "9:16" })), 0, 1.5, `${name}: export`);
+    near(await quiet((await dubOne(file)).out), 0, 1.5, `${name}: Dubbing`);
     near(await music(p, f("two.mp3")), 0, 1.5, `${name}: sound for captions`);
     near((await heardIn(file)).heard, 0, 1.5, `${name}: captions in Repurpose`);
     assert.ok(Math.abs((await decodeAudio(file, 8000)).findIndex(v => Math.abs(v) > 0.02) / 8000 - 1.5) < 0.1, `${name}: beat finder`);
@@ -218,6 +242,7 @@ test("old camera and TV recordings (interlaced): no stripes on things that move"
   assert.ok(stripes(await thumbnail(await probe(f("camera.mp4")), 1, f("camera.jpg"), W), 0) < 50, "small picture");
   const out = await exportOne(f("camera.mp4"), {}, { height: H });
   for (const t of [0.5, 1, 1.7]) assert.ok(stripes(out, t) < 50, `export at ${t} s: ${stripes(out, t)}`);
+  const dubbed = (await dubOne(f("camera.mp4"))).out; for (const t of [0.5, 1, 1.7]) assert.ok(stripes(dubbed, t) < 50, `Dubbing at ${t} s: ${stripes(dubbed, t)}`);
   const info = await inspect(f("camera.mp4")), look = { layout: "center" as const, keys: [{ t: 0, v: 0.5 }], zoom: null, look: null, focus: null };
   const graph = viewGraph(info, look, places("center", { top: 0, bottom: 0, left: 0, right: 0 }, 4 / 3), 25, 0);
   assert.match(graph, /^\[0:v\]bwdif=/, "Repurpose too");

@@ -1,8 +1,10 @@
 // Checks the PACKAGED app, the thing people download: it starts, opens the setup guide, finds its own fonts and ffmpeg,
 // and makes a real video, thumbnails, a compilation and two 9:16 clips (Repurpose) in a folder with a difficult name.
-// Run after `npm run dist:win`:  node test/packaged.mjs
-//   Windows: runs release/win-unpacked/CLStudioVDL.exe
-//   Linux:   runs the same app.asar in the local Electron, with the Linux ffmpeg put next to it (needs a display: xvfb-run -a)
+// Then Dubbing with the REAL speech engine: it gets the models from the internet (415 MB), speaks English with two free voices,
+// hears its own video, dubs it into French, and hears the result again.
+// Run after `npm run dist:win`:  node test/packaged.mjs          (SPEECH=0: without the real models)
+//   Windows: runs a copy of release/win-unpacked
+//   Linux:   runs the same app.asar in the local Electron, with the Linux ffmpeg and speech engine put next to it (needs a display: xvfb-run -a)
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -16,22 +18,25 @@ const { version } = require("../package.json");
 const win = process.platform === "win32";
 const built = path.resolve("release/win-unpacked");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "clstudio Zara's វីដេអូ-"));   // space, apostrophe, Khmer letters
-let resources = path.join(built, "resources"), executablePath = path.join(built, "CLStudioVDL.exe"), args = [];
+const here = path.join(tmp, "app"), resources = path.join(here, "resources"), modules = path.join(resources, "app.asar.unpacked", "node_modules");
+let executablePath = path.join(here, "CLStudioVDL.exe"), args = [];
 const env = { ...process.env, FAS_UPDATE_URL: "" };
 for (const k of ["FAS_FFMPEG", "ELECTRON_RUN_AS_NODE"]) delete env[k];
-const ffmpegIn = r => path.join(r, "app.asar.unpacked", "node_modules", "ffmpeg-static", win ? "ffmpeg.exe" : "ffmpeg");
+const ff = path.join(modules, "ffmpeg-static", win ? "ffmpeg.exe" : "ffmpeg");
+fs.cpSync(win ? built : path.join(built, "resources"), win ? here : resources, { recursive: true });
+const engines = fs.readdirSync(modules).filter(n => /^sherpa-onnx/.test(n));          // what is really in the package
 if (!win) {
-  resources = path.join(tmp, "resources");
-  fs.cpSync(path.join(built, "resources"), resources, { recursive: true });
-  fs.copyFileSync("node_modules/ffmpeg-static/ffmpeg", ffmpegIn(resources));
+  fs.copyFileSync("node_modules/ffmpeg-static/ffmpeg", ff);
+  fs.cpSync("node_modules/sherpa-onnx-linux-x64", path.join(modules, "sherpa-onnx-linux-x64"), { recursive: true });
   executablePath = require("electron"); args = [path.join(resources, "app.asar"), "--no-sandbox"];
   Object.assign(env, { HOME: tmp, XDG_CONFIG_HOME: path.join(tmp, ".config") });
 }
+args.push(`--user-data-dir=${path.join(tmp, "app data ទិន្នន័យ")}`);          // settings and models, like in "C:\\Users\\សុខា"
 
 let app;
-const step = async (name, fn) => { process.stdout.write(`• ${name} … `); await fn(); console.log("ok"); };
+const step = async (name, fn) => { const t = Date.now(); process.stdout.write(`• ${name} … `); await fn(); console.log(`ok (${((Date.now() - t) / 1000).toFixed(1)} s)`); };
 try {
-  const ff = ffmpegIn(resources);
+  await step("only the speech engine for Windows is in the package", () => assert.deepEqual(engines.sort(), ["sherpa-onnx-node", "sherpa-onnx-win-x64"]));
   const run = (...a) => execFileSync(ff, ["-v", "error", "-y", ...a]);
   const clip = path.join(tmp, "black clip.mp4");
   await step("its own ffmpeg runs", () => {
@@ -124,11 +129,52 @@ try {
     }
     assert.ok(r.zip?.clips === 2 && fs.statSync(r.zip.file).size > 100_000, "ZIP: " + JSON.stringify(r.zip));
   });
+  if (process.env.SPEECH !== "0") {
+    const TALK = ["Good morning. The rain has stopped, so we can finish the roof today.", "That is great news. I will cut the long bamboo near the river.", "Please be careful. The stones are very wet and slippery."];
+    const words = t => t.toLowerCase().match(/[a-zà-ÿ]{3,}/g) ?? [], film = path.join(tmp, "Zara's film.mp4");
+    const hear = file => page.evaluate(async file => {
+      const d = window.api.dub, id = (await d.create(file, { kind: "own", note: "" })).id, r = await d.listen(id, { with: "base", language: "", speakers: 2 }), p = await d.get(id);
+      return { id, language: r.language, notes: r.notes, lines: p.lines.map(l => ({ id: l.id, start: l.start, end: l.end, text: l.text })), people: p.characters.map(c => c.gender) };
+    }, file);
+    await step("Dubbing: gets the real models and checks them", async () => {
+      const ready = await page.evaluate(async () => { for (const m of ["voices", "base", "speakers", "music"]) await window.api.dub.getModel(m); return (await window.api.dub.state()).models.filter(m => m.ready).map(m => m.id); });
+      assert.deepEqual(ready.sort(), ["base", "music", "speakers", "voices"]);
+    });
+    let english;
+    await step("Dubbing: two free voices speak English", async () => {
+      run("-f", "lavfi", "-i", "color=0x204030:s=640x360:r=25:d=18", "-f", "lavfi", "-i", "aevalsrc='0.03*sin(2*PI*220*t)+0.03*sin(2*PI*277*t)+0.03*sin(2*PI*330*t)':d=18:s=48000", "-shortest", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", film);
+      english = await page.evaluate(async ({ file, talk }) => {
+        const d = window.api.dub, id = (await d.create(file, { kind: "own", note: "" })).id;
+        await d.patch(id, { source: "en", target: "en", sound: { mode: "quiet" }, subs: { on: false } });
+        const who = []; for (const gender of ["female", "male"]) who.push((await d.addCharacter(id, { name: gender, gender })).characters.at(-1).id);
+        for (const [i, text] of talk.entries()) { const { line } = await d.addLine(id, 0.4 + i * 5.9); await d.line(id, line, { end: 5.9 + i * 5.9, text, speaker: who[i % 2] }); }
+        return { made: await d.makeVoices(id), ...await d.exportVideo(id, { size: "original", subsFiles: false }) };
+      }, { file: film, talk: TALK });
+      assert.deepEqual(english.made, { made: 3, failed: 0 }); assert.ok(english.file.startsWith(out) && fs.statSync(english.file).size > 100_000, english.file);
+    });
+    let first;
+    await step("Dubbing: hears every word of it, the language and the two people", async () => {
+      first = await hear(english.file); const got = new Set(first.lines.flatMap(l => words(l.text))), all = TALK.flatMap(words), miss = all.filter(w => !got.has(w));
+      assert.equal(first.language, "en"); assert.ok(miss.length <= all.length * 0.15, `not heard: ${miss.join(", ")} in ${JSON.stringify(first.lines)}`); assert.deepEqual([...first.people].sort(), ["female", "male"]);
+    });
+    await step("Dubbing: takes the old voices out, speaks French, and the finished video has only the new voices", async () => {
+      const FR = [[/morning/i, "Bonjour à tous."], [/rain|roof/i, "La pluie est finie, on peut faire le toit."], [/news/i, "C'est une bonne nouvelle."], [/bamboo|river/i, "Je coupe le bambou près de la rivière."], [/careful/i, "Fais attention."], [/./, "Les pierres sont très mouillées."]];
+      const text = Object.fromEntries(first.lines.map(l => [l.id, FR.filter(([find]) => find.test(l.text)).slice(0, 2).map(x => x[1]).join(" ")]));
+      const french = await page.evaluate(async ({ id, text }) => {
+        const d = window.api.dub; await d.patch(id, { target: "fr" });
+        for (const [line, translation] of Object.entries(text)) await d.line(id, line, { translation });
+        return { made: await d.makeVoices(id), ...await d.exportVideo(id, { size: "original", subsFiles: true }) };
+      }, { id: first.id, text });
+      assert.deepEqual(french.made, { made: first.lines.length, failed: 0 }); assert.equal(french.subs.length, 4, JSON.stringify(french));
+      const second = await hear(french.file), all = second.lines.map(l => l.text).join(" ").toLowerCase(), found = ["pluie", "toit", "nouvelle", "bambou", "rivière", "attention"].filter(w => all.includes(w));
+      assert.equal(second.language, "fr", all); assert.ok(found.length >= 4, `French words: ${found.join(", ")} in: ${all}`); assert.ok(!/bamboo|river\b|stopped|morning|careful/.test(all), `an old voice is still there: ${all}`);
+    });
+  }
   assert.deepEqual(errors, []);
   console.log(`Packaged app ${version} works on ${process.platform}.`);
 } catch (e) {
   console.log("FAILED"); console.error(e); process.exitCode = 1;
 } finally {
   await app?.close().catch(() => {});
-  fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+  try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 8, retryDelay: 500 }); } catch (e) { console.log(`(The test folder could not be deleted: ${e.code})`); }
 }

@@ -106,11 +106,11 @@ export function outSize(m: { width: number; height: number }, size: DubExportOpt
   const small = Math.min(m.width, m.height) || 1, k = Math.min(size === "original" ? 2160 : size, small) / small;
   return { W: even(m.width * k), H: even(m.height * k) };
 }
-/** Can the picture be copied as it is? */
+/** Can the picture be copied as it is? Only when every phone and website can play it. */
 export async function canCopy(p: DubProject, size: DubExportOptions["size"]): Promise<boolean> {
   if (!samePicture(p)) return false;
   const f = await facts(p.video);
-  return f.codec === "h264" && !f.hdr && !f.fields && /mov|mp4|matroska|flv|mpegts/.test(f.format) && (size === "original" || Math.min(p.media.width, p.media.height) <= size);
+  return f.codec === "h264" && f.usual && f.pixel === 1 && !f.hdr && !f.fields && /mov|mp4|matroska|flv|mpegts/.test(f.format) && (size === "original" || Math.min(p.media.width, p.media.height) <= size);
 }
 
 export async function makeVideo(j: MixJob): Promise<{ file: string; copied: boolean; size: OutSize }> {

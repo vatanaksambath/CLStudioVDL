@@ -20,6 +20,7 @@ export interface Facts {
   hdr: boolean;                       // iPhone and other HDR recordings: colours are converted for normal screens
   sd: boolean;                        // colours in the old standard (small TV videos)
   clear: boolean;                     // can have see-through parts
+  usual: boolean;                     // the usual way to save colours (8 bit, 4:2:0): phones and websites play nothing else
 }
 /** ffmpeg reads "%03d" or "{1}" in the name of a picture as a list of pictures; this says that it is only a name. */
 const plainName = (file: string) => (IMG.test(file) && !/\.(gif|avif)$/i.test(file) && /[%*?{]/.test(file) ? ["-f", "image2", "-pattern_type", "none"] : []);
@@ -48,7 +49,7 @@ async function readFacts(file: string): Promise<Facts> {
     codec: /Video: (\w+)/.exec(line)?.[1] ?? "", soundCodec, fields: /\b(top|bottom) (coded )?first\b/.test(line),
     fps: Math.round(Number((/([\d.]+) fps/.exec(line) ?? /([\d.]+) tbr/.exec(line) ?? [])[1] ?? 30) * 100) / 100 || 30,
     hdr: /arib-std-b67|smpte2084/.test(line), sd: /smpte170m|bt470bg/.test(line) || (!/bt709|bt2020/.test(line) && Math.min(width, height) < 700),
-    clear: /\b(rgba|bgra|argb|abgr|gbrap|ya8|ya16|pal8|yuva)/.test(line),
+    clear: /\b(rgba|bgra|argb|abgr|gbrap|ya8|ya16|pal8|yuva)/.test(line), usual: /\byuvj?420p\b/.test(line),
   };
 }
 
