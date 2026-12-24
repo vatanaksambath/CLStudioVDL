@@ -10,10 +10,12 @@ reach() { for i in $(seq 1 45); do curl -s -m 1 "http://127.0.0.1:$1/json/versio
   log show --last 1m --style compact --predicate 'process == "CoreServicesUIAgent" OR process == "syspolicyd"' 2>/dev/null | grep -i "chrome\|quarantine\|prompt\|gatekeeper" | tail -5 | cut -c1-240 > $T/log; lines < $T/log; return 1; }
 say "$(sw_vers -productVersion) $(uname -m) $("$BIN" --version 2>&1 | tail -1)"
 say "quarantine: $(xattr -p com.apple.quarantine "$APP" 2>&1 | head -1)"
-/usr/bin/open -n -a "$APP" --args $(args a 9341); say "open gave $?"; reach 9341 "1 open, as the app does it"
+(/usr/bin/open -n -a "$APP" --args $(args a 9341); echo "ended with $?" > $T/open) & 
+reach 9341 "1 open, as the app does it"
+say "the command open: $(cat $T/open 2>/dev/null || echo "still waits")"
 "$BIN" $(args b 9342) > /dev/null 2>&1 & reach 9342 "2 the program itself"
 xattr -dr com.apple.quarantine "$APP" 2>/dev/null || sudo xattr -dr com.apple.quarantine "$APP"; say "quarantine now: $(xattr -p com.apple.quarantine "$APP" 2>&1 | head -1 | cut -c1-80)"
-/usr/bin/open -n -a "$APP" --args $(args c 9343); reach 9343 "3 open, after the first question is answered"
+/usr/bin/open -n -a "$APP" --args $(args c 9343) & reach 9343 "3 open, after the first question is answered"
 pkill -x "Google Chrome"; sleep 3
 echo "::notice title=Chrome on $1::$OUT"
 exit 0
