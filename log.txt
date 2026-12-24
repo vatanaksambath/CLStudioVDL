@@ -1,0 +1,15 @@
+8 s: answer 000
+20 s: answer 000
+pid 1339
+Sampling process 1339 for 2 seconds with 1 millisecond of run time between samples
+Sampling completed, processing symbols...
+Sample analysis of process 1339 written to file /var/folders/sc/k_jj0cw97xl3c58x9snpn7480000gn/T/tmp.WhxRKr6M2D/sample.txt
+second start, after 5 more s: answer 200
+second start, after 5 more s: answer 200
+second start, after 10 more s: answer 200
+second start, after 10 more s: answer 200
+  162   03:04 /System/Library/PrivateFrameworks/TCC.framework/Support/tccd system
+  389   02:50 /System/Library/Frameworks/LocalAuthentication.framework/Support/coreauthd
+  401   02:49 /System/Library/CoreServices/CoreServicesUIAgent.app/Contents/MacOS/CoreServicesUIAgent
+  409   02:49 /System/Library/PrivateFrameworks/TCC.framework/Support/tccd
+  524   02:43 /System/Library/Frameworks/LocalAuthentication.framework/Support/coreauthd
