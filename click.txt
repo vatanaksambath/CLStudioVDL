@@ -31,3 +31,5 @@ built dist/
 [ui-studio] Downloading Electron binary...
 [ui-studio] • 20 Test videos and preview pictures … ok
 [ui-studio] • 21 Home -> Repurpose; Sources: wrong key, right key, my accounts, my licensed library … ok
+[ui-studio] • 22 Find: trending, filters, hot topics, words, links … ok
+[ui-studio] • 23 Own video: one question, then Make clips with a live preview … ok
