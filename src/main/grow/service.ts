@@ -3,7 +3,7 @@
 // Nothing here posts anything: videos only go to Review, and Review posts only after the user approves each one.
 import fs from "node:fs";
 import path from "node:path";
-import type { BrandKit, CalendarItem, CheckItem, CompilationItem, Platform, PostPack, ReleaseMeta, SafetyReport, ShortMoment, StatsSnapshot, TrendItem, VideoIdea } from "../../shared/grow";
+import type { BrandKit, CalendarItem, CheckItem, CompilationItem, Platform, PostPack, ReleaseMeta, RepurposeUse, SafetyReport, ShortMoment, StatsSnapshot, TrendItem, VideoIdea } from "../../shared/grow";
 import type { MusicProject, PostItem } from "../../shared/music";
 import { projectFormats } from "../../shared/music";
 import type { SecretName, Settings } from "../../shared/types";
@@ -40,7 +40,9 @@ export interface GrowDeps {
   youtubeBase?: string; trendsUrl?: string; graphBase?: string;
   aiJson?: AiJson;                          // tests
   /** Rights, credit, AI label and own value of a Repurpose clip (null = the post is not from there). */
-  clipChecks?(project: string): CheckItem[] | null;
+  clipChecks?(project: string, video: string): CheckItem[] | null;
+  /** Which of these files come from Repurpose, and may they still be used? */
+  repurposed?(files: string[]): RepurposeUse[];
 }
 
 /** What a post-kit tool works on: a music project's video (main or second shape) or any video file. */
@@ -289,7 +291,7 @@ export class GrowService {
     const r = await this.resolve(src).catch(() => undefined);
     const caption = r?.project ? this.d.music.caption(r.project) : title;
     const aspect = m.width > m.height ? "16:9" : m.width === m.height ? "1:1" : "9:16";
-    return this.d.music.queueFile(file, title, caption, aspect, m.duration, src.kind === "music" ? src.id : "grow", "short");
+    return this.d.music.queueFile(file, title, caption, aspect, m.duration, src.kind === "music" ? src.id : "grow", "short", src.kind === "file" ? src.file : undefined);
   }
 
   // ------------------------------------------------------------ 5. compilations
@@ -470,20 +472,21 @@ export class GrowService {
     const s = this.d.settings();
     let project: MusicProject | undefined;
     try { project = this.d.music.get(item.project); } catch { /* not a music project */ }
-    let outsideShare = 0, outsideFiles: string[] = [];
-    if (item.kind === "edit" && this.d.editor) {
+    // what an edit or a Short is made of: file → part of the video (0..1)
+    const parts = new Map<string, number>(), out = path.resolve(s.outputDir) + path.sep;
+    if (item.kind === "edit" && item.source) parts.set(path.resolve(item.source), 1);
+    else if (item.kind === "edit" && item.from !== "repurpose" && this.d.editor) {
       try {
-        const e = this.d.editor.get(item.project), out = path.resolve(s.outputDir);
-        const outside = new Set(e.media.filter(m => m.kind !== "audio" && !path.resolve(m.path).startsWith(out) && !this.prints.isMade(m.path)).map(m => m.id));
-        const total = Math.max(0.1, timelineDuration(e));
-        outsideShare = Math.min(1, e.clips.filter(c => outside.has(c.mediaId)).reduce((a, c) => a + (c.out - c.in) / (c.speed || 1), 0) / total);
-        outsideFiles = e.media.filter(m => outside.has(m.id)).map(m => m.path);
+        const e = this.d.editor.get(item.project), total = Math.max(0.1, timelineDuration(e));
+        for (const c of e.clips) { const m = e.media.find(x => x.id === c.mediaId); if (m) { const f = path.resolve(m.path); parts.set(f, (parts.get(f) ?? 0) + (c.out - c.in) / (c.speed || 1) / total); } }
       } catch { /* editor project removed */ }
     }
+    const repurposed = parts.size ? this.d.repurposed?.([...parts.keys()]) ?? [] : [], known = new Set(repurposed.map(u => u.file));
+    const outsideFiles = [...parts.keys()].filter(f => !known.has(f) && !f.startsWith(out) && !this.prints.isMade(f)), share = (files: string[]) => Math.min(1, files.reduce((a, f) => a + (parts.get(f) ?? 0), 0));
     const [m, hashes] = await Promise.all([probe(item.video).catch(() => undefined), frameHashes(item.video).catch(() => [])]);
     const rep = checkPost(item, { discloseAi: s.facebook.discloseAi, license: project?.license, isMusic: !!project, hashes,
-      posted: this.prints.all().filter(x => x.kind === "posted"), outsideShare, outsideFiles, width: m?.width ?? 0, height: m?.height ?? 0, duration: m?.duration ?? item.duration ?? 0 });
-    const own = item.from === "repurpose" ? this.d.clipChecks?.(item.project) : null;      // Repurpose knows more about its clips than the general check
+      posted: this.prints.all().filter(x => x.kind === "posted"), outsideShare: share(outsideFiles), outsideFiles, repurposed, othersShare: share(repurposed.filter(u => !u.own).map(u => u.file)), width: m?.width ?? 0, height: m?.height ?? 0, duration: m?.duration ?? item.duration ?? 0 });
+    const own = item.from === "repurpose" ? this.d.clipChecks?.(item.project, item.video) : null;      // Repurpose knows more about its clips than the general check
     if (own) { rep.items = [...own, ...rep.items.filter(i => !["disclose", "license", "original"].includes(i.id))]; rep.ok = !rep.items.some(i => i.level === "fail"); }
     const file = path.join(this.d.dataDir, "safety.json");
     let all: Record<string, SafetyReport> = {};

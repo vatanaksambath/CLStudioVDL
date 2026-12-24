@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import type { CheckItem, SafetyReport, SongLicense } from "../../shared/grow";
+import type { CheckItem, RepurposeUse, SafetyReport, SongLicense } from "../../shared/grow";
 import type { PostItem } from "../../shared/music";
 import { ffmpegPath, mediaDuration } from "../music/ffmpeg";
 
@@ -78,12 +78,22 @@ export interface CheckContext {
   posted: Fingerprint[];                     // videos already posted
   outsideShare: number;                      // 0..1 of the edit's length that uses clips not made in the app
   outsideFiles: string[];
+  repurposed?: RepurposeUse[];               // videos from Repurpose in this edit or Short
+  othersShare?: number;                      // 0..1 of the length that comes from those that are not the user's own
   width: number; height: number; duration: number;
 }
 
 export function checkPost(item: PostItem, c: CheckContext): SafetyReport {
   const items: CheckItem[] = [];
   const caption = `${item.title}\n${item.caption}`;
+  const used = c.repurposed ?? [], others = used.filter(u => !u.own), from = [...new Set(others.map(u => `"${u.title}"`))].slice(0, 2).join(", ");
+  if (used.length) {
+    const bad = used.find(u => u.rights.level === "fail") ?? used.find(u => u.rights.level !== "ok");
+    items.push(bad ? { ...bad.rights, detail: `"${bad.title}": ${bad.rights.detail}` } : { ...used[0].rights, detail: used.length === 1 ? used[0].rights.detail : `${used.length} videos from Repurpose, all with confirmed rights.` });
+    const text = caption.toLowerCase(), missing = [...new Set(used.filter(u => u.credit && !u.names.some(n => text.includes(n.toLowerCase()))).map(u => u.credit))];
+    if (missing.length) items.push({ id: "credit", label: "Credit", level: "warn", detail: `The caption does not name the creator. Add: ${missing.join(", ")}` });
+    else if (used.some(u => u.credit)) items.push({ id: "credit", label: "Credit", level: "ok", detail: "The caption names the creator." });
+  }
   const said = /\b(made|created|generated) with ai\b|\bai[- ](generated|music|video|tools?)\b|#ai\w*/i.test(caption);
   items.push(said || c.discloseAi
     ? { id: "disclose", label: "AI label", level: "ok", detail: `${said ? "The caption says it is made with AI." : "AI line is added to captions (Settings)."} The app also marks posts as AI on Facebook.` }
@@ -96,7 +106,9 @@ export function checkPost(item: PostItem, c: CheckContext): SafetyReport {
     detail: `${Math.round(best * 100)}% the same as "${match.title}" posted ${new Date(match.at).toLocaleDateString()}. Posting the same video again counts as unoriginal/repetitive content and can stop monetization.${best >= 0.9 ? " Make a new cut (different scenes, Short or compilation) instead." : ""}` });
   else items.push({ id: "reuse", label: "Already posted?", level: "ok", detail: "Not like any video you posted before." });
   if (c.outsideShare > 0.5) items.push({ id: "original", label: "Original content", level: "warn", detail: `${Math.round(c.outsideShare * 100)}% of this edit uses clips that were not made in this app (${c.outsideFiles.slice(0, 2).map(f => path.basename(f)).join(", ")}). Use only clips you own: reposted clips from others lose monetization.` });
+  else if ((c.othersShare ?? 0) > 0.5) items.push({ id: "original", label: "Original content", level: "warn", detail: `${Math.round(c.othersShare! * 100)}% of this video is from ${from}, which is not marked as your own. Add your voice, your reaction or your story: the apps show copied videos to fewer people and may not pay for them.` });
   else if (c.outsideShare > 0) items.push({ id: "original", label: "Original content", level: "info", detail: `Some clips were not made in this app (${c.outsideFiles.slice(0, 2).map(f => path.basename(f)).join(", ")}): make sure you own them.` });
+  else if (others.length) items.push({ id: "original", label: "Original content", level: "info", detail: `A part is from ${from}, which is not marked as your own. Your own voice, reaction or story should be the main thing.` });
   else items.push({ id: "original", label: "Original content", level: "ok", detail: "Made in this app from your own song, pictures and clips." });
   const tags = (item.caption.match(/#[\p{L}\p{N}_]+/gu) ?? []).length;
   if (BAIT.test(caption)) items.push({ id: "bait", label: "Caption", level: "warn", detail: "Engagement bait (\"tag a friend\", \"type yes\", \"share if\"): Facebook shows these posts to fewer people. Ask a real question instead." });

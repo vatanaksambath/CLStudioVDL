@@ -16,9 +16,10 @@ import { frameHashes, similarity } from "../src/main/grow/safety.ts";
 import { exportRelease, plainLyrics } from "../src/main/grow/release.ts";
 import { GrowService } from "../src/main/grow/service.ts";
 import { MusicService } from "../src/main/music/service.ts";
+import { EditorService } from "../src/main/editor/service.ts";
 import type { AiJson } from "../src/main/grow/ai.ts";
 import { DEFAULT_GEN, DEFAULT_RENDER, type LyricLine, type MusicProject } from "../src/shared/music.ts";
-import { DEFAULT_GROW } from "../src/shared/grow.ts";
+import { DEFAULT_GROW, type RepurposeUse } from "../src/shared/grow.ts";
 import { DEFAULT_STUDIO } from "../src/shared/studio.ts";
 import type { Settings } from "../src/shared/types.ts";
 
@@ -219,4 +220,25 @@ test("Review gate: failed check blocks posting, warnings need OK, a re-post is c
   rights = "ok";
   const rep = await grow2.safety(post.id);
   assert.deepEqual([rep.ok, rep.items.filter(i => ["disclose", "license", "original"].includes(i.id)).length, rep.items.slice(0, 2).map(i => i.id).join()], [true, 0, "rights,ai"], JSON.stringify(rep.items));
+
+  // Repurpose videos stay known when another page makes a new video from them: the Video Editor or Shorts
+  const inStudio = async (n: string) => { const to = path.join(out, "Studio", "clips", n); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(await clip(n, "1080x1920", 6), to); return to; };
+  const theirs = await inStudio("clip_a_001_a.mp4"), mine = await inStudio("clip_b_001_a.mp4"), desktop = await clip("from-desktop.mp4", "1080x1920", 6);
+  let ok = true;
+  const uses: Record<string, Omit<RepurposeUse, "file" | "rights">> = { [theirs]: { title: "Bamboo raft", own: false, credit: "Video: @lao_zhang (Douyin)", names: ["Video: @lao_zhang (Douyin)", "lao_zhang"] }, [mine]: { title: "My hut", own: true, credit: "", names: ["BambooZara"] } };
+  const editor = new EditorService({ settings: () => settings, keys: () => ({}), fontsDir: fonts, log: () => {}, emit: () => {} });
+  const grow3 = new GrowService({ settings: () => settings, keys: () => ({}), secret: () => "TOKEN", music, editor, dataDir: f("svcdata3"), fontsDir: fonts, log: () => {}, emit: () => {},
+    repurposed: files => files.filter(x => uses[x]).map(file => ({ file, ...uses[file], rights: { id: "rights", label: "Rights", level: ok || uses[file].own ? "ok" : "fail", detail: ok || uses[file].own ? "The creator said yes, confirmed 2026-12-24." : "The permission ended on 2026-12-01." } as const })) });
+  const edit = async (...files: string[]) => { const e = editor.create("Mix", "9:16"); await editor.importMedia(e.id, files, true); return music.queueFile(files[0], "Raft day", "How long would you need?", "9:16", 6 * files.length, e.id); };
+  const look = async (id: string) => { const r = await grow3.safety(id); return Object.fromEntries(r.items.map(i => [i.id, i])); };
+  const mix = await edit(theirs, mine); let c = await look(mix.id);
+  assert.deepEqual([c.rights.level, c.rights.detail, c.credit.level, c.original.level], ["ok", "2 videos from Repurpose, all with confirmed rights.", "warn", "info"]); assert.match(c.credit.detail, /@lao_zhang/); assert.match(c.original.detail, /"Bamboo raft"/);
+  music.updatePost(mix.id, { caption: "How long would you need? Thanks to Lao_Zhang!" }); c = await look(mix.id); assert.equal(c.credit.level, "ok", "the name is enough");
+  ok = false; const before = fbCalls.length; await assert.rejects(grow3.approve(mix.id, true), /Not posted\. Fix first: Rights: "Bamboo raft": The permission ended/); assert.equal(fbCalls.length, before); ok = true;
+  c = await look((await edit(theirs)).id); assert.deepEqual([c.original.level, c.rights.detail], ["warn", "The creator said yes, confirmed 2026-12-24."]); assert.match(c.original.detail, /^100% of this video is from "Bamboo raft", which is not marked as your own/);
+  c = await look((await edit(mine)).id); assert.deepEqual([c.rights.level, c.credit, c.original.level], ["ok", undefined, "ok"], "an own video needs no credit");
+  c = await look((await edit(desktop, mine)).id); assert.match(c.original.detail, /^50% |^Some clips were not made in this app \(from-desktop\.mp4\)/);
+  // a Short cut from a file remembers that file
+  c = await look((await grow3.queueClip(theirs, "Raft", { kind: "file", file: theirs })).id); assert.deepEqual([c.rights.level, c.credit.level, c.original.level], ["ok", "warn", "warn"]);
+  c = await look((await grow3.queueClip(desktop, "Desk", { kind: "file", file: desktop })).id); assert.deepEqual([c.rights, c.original.level], [undefined, "warn"]); assert.match(c.original.detail, /from-desktop\.mp4/);
 });

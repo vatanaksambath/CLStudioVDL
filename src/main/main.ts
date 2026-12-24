@@ -317,13 +317,13 @@ app.whenReady().then(async () => {
     emit: (ch, data) => ui?.webContents.send(ch, data),
     // test-only endpoints (the UI test runs local fake servers); unset in normal use
     youtubeBase: process.env.FAS_YT_BASE, trendsUrl: process.env.FAS_TRENDS_URL, graphBase: process.env.FAS_GRAPH_BASE,
-    clipChecks: project => studio.postChecks(project),
+    clipChecks: (project, video) => studio.postChecks(project, video), repurposed: files => studio.usedIn(files),
   });
   const fake = process.env.FAS_STUDIO_BASE;       // test only: one local server that plays all platforms
   studio = new StudioService({
     settings: getSettings, updateSettings, keys: getApiKeys, secret: getSecret, setSecret: (n, v) => void setApiKey(n, v),
     dataDir: path.join(app.getPath("userData"), "studio"), fontsDir: FONTS_DIR(), faceFile: path.join(app.getAppPath(), "assets", "vision", "facefinder"), version: app.getVersion(),
-    queueFile: (...a) => music.queueFile(...a), editor, log, emit: (ch, data) => ui?.webContents.send(ch, data),
+    queueFile: (...a) => music.queueFile(...a), fileInUse: f => music.posts().some(p => path.resolve(p.video) === path.resolve(f)) || editor.uses(f), editor, log, emit: (ch, data) => ui?.webContents.send(ch, data),
     ...(fake ? { bases: { youtube: `${fake}/yt`, graph: `${fake}/graph`, bilibili: `${fake}/bili`, bilibiliSearch: `${fake}/bilisearch`, tiktokWeb: `${fake}/ttweb`, youtubeWeb: `${fake}/ytweb` } } : {}),
   });
   registerIpc();

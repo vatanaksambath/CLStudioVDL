@@ -246,7 +246,7 @@ Press **Change clip** to check a clip:
   ![Texts and captions](screenshots/20i-clip-texts.png)
 
 - **Voice**: press **Record** and speak while the clip plays, use a sound file, or write a text for the AI voice.
-- After a change press **Make again**. The video shows the change after that.
+- After a change press **Make again**. The video shows the change after that. If this clip already waits in Review & Post, send it again and remove the older one there.
 
 When you are happy:
 - **Export ZIP**: all videos, subtitles (`.srt`), a ready text for every post (caption, credit, hashtags) and a list for Excel (`manifest.csv`, also as JSON).
@@ -352,7 +352,7 @@ A brand kit keeps your look the same in every video: name, watermark (@page), ly
 Every finished video waits here. **Nothing is posted until you click Approve & post.**
 
 1. Read and change the caption and title.
-2. Click **Check before posting**. The monetization check looks at the song rights, the AI label, reused content, risky words in the caption and more. A red item blocks posting until you fix it. Yellow items need your OK.
+2. Click **Check before posting**. The monetization check looks at the song rights, the AI label, reused content, risky words in the caption and more. For videos from Repurpose it also checks that your permission is still valid and that the caption names the creator. A red item blocks posting until you fix it. Yellow items need your OK.
 3. Leave the time empty to post now, or choose a time (the list shows good times for your countries).
 4. Click **Approve & post**. The video goes to your Facebook Page (now, or scheduled).
 

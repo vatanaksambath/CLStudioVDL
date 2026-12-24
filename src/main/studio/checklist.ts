@@ -14,13 +14,19 @@ export function facesCovered(look: Look | null, safe: SafeZone): number {
 /** Facts from the render that the clip itself does not show. Saved next to the clip. */
 export interface RenderFacts { aiVoice: boolean; ownVoice: boolean; covered: number; sourceLines: number; music: string | null; broll: number; pip: boolean; notes: string[] }
 
+/** May this video be used today? */
+export function rightsCheck(source: SourceVideo): CheckItem {
+  const r = source.rights, item = (level: CheckItem["level"], detail: string): CheckItem => ({ id: "rights", label: "Rights", level, detail });
+  if (!rightsOk(source)) return item("fail", r?.expires_on && r.expires_on < new Date().toISOString().slice(0, 10) ? `The permission ended on ${r.expires_on}.` : "Nobody has confirmed the rights for this video. Open Repurpose → Check rights.");
+  return item("ok", `${RIGHTS_LABEL[source.rights_status]}, confirmed ${r!.confirmed_at.slice(0, 10)}${r!.expires_on ? `, ends ${r!.expires_on}` : ""}.${r!.proof ? ` Proof: ${r!.proof.slice(0, 120)}` : ""}`);
+}
+
 export function checkClip(clip: StudioClip, source: SourceVideo | null, o: RepurposeOptions, f: RenderFacts): CheckItem[] {
   const out: CheckItem[] = [], add = (id: string, label: string, level: CheckItem["level"], detail: string) => out.push({ id, label, level, detail });
-  const specs = o.presets.map(presetSpec), r = source?.rights;
+  const specs = o.presets.map(presetSpec);
 
-  if (!source) add("rights", "Rights", "fail", "The source video is not in your list any more, so there is no record of the permission. Add it again and confirm the rights.");
-  else if (!rightsOk(source)) add("rights", "Rights", "fail", r?.expires_on && r.expires_on < new Date().toISOString().slice(0, 10) ? `The permission ended on ${r.expires_on}.` : "Nobody has confirmed the rights for this video. Open Repurpose → Check rights.");
-  else add("rights", "Rights", "ok", `${RIGHTS_LABEL[source.rights_status]}, confirmed ${r!.confirmed_at.slice(0, 10)}${r!.expires_on ? `, ends ${r!.expires_on}` : ""}.${r!.proof ? ` Proof: ${r!.proof.slice(0, 120)}` : ""}`);
+  if (source) out.push(rightsCheck(source));
+  else add("rights", "Rights", "fail", "The source video is not in your list any more, so there is no record of the permission. Add it again and confirm the rights.");
 
   const need = source?.rights_status === "licensed" || source?.rights_status === "approved";
   if (need && !clip.attribution.trim()) add("credit", "Credit", "fail", "Write who made the video (credit line). It goes into the post text.");

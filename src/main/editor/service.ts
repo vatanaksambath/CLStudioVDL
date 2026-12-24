@@ -39,6 +39,9 @@ export class EditorService {
     }).sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
+  /** Is this file on the timeline or in the media list of a project? */
+  uses(file: string): boolean { const f = path.resolve(file); return this.list().some(p => { try { return this.get(p.id).media.some(m => path.resolve(m.path) === f); } catch { return false; } }); }
+
   get(id: string): EditProject {
     const p = JSON.parse(fs.readFileSync(path.join(this.root(), id, "project.json"), "utf8")) as EditProject;
     p.dir = path.join(this.root(), id);

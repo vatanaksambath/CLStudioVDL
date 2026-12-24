@@ -146,6 +146,17 @@ await step("36 Export: checklist of all clips, ZIP; Review & Post; Video Editor"
   await tab("repurpose");
 });
 
+await step("36b These two clips are made again: the files that wait in Review and in the Video Editor stay, and Review says that there is a newer one", async () => {
+  const [post] = await win.evaluate(() => window.api.posts.list()), used = await win.evaluate(async () => (await window.api.editor.get((await window.api.editor.list())[0].id)).media[0].path), before = await clips();
+  for (const c of before.slice(0, 2)) { await studio("patchClip", c.clip_id, { layout: "blur" }); await studio("renderClip", c.clip_id); }
+  const now = await clips(), files = c => c.outputs.map(o => o.file);
+  must(files(before[0]).includes(post.video) && files(before[1]).includes(used), "these are not the clips that were sent");
+  must(![...files(now[0]), ...files(now[1])].some(f => f === post.video || f === used) && [...files(now[0]), ...files(now[1]), post.video, used].every(f => fs.existsSync(f)), "a video that is still needed is gone: " + JSON.stringify([post.video, used, now.slice(0, 2).map(files)]));
+  must([...files(before[0]), ...files(before[1])].filter(f => f !== post.video && f !== used).every(f => !fs.existsSync(f)), "old files that nobody needs are still there");
+  await tab("review"); await win.locator('.post [data-act="check"]').first().click(); await until(() => /Older version/.test(document.querySelector("#rvList").textContent));
+  await tab("repurpose");
+});
+
 await step("37 Auto-fetch: new, wrong input, run now, change, off, delete", async () => {
   await sub("auto"); await win.waitForSelector("#rsub-auto .empty");
   await win.locator('#rsub-auto [data-act="wnew"]').first().click(); await win.waitForSelector("#wSave");

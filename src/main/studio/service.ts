@@ -8,7 +8,7 @@ import {
   SOURCE_PLATFORMS, cleanOptions, postText, type ClipPatch, type ClipSource, type DiscoveryResult, type QueuePage, type QueueQuery, type RepurposeOptions, type RightsInput,
   type SourcePlatform, type SourceVideo, type StudioClip, type StudioJob, type StudioSettings, type TrendQuery, type Watch,
 } from "../../shared/studio";
-import type { CheckItem } from "../../shared/grow";
+import type { CheckItem, RepurposeUse } from "../../shared/grow";
 import type { PostItem } from "../../shared/music";
 import type { SecretName, Settings } from "../../shared/types";
 import { hasAi, makeAiJson, type AiJson, type AiKeys } from "../grow/ai";
@@ -17,7 +17,7 @@ import { transcribeWithGemini } from "../editor/captions";
 import { ADAPTERS, type AdapterContext, type SourceAdapter } from "./adapters/index";
 import { StudioApi, type ApiStatus } from "./api";
 import { writeBundle, type BundleClip } from "./bundle";
-import { blocking } from "./checklist";
+import { blocking, rightsCheck } from "./checklist";
 import { Discovery } from "./discover";
 import { StudioError, errorInfo, makeHttp, sleep } from "./http";
 import { JobManager } from "./jobs";
@@ -44,6 +44,7 @@ export interface StudioDeps {
   faceFile: string;
   version: string;
   queueFile(video: string, title: string, caption: string, aspect: string, duration: number, project: string, from: "repurpose"): PostItem;
+  fileInUse?(file: string): boolean;            // a post in Review or a Video Editor project needs this file
   editor?: { create(name: string, aspect: "9:16"): { id: string }; importMedia(id: string, files: string[], add: boolean): Promise<unknown> };
   log(msg: string, level?: "info" | "warn" | "error"): void;
   emit(channel: string, data: unknown): void;
@@ -79,7 +80,7 @@ export class StudioService {
     this.scheduler = new Scheduler(this.watches, async w => { const r = await this.discovery.runWatch(w); this.pictures(r.items); return r; });
     this.maker = new ClipMaker({
       root: () => this.root(), dataDir: d.dataDir, fontsDir: d.fontsDir, ctx: this.ctx, adapters: d.adapters, library: this.library, studio, ai: () => this.ai(), listener: () => this.listener(), speaker: () => this.speaker(),
-      finder: () => (this.finder === undefined ? (this.finder = loadFaceFinder(d.faceFile)) : this.finder), niche: () => d.settings().grow.niche, aiMade: () => d.settings().facebook.discloseAi, log: d.log,
+      finder: () => (this.finder === undefined ? (this.finder = loadFaceFinder(d.faceFile)) : this.finder), niche: () => d.settings().grow.niche, aiMade: () => d.settings().facebook.discloseAi, inUse: f => d.fileInUse?.(f) ?? false, log: d.log,
     });
     this.jobs = new JobManager({
       dir: path.join(d.dataDir, "jobs"), work: this.maker, source: id => this.library.get(id), requireRights: id => this.library.requireRights(id), downloadsAtOnce: () => studio().downloadsAtOnce,
@@ -232,10 +233,25 @@ export class StudioService {
     return p.id;
   }
   /** For the safety check in Review: rights, credit, AI label and own value of a clip made here. null = not from here (any more). */
-  postChecks(project: string): CheckItem[] | null {
+  postChecks(project: string, video?: string): CheckItem[] | null {
     if (!project.startsWith("studio:")) return null;
-    try { const { job, item, clip } = this.jobs.findClip(project.slice(7)); return this.maker.check(clip, this.optionsOf(job), job, this.sourceOf(item.source_id)).filter(c => ["rights", "credit", "ai", "value", "music"].includes(c.id)); }
+    try {
+      const { job, item, clip } = this.jobs.findClip(project.slice(7)), out = this.maker.check(clip, this.optionsOf(job), job, this.sourceOf(item.source_id)).filter(c => ["rights", "credit", "ai", "value", "music"].includes(c.id));
+      if (video && !clip.outputs.some(o => path.resolve(o.file) === path.resolve(video))) out.push({ id: "version", label: "Older version", level: "warn", detail: "You made this clip again after you sent it here. To post the new one, send it again from Repurpose and remove this one." });
+      return out;
+    }
     catch { return [{ id: "rights", label: "Rights", level: "warn", detail: "The Repurpose job of this clip was removed, so the app cannot check the rights again. Post it only if you still have the permission." }]; }
+  }
+  /** Which of these files come from Repurpose (clips and downloaded videos), whose they are, and may they still be used? For videos that other pages make from them. */
+  usedIn(files: string[]): RepurposeUse[] {
+    const root = path.resolve(this.root()) + path.sep, clips = this.jobs.list().flatMap(j => j.items.flatMap(item => item.clips.map(clip => ({ item, clip }))));
+    return [...new Set(files.map(f => path.resolve(f)))].flatMap((file): RepurposeUse[] => {
+      const inside = file.startsWith(root), hit = inside ? clips.find(x => path.basename(file).startsWith(x.clip.clip_id)) : undefined;
+      const v = hit ? this.sourceOf(hit.item.source_id) : this.library.all().find(x => x.file && path.resolve(x.file) === file) ?? null;
+      if (!v) return inside ? [{ file, title: hit?.clip.hook_title || path.basename(file), own: null, credit: "", names: [], rights: { id: "rights", label: "Rights", level: "warn", detail: "This Repurpose video is not in the list any more, so the app cannot check the rights again. Post it only if you still have the permission." } }] : [];
+      const credit = v.rights_status === "licensed" || v.rights_status === "approved" ? (hit?.clip.attribution || v.rights?.attribution || "").trim() : "";
+      return [{ file, title: hit?.clip.hook_title || v.title, own: v.rights_status === "owned", credit, names: [credit, v.author.name].filter(n => n && n !== "unknown"), rights: rightsCheck(v) }];
+    });
   }
 
   // ------------------------------------------------------------ local API

@@ -121,6 +121,7 @@ export interface PostItem {
   kind: "full" | "hook" | "edit";
   from?: "editor" | "short" | "repurpose";   // for kind "edit": made in the Video Editor, cut by Grow → Auto Shorts, or a Repurpose clip
   video: string;
+  source?: string;             // for a Short cut from a video file (not from a music project): that file
   aspect?: string;             // shape of this video (edits and second-shape music videos carry their own)
   duration?: number;
   title: string;

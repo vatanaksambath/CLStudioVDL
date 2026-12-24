@@ -198,7 +198,7 @@ export class JobManager {
   /** Takes a finished job off the list. Files stay on the disk. */
   remove(id: string): void {
     this.get(id);
-    if (this.running.has(id)) throw new StudioError("conflict", "Stop the job first.", { retryable: false });
+    if ([...this.running.keys()].some(k => k === id || k.startsWith(`${id}:`))) throw new StudioError("conflict", "Stop the job first.", { retryable: false });          // also while one of its clips is made again
     const t = this.timers.get(id); if (t) clearTimeout(t); this.timers.delete(id);
     this.jobs.delete(id); this.done.delete(id);
     fs.rmSync(path.join(this.d.dir, `${id}.json`), { force: true });

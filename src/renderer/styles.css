@@ -291,8 +291,10 @@ canvas#mWave { width: 100%; background: var(--sunken); border-radius: 8px; margi
 .sec { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); }
 .sec.chorus { background: var(--accent-soft); color: var(--accent-text); } .sec.bridge { background: var(--run-soft); color: var(--run); }
 .outs { display: flex; gap: 16px; flex-wrap: wrap; } .outs video { max-height: 480px; max-width: 100%; border-radius: 10px; background: #000; }
-.post { display: grid; grid-template-columns: 220px 1fr; gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; margin: 12px 0; }
+.post { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; margin: 12px 0; }
 .post video { width: 220px; max-height: 390px; border-radius: 10px; background: #000; }
+.post .row.wrap > label { min-width: 0; } .post select { max-width: 100%; }
+@media (max-width: 1080px) { .post { grid-template-columns: 170px minmax(0, 1fr); } .post video { width: 170px; } }
 
 /* ---------------- Video Editor ---------------- */
 main:has(#tab-edit.active) { padding: 10px 12px; overflow: hidden; }
@@ -410,6 +412,8 @@ main:has(#tab-edit.active) { padding: 10px 12px; overflow: hidden; }
 .calday { margin-top: 14px; } .calday h3 { font-size: 13px; color: var(--accent-text); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em; }
 .calrow { display: grid; grid-template-columns: 28px 200px 90px 1fr 110px 170px; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; margin: 4px 0; font-size: 13px; }
 .calrow button { padding: 3px 8px; font-size: 12px; }
+@media (max-width: 1080px) { .calrow { grid-template-columns: 24px 128px 80px minmax(0, 1fr) 84px 130px; } }
+.calrow > span { min-width: 0; overflow-wrap: anywhere; }
 .calrow .st { justify-self: start; }
 .calrow .tm { font-variant-numeric: tabular-nums; font-weight: 600; }
 .calrow .lt { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }

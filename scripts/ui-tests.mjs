@@ -1,10 +1,12 @@
 // Runs the click-through tests of the real app: the test of all screens and the two parts of the Repurpose test.
 // Two lines run at the same time (each app has its own home folder, screen and fake servers), so it takes about half the time.
 // Run: npm run test:ui   (screenshots go to docs/screenshots)      npm run test:ui -- studio   runs only the files whose name fits
+// UI_MINUTES=40: more time for each test on a slow computer (GitHub Actions). Normally 15 minutes.
 import { spawn } from "node:child_process";
 
-const SHOTS = "docs/screenshots", MINUTES = 15, only = process.argv.slice(2);
-const lines = [["ui-all"], ["ui-studio", "ui-studio-clips"]].map(l => l.filter(n => !only.length || only.some(o => n.includes(o)))).filter(l => l.length);
+const SHOTS = "docs/screenshots", MINUTES = Number(process.env.UI_MINUTES) || 15, only = process.argv.slice(2), all = [["ui-all"], ["ui-studio", "ui-studio-clips"]];
+const wanted = n => !only.length || only.some(o => (all.flat().includes(o) ? n === o : n.includes(o)));          // a full name means only this test
+const lines = all.map(l => l.filter(wanted)).filter(l => l.length);
 if (!lines.length) { console.error(`No UI test has "${only.join(" ")}" in its name.`); process.exit(1); }
 const win = process.platform === "win32", results = [], running = new Set();
 const stop = p => { try { if (win) p.kill("SIGKILL"); else process.kill(-p.pid, "SIGKILL"); } catch { /* it has ended */ } };          // with the app and the screen it started

@@ -37,6 +37,7 @@ export interface MakerDeps {
   finder(): FaceFinder | null;
   niche(): string;
   aiMade(): boolean;                            // the user's own videos are made with AI
+  inUse(file: string): boolean;                 // waits in Review, or is used in the Video Editor
   log(msg: string, level?: "info" | "warn" | "error"): void;
 }
 interface ClipData { facts: RenderFacts; voice: { key: string; seconds: number; ai: boolean } | null }
@@ -311,7 +312,7 @@ export class ClipMaker implements JobWork {
     clip.captions = tidyTimes(clip.captions, tl.total - tl.outro);
     // a quiet source is meant for clips with a voice or music; without them it plays at full volume
     const volume = narration || o.music || o.source_volume === 0 ? o.source_volume : 1, handle = this.d.studio().handle, own = v.rights_status === "owned";
-    const dir = this.clipsDir(job), version = Math.max(0, ...clip.outputs.map(x => Number(/_v(\d+)(?:-\w+)?\.mp4$/.exec(x.file)?.[1] ?? 1))) + 1, old = clip.outputs;
+    const dir = this.clipsDir(job), version = Math.max(0, ...clip.outputs.map(x => Number(/_v(\d+)(?:-\w+)?\.mp4$/.exec(x.file)?.[1] ?? 1))) + 1;
     const name = (p: ClipPreset) => `${clip.clip_id}${version > 1 ? `_v${version}` : ""}${p === "all_9_16" ? "" : `-${presetSpec(p).short}`}.mp4`, cover = path.join(dir, "data", `${clip.clip_id}_v${version}.jpg`);
     fs.mkdirSync(path.dirname(cover), { recursive: true });
     const ai = [data.voice?.ai ? "voice" : "", clip.disclosure.ai_edited ? "pictures" : ""].filter(Boolean);
@@ -322,8 +323,9 @@ export class ClipMaker implements JobWork {
     });
     clip.outputs = r.files.map(f => ({ preset: f.preset, file: f.file, url: `/api/files/${path.basename(f.file)}`, size_mb: Math.round(fs.statSync(f.file).size / 1e5) / 10 }));
     Object.assign(clip, { output_url: clip.outputs[0]?.url ?? null, duration_sec: Math.round(r.seconds * 100) / 100, loudness_lufs: r.lufs === null ? null : Math.round(r.lufs * 10) / 10, thumbnail_file: cover, needs_render: false, reviewed: false });
-    // the old version may still be open in the player (Windows): what cannot be deleted now is deleted next time
-    for (const f of old) if (!clip.outputs.some(n => n.file === f.file)) try { fs.rmSync(f.file, { force: true }); } catch { /* in use */ }
+    // older versions go, but not one that another page uses. What cannot be deleted now (open in the player on Windows) goes next time.
+    const mine = new RegExp(`^${clip.clip_id}(_v\\d+)?(-\\w+)?\\.mp4$`);
+    for (const f of fs.readdirSync(dir).filter(n => mine.test(n)).map(n => path.join(dir, n))) if (!clip.outputs.some(n => n.file === f) && !this.d.inUse(f)) try { fs.rmSync(f, { force: true }); } catch { /* open somewhere */ }
     data.facts = { aiVoice: !!data.voice?.ai, ownVoice: !!data.voice && !data.voice.ai, covered: facesCovered(look, main.safe), sourceLines: Math.round(clip.layout === "blur" || clip.layout === "safe-pad" ? Math.min(info.picture.w * info.sar, info.picture.h * 1.2) : info.picture.h), music: o.music, broll: o.broll.length, pip: !!o.pip, notes: [] };
     writeJson(file, data);
     clip.checks = this.check(clip, o, job, v);

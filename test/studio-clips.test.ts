@@ -252,7 +252,7 @@ function unzip(f: string): Map<string, Buffer> {
   return out;
 }
 test("own video, Khmer voice and captions: two clips, change one, checklist, ZIP", async () => {
-  const f = await people("talk.mp4", 24, ["100+t*8"]), dir = file("svc"), logs: string[] = [], said: string[] = []; let heard = 0, spoke = 0, broken = false;
+  const f = await people("talk.mp4", 24, ["100+t*8"]), dir = file("svc"), logs: string[] = [], said: string[] = []; let heard = 0, spoke = 0, broken = false, waits = "";
   const listener: Listener = async (_a, s) => { heard++; return Array.from({ length: Math.floor(s / 3) }, (_, i) => ({ start: i * 3 + 0.2, end: i * 3 + 2.8, text: `This is sentence number ${i + 1}.` })); };
   const ai: AiJson = async (_s, system, user) => {
     if (broken) throw new Error("overloaded");
@@ -264,7 +264,7 @@ test("own video, Khmer voice and captions: two clips, change one, checklist, ZIP
   const speaker: Speaker = (t, v, out, s) => { spoke++; return talker(0.08)(t, v, out, s); };
   const settings = { outputDir: path.join(dir, "out"), ai: {}, facebook: { discloseAi: true }, grow: { niche: "bamboo" }, studio: { ...DEFAULT_STUDIO, handle: "@BambooZara" } } as unknown as Settings;
   const s = new StudioService({ settings: () => settings, updateSettings: () => settings, keys: () => ({}), secret: () => undefined, setSecret: () => undefined, dataDir: path.join(dir, "data"), fontsDir: fonts, faceFile: path.resolve("assets/vision/facefinder"), version: "1.1.0",
-    queueFile: () => { throw new Error("not here"); }, log: m => logs.push(m), emit: () => undefined, aiJson: ai, listener, speaker });
+    queueFile: () => { throw new Error("not here"); }, fileInUse: x => x === waits, log: m => logs.push(m), emit: () => undefined, aiJson: ai, listener, speaker });
   const { added: [v] } = await s.upload([f]);
   assert.deepEqual([v.platform, v.title, v.rights_status, v.orientation], ["upload", "talk", "unverified", "landscape"]); assert.equal((await s.upload([f])).known[0].id, v.id, "the same file is not added twice");
   assert.throws(() => s.repurpose([v.id]), /confirmed the rights/);
@@ -284,6 +284,12 @@ test("own video, Khmer voice and captions: two clips, change one, checklist, ZIP
   assert.equal(s.postChecks("some-music-project"), null);
   assert.deepEqual(s.postChecks(`studio:${a.clip_id}`)!.map(c => [c.id, c.level]), [["rights", "ok"], ["credit", "ok"], ["ai", "ok"], ["value", "ok"]]);
   assert.match(s.postChecks("studio:clip_gone_001_a")![0].detail, /was removed/);
+  // and about a video that was made from them on another page
+  const use = s.usedIn([a.outputs[0].file, s.library.get(v.id).file!, path.join(path.dirname(a.outputs[0].file), "clip_gone_001_a.mp4"), "/somewhere/else.mp4", a.outputs[0].file]);
+  assert.deepEqual(use.map(u => [u.title, u.own, u.credit, u.rights.level]), [["ផ្ទះឫស្សី 1", true, "", "ok"], ["talk", true, "", "ok"], ["clip_gone_001_a.mp4", null, "", "warn"]]);
+  s.library.patch(v.id, { rights_status: "approved", rights: { ...s.library.get(v.id).rights!, status: "approved", attribution: "Video: @maker", expires_on: "2020-01-01" } });
+  assert.deepEqual(s.usedIn(use.slice(0, 2).map(u => u.file)).map(u => [u.own, u.credit, u.rights.level]), [[false, "Video: @maker", "fail"], [false, "Video: @maker", "fail"]]);
+  s.setRights([v.id], { status: "owned", confirm: true });
   const files = a.outputs.map(o => o.file);
   let c = await s.patchClip(a.clip_id, { caption_draft: "New text", hashtags: ["x", "#y"], reviewed: true }); assert.deepEqual([c.needs_render, c.hashtags, level(c, "watched")], [false, ["#x", "#y"], "ok"]);
   assert.deepEqual([(await s.patchClip(b.clip_id, { reviewed: true })).reviewed, blocking(b.checks)], [true, []]);
@@ -297,8 +303,11 @@ test("own video, Khmer voice and captions: two clips, change one, checklist, ZIP
 
   // a recording in which nothing is heard: the captions stay, and the note says why
   await ffmpeg(["-f", "lavfi", "-i", "sine=f=300:d=2.5", file("mine.wav")]); await s.patchClip(b.clip_id, { narration_file: file("mine.wav"), narration_text: "" }); const before = b.captions.map(x => x.text); assert.ok(before.length);
+  const first = waits = b.outputs[0].file;          // this version waits in Review: it must stay, and Review says that there is a newer one
   await s.renderClip(b.clip_id); assert.ok(b.captions.length && !b.disclosure.ai_voice, "captions of the clip after an own voice without words");
-  await s.patchClip(b.clip_id, { narration_file: null }); await s.renderClip(b.clip_id); await s.patchClip(b.clip_id, { reviewed: true });
+  const second = b.outputs[0].file, note = (x: string) => s.postChecks(`studio:${b.clip_id}`, x)!.find(i => i.id === "version")?.level;
+  assert.deepEqual([second === first, fs.existsSync(first), fs.existsSync(second), note(first), note(second)], [false, true, true, "warn", undefined]); waits = "";
+  await s.patchClip(b.clip_id, { narration_file: null }); await s.renderClip(b.clip_id); assert.deepEqual([fs.existsSync(first), fs.existsSync(second), fs.existsSync(b.outputs[0].file)], [false, false, true], "versions that nobody needs any more are deleted"); await s.patchClip(b.clip_id, { reviewed: true });
 
   const z = await s.zip(j.job_id), in_ = unzip(z.file), m = JSON.parse(in_.get("manifest.json")!.toString("utf8")), csv = in_.get("manifest.csv")!.toString("utf8");
   assert.equal(z.clips, 2); assert.deepEqual([...in_.keys()].map(k => k.split("/")[0]).sort(), ["README.txt", "captions", "captions", "clips", "clips", "manifest.csv", "manifest.json", "posts", "posts"]);

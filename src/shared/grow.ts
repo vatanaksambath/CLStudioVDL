@@ -88,6 +88,8 @@ export interface SongLicense {
 export type CheckLevel = "ok" | "warn" | "fail" | "info";
 export interface CheckItem { id: string; label: string; level: CheckLevel; detail: string }
 export interface SafetyReport { ok: boolean; items: CheckItem[]; checkedAt: number }
+/** A Repurpose video inside another video (a Video Editor project, a Short). own: null = not in the list any more, so nobody knows. */
+export interface RepurposeUse { file: string; title: string; own: boolean | null; credit: string; names: string[]; rights: CheckItem }
 
 export interface StatRow {
   platform: "youtube" | "facebook";

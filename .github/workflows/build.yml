@@ -19,14 +19,29 @@ jobs:
       - run: npm test
       - run: sudo apt-get update && sudo apt-get install -y xvfb ffmpeg
       - run: npm run test:e2e
+
+  ui:   # clicks through the real app; three parts at the same time, because each one takes long here
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [ui-all, ui-studio, ui-studio-clips]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: sudo apt-get update && sudo apt-get install -y xvfb ffmpeg
       - run: npm i --no-save playwright@1
-      - run: node scripts/ci-run.mjs --minutes=20 "Click-through of every screen" npm run test:ui
+      - run: node scripts/ci-run.mjs --minutes=45 "Click test ${{ matrix.part }}" npm run test:ui -- ${{ matrix.part }}
+        env: { UI_MINUTES: "40" }
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: ui-screenshots, path: docs/screenshots, if-no-files-found: ignore }
+        with: { name: "screenshots-${{ matrix.part }}", path: docs/screenshots, if-no-files-found: ignore }
 
   package:   # test copies for pull requests and manual runs; releases are built by release.yml
-    needs: test
+    needs: [test, ui]
     if: github.event_name != 'push'
     strategy:
       matrix:
