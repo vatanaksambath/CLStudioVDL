@@ -11,7 +11,7 @@ import { probe, thumbnail } from "../editor/media";
 import { pictureAspect, tighten, type Signals, type SourceInfo, type Span } from "./analyze";
 import { clipAss, H, hookClearOfFaces, places, W, type Places } from "./captions";
 import { StudioError } from "./http";
-import { cameraAt, cameraPath, cropWidth, faceBands, jumps, pathExpr, splitViews, type Key, type Look } from "./track";
+import { ASIDE, cameraAt, cameraPath, cropWidth, faceBands, jumps, pathExpr, splitViews, type Key, type Look } from "./track";
 
 const SR = 48000;
 const IMG = /\.(png|jpe?g|webp|bmp)$/i;
@@ -159,7 +159,8 @@ export async function renderClip(j: ClipJob): Promise<RenderResult> {
 
   // camera
   const follow = j.layout === "track" || (j.layout === "fill" && cropWidth(info) < 0.97);
-  const keys: Key[] = j.focus !== null ? [{ t: 0, v: j.focus }] : follow && j.look ? cameraPath(j.look, cropWidth(info)) : [{ t: 0, v: 0.5 }];
+  const beside = o.pip && fs.existsSync(o.pip.file) ? (/l/.test(o.pip.corner) ? -ASIDE : ASIDE) : 0;          // room for the reaction window
+  const keys: Key[] = j.focus !== null ? [{ t: 0, v: j.focus }] : follow && j.look ? cameraPath(j.look, cropWidth(info), beside) : [{ t: 0, v: 0.5 }];
   const covers = ["track", "center", "fill"].includes(j.layout);
   const zoom = o.zoom && covers ? zoomKeys(j.look ? jumps(j.look, keys) : [], len, o.template !== "light") : null;
   const view: View = { layout: j.layout, keys, zoom, look: j.look, focus: j.focus };

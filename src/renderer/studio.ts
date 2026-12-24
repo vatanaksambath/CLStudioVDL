@@ -487,11 +487,12 @@ function watchDialog(w?: Watch) {
   };
   draw();
   m.el.addEventListener("change", e => { if (/^w(Mode|Every)$/.test((e.target as HTMLElement).id)) draw(); });
+  m.el.addEventListener("input", () => { q("wErr").textContent = ""; });
   m.el.addEventListener("click", async e => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
     if (!b) return;
     if (b.hasAttribute("data-x")) return m.close();
-    if (b.dataset.pl) { if (!pl.delete(b.dataset.pl)) pl.add(b.dataset.pl); return draw(); }
+    if (b.dataset.pl) { if (!pl.delete(b.dataset.pl)) pl.add(b.dataset.pl); q("wErr").textContent = ""; return draw(); }
     if (b.id !== "wSave") return;
     const ev = q("wEvery").value, [h, mi] = q("wTime").value.split(":").map(Number), mode = q("wMode").value as DiscoveryMode;
     b.disabled = true;

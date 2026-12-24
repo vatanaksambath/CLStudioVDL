@@ -16,7 +16,7 @@ import { recut } from "../src/main/studio/make.ts";
 import { loadFaceFinder } from "../src/main/studio/pico.ts";
 import { facesOnScreen, mapLines, measureLoudness, renderClip, timeline, toClip, toSource, type ClipJob } from "../src/main/studio/render.ts";
 import { StudioService } from "../src/main/studio/service.ts";
-import { chooseLayout, faceBands, grayFrames, lookAt, type Key, type Look } from "../src/main/studio/track.ts";
+import { ASIDE, cameraPath, chooseLayout, faceBands, grayFrames, lookAt, type Key, type Look } from "../src/main/studio/track.ts";
 import { pickVoiceModel, shorten, voiceCaptions, voiceThatFits, wav, type Speaker } from "../src/main/studio/tts.ts";
 import { makeSource } from "../src/main/studio/adapters/normalize.ts";
 import { DEFAULT_REPURPOSE, DEFAULT_STUDIO, LOUDNESS, PRESETS, cleanOptions, postText, presetSpec, type CaptionLook, type ClipLayout, type StudioClip } from "../src/shared/studio.ts";
@@ -168,6 +168,29 @@ test("follow the person: the face stays in the middle; file, loudness and file i
   assert.ok(fs.existsSync(j.cover)); assert.ok(!fs.existsSync(j.work), "no working files stay behind");
 });
 
+test("a reaction window: the person moves to the other side, and a face is never cut for it", async () => {
+  // where the faces stand on the screen (0-1); `s` = size of a face, part of the picture's height
+  const crop = 0.316, on = (xs: number[], aside: number, s = 0.2) => {
+    const look: Look = { frames: 20, aspect: 16 / 9, speaker: Array(20).fill(0), shots: [{ a: 0, b: 20, motion: null, tracks: xs.map(x => ({ from: 0, to: 19, pts: Array.from({ length: 20 }, (_, i) => ({ i, x, y: 0.3, s })) })) }] };
+    const [k] = cameraPath(look, crop, aside), half = s / (16 / 9) / crop / 2; return xs.map(x => { const m = (x - k.v) / crop + 0.5; return { m: Math.round(m * 1000) / 1000, l: m - half, r: m + half }; });
+  };
+  assert.deepEqual([on([0.5], 0)[0].m, on([0.5], ASIDE)[0].m, on([0.5], -ASIDE)[0].m], [0.5, 0.34, 0.66]);
+  const big = on([0.5], ASIDE, 0.5)[0]; assert.ok(big.m < 0.5 && big.l > -0.001, JSON.stringify(big));
+  const two = on([0.45, 0.6], ASIDE); assert.ok(two[0].l > -0.001 && two[1].r < 1.001 && two[1].m < 0.76, JSON.stringify(two));
+  assert.ok(on([0.97], ASIDE)[0].m > 0.85, "at the edge of the picture the window cannot go further");
+  // in a finished clip: the window does not touch the face
+  const quiet = await people("quiet.mp4", 6, ["170"], 300, false), q = await look(quiet);
+  await ffmpeg(["-f", "lavfi", "-i", "color=c=0xff0000:s=200x250", "-frames:v", "1", file("me.png")]);
+  for (const corner of ["tr", "tl"] as const) {
+    const r = await renderClip(job(quiet, q.info, q.look, { layout: "track", span: { start: 0, end: 3 }, captions: [], credit: "", hook: "", options: { ...DEFAULT_REPURPOSE, zoom: false, hook: "none", pip: { file: file("me.png"), corner, size: 30, sound: false } } })), f = r.files[0].file;
+    const p = (await look(f)).look.shots[0].tracks[0].pts[0], x = p.x * W, half = (p.s * H) / 2;
+    await ffmpeg(["-ss", "1", "-i", f, "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "-y", file("pip.raw")]);
+    const px = fs.readFileSync(file("pip.raw")), red: number[] = []; for (let y = 400; y < 900; y += 10) for (let c = 0; c < W; c++) { const i = (y * W + c) * 3; if (px[i] > 200 && px[i + 1] < 60 && px[i + 2] < 60) red.push(c); }
+    assert.ok(red.length > 1000, "the window is there"); const [a, b] = [Math.min(...red.slice(0, 5000)), Math.max(...red.slice(0, 5000))];
+    assert.ok(corner === "tr" ? x + half * 0.9 < a : x - half * 0.9 > b, `${corner}: face ${Math.round(x - half)}-${Math.round(x + half)}, window ${a}-${b}`);
+  }
+});
+
 test("split screen, blurred background, keep clear, hook card, end card, reaction window, extra shots, music, no sound, HDR", async () => {
   const two = await look(await people("two.mp4", 4, ["0", "340"])), split = await renderClip(job(file("two.mp4"), two.info, two.look, { layout: "split", options: { ...DEFAULT_REPURPOSE, captions: false, hook: "none" }, hook: "", captions: [], credit: "" }));
   const ys = (await facesIn(split.files[0].file)).map(p => p.y).sort((a, b) => a - b);
@@ -175,15 +198,16 @@ test("split screen, blurred background, keep clear, hook card, end card, reactio
 
   const quiet = await people("quiet.mp4", 6, ["170"], 300, false), q = await look(quiet);
   // the white box of the hook: at the top when the face is low or the picture is blurred around it, below the face when the face is high
-  const boxAt = async (f: string) => {
-    await ffmpeg(["-ss", "1", "-i", f, "-frames:v", "1", "-vf", "format=gray", "-f", "rawvideo", "-y", file("box.raw")]);
+  const boxAt = async (f: string, sec = 1) => {
+    await ffmpeg(["-ss", String(sec), "-i", f, "-frames:v", "1", "-vf", "format=gray", "-f", "rawvideo", "-y", file("box.raw")]);
     const px = fs.readFileSync(file("box.raw")), white: number[] = [];
     for (let y = 0; y < H; y++) { let run = 0, best = 0; for (let x = 0; x < W; x++) { run = px[y * W + x] > 246 ? run + 1 : 0; best = Math.max(best, run); } if (best > 240) white.push(y); }
     return white.length ? white.reduce((a, b) => a + b, 0) / white.length / H : null;
   };
   const crop = await renderClip(job(quiet, q.info, q.look, { layout: "track", span: { start: 0, end: 3 }, captions: [], credit: "", options: { ...DEFAULT_REPURPOSE, zoom: false, hook: "text" } }));
-  const [who] = await facesIn(crop.files[0].file), where = await boxAt(crop.files[0].file);
+  const [who] = await facesIn(crop.files[0].file), where = await boxAt(crop.files[0].file), cover = await boxAt(crop.files[0].file, 0);
   assert.ok(who && where !== null && Math.abs(where - who.y) > 0.12, `hook at ${where}, face at ${who?.y}`);
+  assert.ok(cover !== null && Math.abs(cover - where) < 0.01, `the first frame (often the cover) has the hook too: ${cover}`);
   await ffmpeg(["-f", "lavfi", "-i", "sine=f=500:d=2", file("song.wav")]);
   const steps: number[] = [];
   const full = await renderClip(job(quiet, q.info, q.look, { layout: "blur", span: { start: 0, end: 6 }, onProgress: n => steps.push(n), options: { ...DEFAULT_REPURPOSE, template: "remix", hook: "card", outro: "Follow for more", music: file("song.wav"), broll: [face], pip: { file: await people("walk.mp4", 6, ["30+t*45"]), corner: "br", size: 30, sound: true } } }));

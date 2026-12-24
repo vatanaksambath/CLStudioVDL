@@ -164,6 +164,7 @@ await step("37 Auto-fetch: new, wrong input, run now, change, off, delete", asyn
   await win.fill("#wName", "Bamboo from China"); await win.fill("#wKw", "竹子");
   await win.click('[data-pl="douyin"]'); await win.click('[data-pl="youtube"]'); must(/TikHub is paid: this search asks TikHub about 4 times a day/.test(await win.textContent("#wCost")), "cost: " + await win.textContent("#wCost"));
   await win.click(".modal.watch .rmore > summary"); await win.fill('#wF [data-f="min_likes"]', "1000");
+  must(!(await win.textContent("#wErr")), "the old error is still shown after the change");
   await still("20e2-autofetch-dialog");
   await win.click("#wSave"); await win.waitForSelector("#rsub-auto .wcard");
   must(/Every 6 hours/.test(await win.textContent(".wcard")) && /next:/.test(await win.textContent(".wcard")), "card: " + await win.textContent(".wcard"));

@@ -217,9 +217,9 @@ Choose the videos, then the settings. The phone on the right shows how it will l
 - **Clips**: 1 to 10 per video. 15, 30 or 60 seconds, or **Smart**, which looks for the best moments. Clips never overlap, so a short video can give fewer clips.
 - **Make files for**: one file that fits all apps, or one file per app (TikTok, Instagram Reels, Facebook Reels).
 - **Picture**: *Automatic* is best. You can also choose Follow the person, Middle crop, Blurred background, Split screen, Keep clear of buttons (for portrait videos) or Full screen.
-- **Captions and texts**: choose the language. If it is not the language of the video, the captions are translated, for example Chinese to English or Khmer. Add a hook (text or title card) and an end card.
+- **Captions and texts**: choose the language. If it is not the language of the video, the captions are translated, for example Chinese to English or Khmer. Add a hook (text or title card) and an end card. The hook is there from the first frame, so it also shows on the cover.
 - **Voice and sound**: AI voice, your own voice, the sound of the video, music. The music and the video get quieter while somebody speaks. Use only music you may use in videos that earn money.
-- **Extra shots and reaction window**: your own videos or pictures in between, and a small window with your face.
+- **Extra shots and reaction window**: your own videos or pictures in between, and a small window with your face. With "Follow the person", the person in the video moves to the other side, so your window does not cover their face.
 
 Automatic captions, translation, hooks and the AI voice need a **Gemini key** ([Settings](#10-settings-and-your-keys)). Without it, the texts come from the video's title and you can type captions yourself.
 

@@ -149,21 +149,25 @@ export function farPair(s: Shot, crop: number): [Track, Track] | null {
 /** Middle of the window (0-1 of the picture width) at time t; `cut` = jump there, otherwise move in a straight line from the key before. */
 export interface Key { t: number; v: number; cut?: boolean }
 
-export function cameraPath(look: Look, crop: number): Key[] {
+/** How far the person moves to the side (part of the screen) when a reaction window needs the other side. */
+export const ASIDE = 0.16;
+/** `aside` moves the window this part of its width to the right of the person (minus: to the left), so the person stands beside a reaction window. A face is never cut for it. */
+export function cameraPath(look: Look, crop: number, aside = 0): Key[] {
   const lim = (x: number) => Math.min(1 - crop / 2, Math.max(crop / 2, x)), keys: Key[] = [];
   let lastX = 0.5;
   for (const s of look.shots) {
     // parts of the shot with the same person
     for (let a = s.a; a < s.b;) {
       let b = a; while (b < s.b && look.speaker[b] === look.speaker[a]) b++;
-      let want: number[];
+      let want: number[], shift = 0;
       if (s.tracks.length) {
         const xs = s.tracks.map(t => median(t.pts.map(p => p.x))), half = Math.max(...s.tracks.map(t => median(t.pts.map(p => p.s)) / look.aspect)) / 2, l = Math.min(...xs) - half, r = Math.max(...xs) + half;
         const all = s.tracks.length > 1 && r - l < crop * 0.95;      // everybody fits into the window
         want = Array.from({ length: b - a }, (_, j) => (all ? s.tracks.reduce((q, t) => q + at(t, a + j).x, 0) / s.tracks.length : at(s.tracks[look.speaker[a] ?? 0], a + j).x));
         if (all) { b = s.b; want = Array.from({ length: b - a }, (_, j) => s.tracks.reduce((q, t) => q + at(t, a + j).x, 0) / s.tracks.length); }
+        shift = Math.sign(aside) * Math.min(Math.abs(aside) * crop, Math.max(0, (crop - (all ? r - l : 2 * half)) / 2));
       } else want = Array(b - a).fill(s.motion && s.motion.spread < crop * 1.4 ? s.motion.x : s.motion || !keys.length ? 0.5 : lastX);
-      const part = calm(want.map(lim), crop);
+      const part = calm(want.map(x => lim(x + shift)), crop);
       part.forEach((k, j) => keys.push({ t: (a + k.t) / FPS, v: lim(k.v), ...(j === 0 && keys.length ? { cut: true } : {}) }));
       lastX = part[part.length - 1].v;
       a = b;

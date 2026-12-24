@@ -15,7 +15,7 @@ A new page in the menu, **Repurpose**, turns one long or wide video into 1 to 10
 - **Download one or many**: progress for each video, stop, and retry for only what failed.
 - **Clips by themselves**: 15, 30 or 60 seconds, or "Smart", which looks for the best moments. Clips never overlap.
 - **Fits the phone**: the picture follows the person's face, or shows a blurred background, or two views on one screen. Texts stay away from the apps' buttons, and the hook does not cover a face.
-- **Your own touch**: three styles (Light cut, Commentary, Full remix), a hook, captions in 4 looks (Khmer too), translation (for example Chinese to English or Khmer), AI voice or your own recorded voice, extra shots, a reaction window, music that gets quieter while somebody speaks, an end card.
+- **Your own touch**: three styles (Light cut, Commentary, Full remix), a hook that also shows on the cover, captions in 4 looks (Khmer too), translation (for example Chinese to English or Khmer), AI voice or your own recorded voice, extra shots, a reaction window, music that gets quieter while somebody speaks, an end card.
 - **Check and change each clip**: cut, picture, texts, captions and voice, with a preview of what the apps cover. A checklist looks at rights, credit, AI label, captions, sound and more.
 - **Export**: a ZIP with the videos, subtitles, post texts with hashtags and a list for Excel. Or send a clip to Review & Post or the Video Editor. Nothing is posted by itself.
 - **Rights stay with the video**: the monetization check in Review & Post knows these clips, also when you change them in the Video Editor or cut them into Shorts. If the permission has ended, the post is stopped. If the creator's name is missing in the caption, it tells you.

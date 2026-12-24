@@ -190,10 +190,10 @@ export function clipAss(t: ClipTexts, p: Places): string {
       at = end;
     });
   }
-  if (t.hook?.text) {
+  if (t.hook?.text) {          // no fade at the start: apps often take the first frame as the cover, and it needs the hook
     const text = plainText(t.hook.text), size = hookSize(text), big = Math.round(size * 1.25), box = Math.min(66, size);
-    if (t.hook.card) add(8, t.hook.start, t.hook.end, "Card", `\\an5\\pos(${W / 2},${H * 0.42})\\fs${big}\\fad(60,120)\\fscx88\\fscy88\\t(0,220,\\fscx100\\fscy100)`, inRows(text, big, width));
-    else add(8, t.hook.start, t.hook.end, "Hook", `${p.hookBottom !== null ? `\\an2\\pos(${mid},${p.hookBottom})` : `\\pos(${mid},${p.hookTop})`}\\fs${box}\\fad(120,200)`, inRows(text, box, width));
+    if (t.hook.card) add(8, t.hook.start, t.hook.end, "Card", `\\an5\\pos(${W / 2},${H * 0.42})\\fs${big}\\fad(0,120)\\fscx92\\fscy92\\t(0,220,\\fscx100\\fscy100)`, inRows(text, big, width));
+    else add(8, t.hook.start, t.hook.end, "Hook", `${p.hookBottom !== null ? `\\an2\\pos(${mid},${p.hookBottom})` : `\\pos(${mid},${p.hookTop})`}\\fs${box}\\fad(0,200)`, inRows(text, box, width));
   }
   if (t.outro?.text) {
     add(8, t.outro.start, t.outro.end, "Card", `\\an5\\pos(${W / 2},${H * 0.42})\\fs${hookSize(t.outro.text)}\\fad(180,0)`, inRows(plainText(t.outro.text), hookSize(t.outro.text), width));
