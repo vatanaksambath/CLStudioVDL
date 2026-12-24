@@ -1,0 +1,21 @@
+name: trial
+on:
+  push:
+    branches: [mac-trial-3]
+jobs:
+  chrome:
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-26-intel] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node scripts/mac-parts.mjs
+      - name: Three ways to open Chrome
+        run: bash trial-chrome.sh "${{ matrix.os }}"
+      - name: The whole Flow test
+        run: node scripts/ci-run.mjs "Flow after the first opening on ${{ matrix.os }}" npm run test:e2e
