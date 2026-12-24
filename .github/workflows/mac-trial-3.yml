@@ -2,15 +2,17 @@ name: trial
 on:
   push:
     branches: [mac-trial-3]
+permissions:
+  contents: write
 jobs:
   first:
     runs-on: macos-26-intel
-    timeout-minutes: 25
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
       - run: xattr -dr com.apple.quarantine "/Applications/Google Chrome.app" || sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app"
       - name: The very first start of Chrome
-        run: bash trial-first.sh
+        run: bash trial-look.sh
+      - name: Keep the pictures
+        run: |
+          l="$RUNNER_TEMP/shots"; cd "$l" && ls -la && git init -q && git add -A && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Pictures of the Mac trial" && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/mac-trial-user-macos-26-intel
