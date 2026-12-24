@@ -1,7 +1,7 @@
 // Lyric lines and their timing: parse Suno-tagged lyrics, auto-time with Gemini (listens to the song),
 // spread evenly as a fallback, LRC import/export. Fine-tuning happens in the app's tap-to-sync editor.
 import { z } from "zod";
-import { GoogleGenAI } from "@google/genai";
+import { gemini } from "../gemini";
 import type { AudioAnalysis, LyricLine, SongSection } from "../../shared/music";
 
 export interface ParsedLine { text: string; section: SongSection }
@@ -59,7 +59,7 @@ const TimingSchema = z.object({
 
 /** Gemini listens to the song and returns when each numbered line is sung. */
 export async function alignWithGemini(audioPath: string, lines: ParsedLine[], apiKey: string, model: string, duration: number): Promise<LyricLine[]> {
-  const g = new GoogleGenAI({ apiKey });
+  const g = gemini(apiKey);
   const file = await g.files.upload({ file: audioPath, config: { mimeType: audioPath.toLowerCase().endsWith(".wav") ? "audio/wav" : "audio/mpeg" } });
   // wait until the file is processed
   for (let i = 0; i < 30 && file.state && String(file.state) === "PROCESSING"; i++) {

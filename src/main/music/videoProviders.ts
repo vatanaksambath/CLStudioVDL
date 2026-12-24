@@ -1,8 +1,8 @@
-// Image -> video clip providers: Kling (official API), Veo (Gemini API), Flow (user's own account), Ken Burns (free).
+// Image -> video clip providers: Kling (official API), Gemini Omni (Gemini API), Flow (user's own account), Ken Burns (free).
 import fs from "node:fs";
 import path from "node:path";
 import { createHmac } from "node:crypto";
-import { GoogleGenAI } from "@google/genai";
+import { gemini } from "../gemini";
 import { ffmpeg } from "./ffmpeg";
 import type { Aspect, VideoProviderId } from "../../shared/music";
 
@@ -123,30 +123,44 @@ export class KlingProvider implements VideoProvider {
 
 export const LIPSYNC_PATH = "/v1/videos/lip-sync";
 
-// ---------------- Veo (Gemini API) ----------------
-export class VeoProvider implements VideoProvider {
-  id = "veo" as const;
-  constructor(private o: { apiKey: string; model: string }) {}
+// ---------------- Gemini Omni (Gemini API) ----------------
+/** Omni makes 3 to 15 whole seconds. */
+export const omniSeconds = (s: number) => Math.min(15, Math.max(3, Math.round(s)));
+export class OmniProvider implements VideoProvider {
+  id = "veo" as const;                              // the name in saved settings: Omni took the place of Veo on the Gemini API in 2026
+  constructor(private o: { apiKey: string; model: string; waitMs?: number }) {}
   async animate(job: AnimateJob): Promise<string> {
-    if (!this.o.apiKey) throw new Error("Add your Gemini API key in Settings (Veo needs billing enabled).");
-    const g = new GoogleGenAI({ apiKey: this.o.apiKey });
-    let op = await g.models.generateVideos({
-      model: this.o.model,
-      prompt: job.prompt,
-      image: { imageBytes: fs.readFileSync(job.image).toString("base64"), mimeType: job.image.endsWith(".png") ? "image/png" : "image/jpeg" },
-      config: { numberOfVideos: 1, aspectRatio: job.aspect === "1:1" ? "9:16" : job.aspect, durationSeconds: Math.min(8, Math.max(4, Math.round(job.seconds))) },
-    });
-    const deadline = Date.now() + 15 * 60_000;
-    while (!op.done && Date.now() < deadline) {
-      await sleep(10_000, job.signal);
-      op = await g.operations.getVideosOperation({ operation: op });
-    }
-    const video = op.response?.generatedVideos?.[0]?.video;
-    if (!video) throw new Error(`Veo returned no video${op.response?.raiMediaFilteredCount ? " (blocked by safety filters)" : ""}.`);
+    if (!this.o.apiKey) throw new Error("Add your Gemini API key in Settings (videos need a key with billing).");
+    const g = gemini(this.o.apiKey), wait = this.o.waitMs ?? 5000;
+    let r;
+    try {
+      r = await g.interactions.create({
+        model: this.o.model,
+        input: [
+          { type: "image", data: fs.readFileSync(job.image).toString("base64"), mime_type: /\.png$/i.test(job.image) ? "image/png" : /\.webp$/i.test(job.image) ? "image/webp" : "image/jpeg" },
+          { type: "text", text: `${job.prompt}\nThe picture is the first frame. A single unbroken scene, continuous camera, no scene cuts.` },
+        ],
+        response_format: { type: "video", aspect_ratio: job.aspect === "16:9" ? "16:9" : "9:16", duration: `${omniSeconds(job.seconds)}s`, delivery: "uri" },
+        generation_config: { video_config: { task: "image_to_video" } },
+      }, { retries: { strategy: "none" }, signal: job.signal });          // every request is paid: never sent twice by itself
+      for (const end = Date.now() + 15 * 60_000; ["in_progress", "queued"].includes(r.status) && Date.now() < end;) { await sleep(wait, job.signal); r = await g.interactions.get(r.id, undefined, { signal: job.signal }); }
+    } catch (e) { throw job.signal?.aborted ? new Error("cancelled") : omniError(e, this.o.model); }
+    const video = r.output_video, said = [...(r.errors ?? []).map(e => e.message), ...(r.steps ?? []).map(s => (s.type === "model_output" ? s.error?.message : undefined)), r.output_text].find(Boolean);
+    if (!video?.uri && !video?.data) throw new Error(`Gemini Omni made no video: ${said ? said.slice(0, 200) : `status "${r.status}"`}. Change the motion prompt and try again.`);
     fs.mkdirSync(path.dirname(job.out), { recursive: true });
-    await g.files.download({ file: video, downloadPath: job.out });
-    return job.out;
+    if (video.data) { fs.writeFileSync(job.out, Buffer.from(video.data, "base64")); return job.out; }
+    for (let n = 0; ; n++) {                        // the video is paid for: a network problem while loading it must not lose it
+      try { await g.files.download({ file: video.uri!, downloadPath: job.out }); return job.out; }
+      catch (e) { if (n >= 11 || job.signal?.aborted) throw new Error(`The video is ready at Google but could not be loaded: ${String((e as Error).message ?? e).slice(0, 160)}`); await sleep(wait, job.signal); }
+    }
   }
+}
+function omniError(e: unknown, model: string): Error {
+  const m = String((e as Error).message ?? e), s = Number((e as { status?: number; statusCode?: number }).status ?? (e as { statusCode?: number }).statusCode ?? 0);
+  if (s === 404) return new Error(`Google does not know the video model "${model}". Check its name in Settings → Music video.`);
+  if (s === 401 || s === 403) return new Error("Gemini did not accept the key for videos. Videos need a key with billing (aistudio.google.com).");
+  if (s === 429) return new Error("The video limit of your Gemini key is used up for now, or the key has no billing.");
+  return new Error(`Gemini Omni: ${m.slice(0, 240)}`);
 }
 
 // ---------------- Flow (the user's own Google account, through the Flow window) ----------------
@@ -194,7 +208,7 @@ export class KenBurnsProvider implements VideoProvider {
 export function estimateCost(provider: VideoProviderId, scenes: number, seconds: number, mode: "std" | "pro"): string {
   switch (provider) {
     case "kling": return `${scenes} Kling clips × ${seconds >= 8 ? 10 : 5} s (${mode}). Check the price per clip on your Kling API plan.`;
-    case "veo": return `${scenes} Veo clips × ${Math.min(8, Math.max(4, seconds))} s = ${scenes * Math.min(8, Math.max(4, seconds))} s of Veo (billed per second on the Gemini API).`;
+    case "veo": return `${scenes} Gemini Omni clips × ${omniSeconds(seconds)} s = ${scenes * omniSeconds(seconds)} s of video, billed by Google on your Gemini key.`;
     case "flow": return `${scenes} generations from your own Flow credits (no API bill).`;
     default: return "Free: slow zoom over the pictures, no AI video.";
   }

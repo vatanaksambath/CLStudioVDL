@@ -1,6 +1,6 @@
 // Auto captions: Gemini listens to the timeline's sound and returns timed words/phrases,
 // which become short caption texts (a few words each, like Reels/Shorts captions).
-import { GoogleGenAI } from "@google/genai";
+import { gemini } from "../gemini";
 import { z } from "zod";
 import type { TextItem } from "../../shared/editor";
 
@@ -10,7 +10,7 @@ const TranscriptSchema = z.object({
 export type Segment = z.infer<typeof TranscriptSchema>["segments"][number];
 
 export async function transcribeWithGemini(audioPath: string, apiKey: string, model: string, duration: number, language = "the spoken language"): Promise<Segment[]> {
-  const g = new GoogleGenAI({ apiKey });
+  const g = gemini(apiKey);
   const file = await g.files.upload({ file: audioPath, config: { mimeType: "audio/mpeg" } });
   for (let i = 0; i < 60 && file.state && String(file.state) === "PROCESSING"; i++) {
     await new Promise(r => setTimeout(r, 2000));

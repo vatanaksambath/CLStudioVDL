@@ -92,8 +92,8 @@ export interface MusicGenSettings {
   klingModel: string;
   klingMode: "std" | "pro";
   klingBaseUrl: string;
-  veoModel: string;
-  clipSeconds: number;         // 5 or 10 for Kling, 4-8 for Veo
+  veoModel: string;            // Google's paid video model on the Gemini API (Omni; it was Veo before)
+  clipSeconds: number;         // 5 or 10 for Kling, 3-15 for Gemini Omni
   maxScenes: number;           // unique pictures/clips (cost control)
   concurrency: number;
   lipSync: boolean;            // singing close-ups: AI marks them, then they are lip-synced to the song
@@ -102,12 +102,18 @@ export interface MusicGenSettings {
   formats: Aspect[];           // shapes made for new projects: first = main video; a second = extra video, same song
 }
 
-export const NANO_BANANA_PRO = "gemini-3-pro-image-preview";
+export const NANO_BANANA_PRO = "gemini-3-pro-image", OMNI = "gemini-omni-1.2-flash";
 export const IMAGE_MODELS: [string, string][] = [
-  [NANO_BANANA_PRO, "Nano Banana Pro (Gemini 3 Pro Image), best"],
-  ["gemini-2.5-flash-image", "Nano Banana (Gemini 2.5 Flash Image), cheaper"],
-  ["auto", "Newest available (auto)"],
+  [NANO_BANANA_PRO, "Nano Banana Pro"],
+  ["gemini-nano-banana-3", "Nano Banana 3, the newest"],
+  ["gemini-nano-banana-2.1", "Nano Banana 2.1, fast"],
+  ["gemini-3.1-flash-lite-image", "Nano Banana 2 Lite, lowest cost"],
+  ["auto", "Newest fast one (auto)"],
 ];
+/** Google switched these off in 2026: settings from older versions of the app get the model that took their place. */
+export function currentModels<T extends Pick<MusicGenSettings, "imageModel" | "veoModel">>(m: T): T {
+  return { ...m, imageModel: (m.imageModel ?? "").trim().replace(/^(gemini-[\d.]+-(?:pro|flash)-image)-preview$/, "$1") || NANO_BANANA_PRO, veoModel: /^\s*(veo-|$)/.test(m.veoModel ?? "") ? OMNI : m.veoModel.trim() };
+}
 
 export interface PostItem {
   id: string;
@@ -164,7 +170,7 @@ export const DEFAULT_RENDER: MusicRenderSettings = {
 
 export const DEFAULT_GEN: MusicGenSettings = {
   imageModel: NANO_BANANA_PRO, videoProvider: "flow", klingModel: "kling-v2-1", klingMode: "std",
-  klingBaseUrl: "https://api-singapore.klingai.com", veoModel: "veo-3.1-fast-generate-preview",
+  klingBaseUrl: "https://api-singapore.klingai.com", veoModel: OMNI,
   clipSeconds: 8, maxScenes: 24, concurrency: 2, lipSync: true,
   lipSyncProvider: "auto", falModel: "fal-ai/sync-lipsync/v2", formats: ["9:16", "16:9"],
 };

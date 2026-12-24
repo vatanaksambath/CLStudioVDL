@@ -2,7 +2,7 @@
 import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { GoogleGenAI } from "@google/genai";
+import { gemini } from "../gemini";
 
 export interface AiConfig { provider: "gemini" | "claude"; geminiModel: string; claudeModel: string }
 export interface AiKeys { geminiKey?: string; claudeKey?: string }
@@ -32,7 +32,7 @@ export function makeAiJson(ai: AiConfig, keys: AiKeys): AiJson {
       return res.parsed_output as T;
     }
     if (!keys.geminiKey) throw new Error("Add your Gemini API key in Settings → Connections (free at aistudio.google.com).");
-    const g = new GoogleGenAI({ apiKey: keys.geminiKey });
+    const g = gemini(keys.geminiKey);
     const res = await g.models.generateContent({
       model: ai.geminiModel,
       contents: user,

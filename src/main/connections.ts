@@ -1,8 +1,9 @@
 // "Connections" in Settings: each service the user connects with their own account or key, and a live check.
 import Anthropic from "@anthropic-ai/sdk";
-import { GoogleGenAI } from "@google/genai";
+import { gemini } from "./gemini";
 import { getApiKeys, getSecret, getSettings } from "./settings";
 import { KlingProvider } from "./music/videoProviders";
+import { pickImageModel } from "./music/images";
 import { FalLipSync } from "./music/lipsync";
 import type { MusicService } from "./music/service";
 import type { FlowStatus } from "../shared/types";
@@ -28,12 +29,12 @@ export async function testConnection(which: ConnectionId, d: { music: MusicServi
       case "gemini": {
         const key = getApiKeys().geminiKey;
         if (!key) return { ok: false, message: "No Gemini API key. Get one free at aistudio.google.com → Get API key." };
-        const g = new GoogleGenAI({ apiKey: key });
-        const want = s.music.imageModel === "auto" ? NANO_BANANA_PRO : s.music.imageModel;
+        const g = gemini(key);
         const names: string[] = [];
         for await (const m of await g.models.list({ config: { pageSize: 200 } })) names.push((m.name ?? "").replace(/^models\//, ""));
-        const img = names.includes(want), veo = names.some(n => n === s.music.veoModel);
-        return { ok: true, message: `Key works. Pictures: ${want} ${img ? "✅" : "⚠ not listed for this key (needs billing?)"} · Veo: ${s.music.veoModel} ${veo ? "✅" : "⚠ not listed (Veo needs billing)"}` };
+        const has = (what: string, n: string) => `${what}: ${n} ${names.includes(n) ? "✅" : "⚠ not in the list of this key"}`;
+        return { ok: true, message: `Key works. ${[has("Text", s.ai.geminiModel), has("Pictures", s.music.imageModel === "auto" ? pickImageModel(names) ?? NANO_BANANA_PRO : s.music.imageModel),
+          ...(s.music.videoProvider === "veo" ? [has("Videos", s.music.veoModel)] : [])].join(" · ")}` };
       }
       case "claude": {
         const key = getApiKeys().claudeKey;

@@ -260,9 +260,9 @@ For YouTube, TikTok and Instagram, use the files and text from the post kit and 
 
 **Target countries.** Pick or change your countries here at any time (right-click a country to make it the main one). **Use the best times** fills in the posting times for them. Subtitle languages follow your countries (you can change them).
 
-**Music video settings.** Picture model (Nano Banana Pro is best), what animates the scenes (Google Flow / Veo, Veo through the Gemini API, Kling, or a free slow zoom), which videos to make for new projects, and lip-sync.
+**Music video settings.** Picture model (Nano Banana Pro is best), what animates the scenes (Google Flow / Veo, Gemini Omni through the Gemini API, Kling, or a free slow zoom), which videos to make for new projects, and lip-sync.
 
-> Some options cost money on your own accounts: Nano Banana Pro pictures (about $0.13 each), Veo through the Gemini API, Kling and fal.ai. The app always asks before a paid job.
+> Some options cost money on your own accounts: Nano Banana Pro pictures (about $0.13 each), Gemini Omni videos, Kling and fal.ai. The app always asks before a paid job.
 
 ---
 

@@ -3,7 +3,7 @@
 import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { GoogleGenAI } from "@google/genai";
+import { gemini } from "../gemini";
 import type { SongPlan } from "../../shared/music";
 
 export interface SongRequest {
@@ -81,7 +81,7 @@ export async function writeSong(
     return checkSong(res.parsed_output);
   }
   if (!keys.geminiKey) throw new Error("Add your Gemini API key in Settings (free at aistudio.google.com).");
-  const g = new GoogleGenAI({ apiKey: keys.geminiKey });
+  const g = gemini(keys.geminiKey);
   const res = await g.models.generateContent({
     model: ai.geminiModel,
     contents: songUserPrompt(r),

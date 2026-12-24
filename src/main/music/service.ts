@@ -12,7 +12,7 @@ import { decodeAudio, ffmpeg, mediaDuration } from "./ffmpeg";
 import { parseLyrics, spreadLyrics, alignWithGemini, fromLrc, toLrc } from "./lyrics";
 import { planCuts, buildStoryboard, writeScenePrompts, splitSingScenes } from "./storyboard";
 import { generateImage } from "./images";
-import { KlingProvider, VeoProvider, FlowProvider, KenBurnsProvider, estimateCost, type FlowLike, type VideoProvider } from "./videoProviders";
+import { KlingProvider, OmniProvider, FlowProvider, KenBurnsProvider, estimateCost, type FlowLike, type VideoProvider } from "./videoProviders";
 import { renderMusicVideo, frameSize } from "./render";
 import { FalLipSync, smallClip } from "./lipsync";
 import { FacebookClient, buildCaption } from "./facebook";
@@ -371,7 +371,7 @@ export class MusicService {
     const g = this.d.settings().music;
     switch (g.videoProvider) {
       case "kling": return new KlingProvider({ accessKey: this.d.secret("klingAccess") ?? "", secretKey: this.d.secret("klingSecret") ?? "", baseUrl: g.klingBaseUrl, model: g.klingModel, mode: g.klingMode });
-      case "veo": return new VeoProvider({ apiKey: this.d.keys().geminiKey ?? "", model: g.veoModel });
+      case "veo": return new OmniProvider({ apiKey: this.d.keys().geminiKey ?? "", model: g.veoModel });
       case "flow": if (!this.d.flow) throw new Error("Flow is not available."); return new FlowProvider(this.d.flow());
       default: return new KenBurnsProvider();
     }

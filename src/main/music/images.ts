@@ -1,13 +1,19 @@
 // Picture generation with Gemini's image model, using reference pictures so the character stays the same.
 import fs from "node:fs";
 import path from "node:path";
-import { GoogleGenAI } from "@google/genai";
+import type { GoogleGenAI } from "@google/genai";
+import { gemini } from "../gemini";
 import type { Aspect } from "../../shared/music";
 
-const FALLBACK_IMAGE_MODEL = "gemini-2.5-flash-image";
+const FALLBACK_IMAGE_MODEL = "gemini-3.1-flash-image";
 let autoModel: string | null = null;
 
-/** "auto": newest Gemini model that can output images through generateContent. */
+/** "auto": the newest fast picture model of the list; the big ones ("pro", Nano Banana 3) only when there is nothing else, because they cost more. */
+export function pickImageModel(names: string[]): string | null {
+  const v = (n: string) => Number(/(?:gemini|banana)-(\d+(?:\.\d+)?)/.exec(n)?.[1] ?? 0);
+  const rank = (n: string) => (/^gemini-nano-banana-2/.test(n) ? 0 : /flash-image/.test(n) ? 1 : /flash-lite-image/.test(n) ? 2 : /nano-banana-3/.test(n) ? 3 : 4);
+  return names.filter(n => /^gemini-.*(image|nano-banana)/.test(n) && !/tts|edit|preview/.test(n)).sort((a, b) => rank(a) - rank(b) || v(b) - v(a))[0] ?? null;
+}
 export async function resolveImageModel(g: GoogleGenAI, wanted: string): Promise<string> {
   if (wanted && wanted !== "auto") return wanted;
   if (autoModel) return autoModel;
@@ -16,15 +22,12 @@ export async function resolveImageModel(g: GoogleGenAI, wanted: string): Promise
     const pager = await g.models.list({ config: { pageSize: 200 } });
     for await (const m of pager) {
       const n = (m.name ?? "").replace(/^models\//, "");
-      if (/gemini.*image/i.test(n) && !/preview-tts|edit/i.test(n) && (m.supportedActions ?? ["generateContent"]).includes("generateContent")) names.push(n);
+      if ((m.supportedActions ?? ["generateContent"]).includes("generateContent")) names.push(n);
     }
-    // newest version number first, "flash" before "pro" for cost
-    names.sort((a, b) => ver(b) - ver(a) || (a.includes("flash") ? -1 : 1));
-    autoModel = names[0] ?? FALLBACK_IMAGE_MODEL;
+    autoModel = pickImageModel(names) ?? FALLBACK_IMAGE_MODEL;
   } catch { autoModel = FALLBACK_IMAGE_MODEL; }
   return autoModel;
 }
-const ver = (n: string) => Number((/gemini-(\d+(?:\.\d+)?)/.exec(n) ?? [])[1] ?? 0);
 
 /** Composition per screen shape, so each video looks made for its screen (not just cropped). */
 export const FRAMING: Record<Aspect, string> = {
@@ -39,7 +42,7 @@ export async function generateImage(opts: {
   apiKey: string; model: string; prompt: string; refs: string[]; aspect: Aspect; out: string; signal?: AbortSignal;
   sceneRef?: string;            // the same scene already made in the other shape: re-frame it, keep the look
 }): Promise<string> {
-  const g = new GoogleGenAI({ apiKey: opts.apiKey });
+  const g = gemini(opts.apiKey);
   const model = await resolveImageModel(g, opts.model);
   const parts: { inlineData?: { data: string; mimeType: string }; text?: string }[] = opts.refs
     .filter(f => fs.existsSync(f)).slice(0, 3)
