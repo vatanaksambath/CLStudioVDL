@@ -1,0 +1,33 @@
+start
+
+> clstudiovdl@1.3.0 test:ui
+> npm run build && node scripts/ui-tests.mjs dub
+
+
+> clstudiovdl@1.3.0 build
+> node scripts/build.mjs
+
+
+  dist/preload.js      15.8kb
+  dist/preload.js.map  35.8kb
+
+⚡ Done in 110ms
+
+  dist/speech.js      26.1kb
+  dist/speech.js.map  77.4kb
+
+⚡ Done in 151ms
+
+  dist/renderer/renderer.js      411.1kb
+  dist/renderer/renderer.js.map  957.8kb
+
+⚡ Done in 1426ms
+
+  dist/main.js      3.4mb ⚠️
+  dist/main.js.map  9.7mb
+
+⚡ Done in 1815ms
+built dist/
+[ui-dub] Downloading Electron binary...
+[ui-dub] • 50 Test videos … ok
+[ui-dub] • 51 Home -> Dubbing: what is needed; the key for the Khmer voices in Settings (wrong key, right key) … ok
