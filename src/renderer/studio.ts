@@ -8,7 +8,7 @@ import {
   type ClipPreset, type ConfirmedRights, type DiscoveryMode, type DiscoveryResult, type QueuePage, type RepurposeOptions, type RightsStatus, type SourceFilters, type SourcePlatform, type SourceVideo, type StudioClip,
   type StudioJob, type StudioJobItem, type StudioSettings, type Watch,
 } from "../shared/studio";
-import { $, IMAGE_EXT, VIDEO_EXT, ask, copyText, dropFiles, emptyState, errMsg, esc, fileUrl, fmtNum, icon, mmss, modal, onEdit, openTab, redraw, toast } from "./ui";
+import { $, IMAGE_EXT, VIDEO_EXT, ask, copyText, dropFiles, emptyState, errMsg, esc, fileUrl, fmtNum, icon, mmss, modal, openTab, redraw, taken, toast } from "./ui";
 import { openEdit } from "./editor";
 import { clipJobChanged, exportDialog, openClip, safeZones } from "./studioClip";
 
@@ -113,16 +113,17 @@ function readFilters(el: HTMLElement): SourceFilters {
   el.querySelectorAll<HTMLInputElement>("[data-f]").forEach(i => { const k = i.dataset.f!, v = i.type === "checkbox" ? i.checked : i.value.trim(); if (v) f[k] = k === "region" || k === "orientation" || k === "cc_only" ? v : Number(v); });
   return f as SourceFilters;
 }
+const pname = (p: { id: string; name: string }) => (p.id === "other" ? "Your licensed libraries" : p.name);
 const canKey = (m: DiscoveryMode) => (m === "niche" ? "keyword" : m) as "trending" | "keyword" | "hashtag" | "creator";
 const platformOptions = (cur: string, m: DiscoveryMode) => option("all", "All connected platforms", cur) + (["china", "global", "local"] as const).map(g => `<optgroup label="${{ china: "Chinese platforms", global: "Global platforms", local: "Other" }[g]}">${
-  st.platforms.filter(p => p.group === g).map(p => option(p.id, `${p.id === "other" ? "Your licensed libraries" : p.name}${!p.on ? " (switched off)" : p.can[canKey(m)] ? "" : " (not connected)"}`, cur)).join("")}</optgroup>`).join("");
+  st.platforms.filter(p => p.group === g).map(p => option(p.id, `${pname(p)}${!p.on ? " (switched off)" : p.can[canKey(m)] ? "" : " (not connected)"}`, cur)).join("")}</optgroup>`).join("");
 function drawConn() {
   const m = inp("rMode").value as DiscoveryMode, mode = MODES.find(x => x.id === m)!, p = inp("rPlat").value || "all";
   $("rPlat").innerHTML = platformOptions(p, m);
   $("rKwL").hidden = m === "trending"; $("rKwT").textContent = mode.label; inp("rKw").placeholder = mode.ph;
   if (m === "niche" && !inp("rKw").value) inp("rKw").value = settings.grow.niche;
   const list = st.platforms.filter(x => x.on && x.can[canKey(m)] && (p === "all" || x.id === p)), paid = list.some(x => x.can[canKey(m)] === "TikHub");
-  $("rConn").innerHTML = list.length ? `Asks ${list.map(x => `<b>${esc(x.name)}</b>`).join(", ")}.${p === "all" && list.length < 4 ? ' More platforms: <button class="linkb" data-act="sub" data-id="sources">connect them in Sources</button>.' : ""}${paid ? " TikHub takes credit from your TikHub account for every request." : ""}`
+  $("rConn").innerHTML = list.length ? `Asks ${list.map(x => `<b>${esc(pname(x))}</b>`).join(", ")}.${p === "all" && list.length < 4 ? ' More platforms: <button class="linkb" data-act="sub" data-id="sources">connect them in Sources</button>.' : ""}${paid ? " TikHub takes credit from your TikHub account for every request." : ""}`
     : `<span class="warn">Not connected for this search yet.</span> <button class="linkb" data-act="sub" data-id="sources">Open Sources</button>`;
 }
 const notesHtml = (r: { notes: DiscoveryResult["notes"] }) => r.notes.map(n => `<div class="hint">${icon(n.code === "tip" ? "bulb" : "info")}<span><b>${esc(platformName(n.platform))}:</b> ${esc(n.message)}</span></div>`).join("");
@@ -133,7 +134,7 @@ function drawFound(r?: DiscoveryResult) {
     const text = r.items.length ? `<div class="row"><b>${r.items.length} video${s_(r.items.length)}</b><span class="muted small">${r.added} new, ${r.updated} already in your list${r.filtered ? `, ${r.filtered} did not pass your filters` : ""}</span><span class="grow"></span><button data-act="sub" data-id="rights">Go to Check rights ${icon("arrow-right")}</button></div>` : "";
     $("rNotes").innerHTML = notesHtml(r) + text;
   }
-  $("rFound").innerHTML = foundIds.length ? foundIds.flatMap(id => (seen.has(id) ? [vcard(seen.get(id)!)] : [])).join("") : r ? emptyState("search", "Nothing found", r.filtered ? `${r.filtered} video${s_(r.filtered)} did not pass your filters. Make the filters wider.` : "Try other words or another platform.") : "";
+  redraw($("rFound"), foundIds.length ? foundIds.flatMap(id => (seen.has(id) ? [vcard(seen.get(id)!)] : [])).join("") : r ? emptyState("search", "Nothing found", r.filtered ? `${r.filtered} video${s_(r.filtered)} did not pass your filters. Make the filters wider.` : "Try other words or another platform.") : "");
 }
 async function find(b: HTMLButtonElement) {
   const m = inp("rMode").value as DiscoveryMode;
@@ -179,9 +180,8 @@ async function loadQueue() {
   list = r; page = r.page;
   const c = r.counts, ready = c.owned + c.licensed + c.approved + c.public_domain, chips: [typeof filter, string, number][] = [["unverified", "To check", c.unverified], ["ready", "Ready to use", ready], ["owned", RIGHTS_LABEL.owned, c.owned], ["licensed", RIGHTS_LABEL.licensed, c.licensed], ["approved", RIGHTS_LABEL.approved, c.approved], ["public_domain", RIGHTS_LABEL.public_domain, c.public_domain], ["rejected", RIGHTS_LABEL.rejected, c.rejected]];
   $("rChips").innerHTML = chips.filter(([id, , n]) => n || id === "unverified" || id === "ready" || id === filter).map(([id, name, n]) => `<button class="chip ${filter === id ? "on" : ""}" data-filter="${id}">${esc(name)} <b>${n}</b></button>`).join("");
-  $("rList").innerHTML = r.items.map(vcard).join("");
-  if (!r.items.length) $("rList").innerHTML = filter === "unverified" ? emptyState("shield", "Nothing to check", "Videos you find or paste land here first. You say how you may use each one.", `<button class="primary" data-act="sub" data-id="find">${icon("search")} Find videos</button>`)
-    : emptyState("film", "No videos here", filter === "ready" ? "Confirm the rights of a video first. Then you can make clips from it." : "Choose another group above.", filter === "ready" ? `<button data-filter="unverified">${icon("shield")} Check rights</button>` : "");
+  redraw($("rList"), r.items.length ? r.items.map(vcard).join("") : filter === "unverified" ? emptyState("shield", "Nothing to check", "Videos you find or paste land here first. You say how you may use each one.", `<button class="primary" data-act="sub" data-id="find">${icon("search")} Find videos</button>`)
+    : emptyState("film", "No videos here", filter === "ready" ? "Confirm the rights of a video first. Then you can make clips from it." : "Choose another group above.", filter === "ready" ? `<button data-filter="unverified">${icon("shield")} Check rights</button>` : ""));
   $("rPages").innerHTML = r.pages > 1 ? `<button class="icon" data-page="${page - 1}" ${page <= 1 ? "disabled" : ""} title="Back">${icon("chevron-left")}</button><span class="small muted">Page ${page} of ${r.pages}</span><button class="icon" data-page="${page + 1}" ${page >= r.pages ? "disabled" : ""} title="Next">${icon("chevron-right")}</button>` : "";
   drawBulk(); void countsAgain();
 }
@@ -295,7 +295,7 @@ async function loadMake() {
 const pct = (x: number) => `${Math.round(x * 100)} %`;
 const pick = <K extends keyof RepurposeOptions>(k: K, label: string, list: [unknown, string][]) => `<label>${label}<select data-o="${k}" data-k="o-${k}">${list.map(([v, l]) => option(v, l, opts[k])).join("")}</select></label>`;
 const tick = (k: keyof RepurposeOptions, label: string, title = "") => `<label class="chk" title="${esc(title)}"><input type="checkbox" data-o="${k}" ${opts[k] ? "checked" : ""}> ${label}</label>`;
-const slide = (k: "source_volume" | "music_volume", label: string) => `<label>${label} <span class="muted" data-out="${k}">${pct(opts[k])}</span><input type="range" min="0" max="1" step="0.05" data-o="${k}" data-k="o-${k}" value="${opts[k]}"></label>`;
+const slide = (k: "source_volume" | "music_volume", label: string) => `<label><span>${label} <b data-out="${k}">${pct(opts[k])}</b></span><input type="range" min="0" max="1" step="0.05" data-o="${k}" data-k="o-${k}" value="${opts[k]}"></label>`;
 const LOOKS: [string, string][] = [["bold-pop", "Bold"], ["clean", "Clean"], ["boxed", "Box"], ["karaoke-yellow", "Yellow words"]];
 const SAMPLE: Record<string, string> = { km: "អត្ថបទបង្ហាញដូចនេះ", zh: "字幕是这样的", ja: "字幕はこのように", ko: "자막은 이렇게" };
 
@@ -352,7 +352,7 @@ function drawMake() {
 function setOption(t: HTMLInputElement) {
   const k = t.dataset.o as keyof RepurposeOptions, v = t.type === "checkbox" ? t.checked : t.type === "number" || t.type === "range" ? Number(t.value) : t.value;
   opts = cleanOptions({ ...opts, [k]: v } as Partial<RepurposeOptions>);
-  drawMake();
+  taken(t); drawMake();
 }
 async function pickFile(kind: "music" | "broll" | "pip") {
   if (kind === "music") { const f = await api.pickAudio(); if (f) opts = { ...opts, music: f }; }
@@ -414,8 +414,8 @@ function drawJobs() {
   const all = [...jobs.values()].sort((a, b) => b.created_at.localeCompare(a.created_at));
   if (!open.size && all.length) open.add(all[0].job_id);
   drawn.clear(); all.forEach(j => drawn.set(j.job_id, shape(j)));
-  $("rsub-jobs").innerHTML = all.length ? `<div class="row"><span class="muted small">Finished videos and clips are kept when you stop or close the app. Retry goes on with the rest.</span><span class="grow"></span><button data-act="root">${icon("folder")} Open the folder</button></div>${all.map(jobHtml).join("")}`
-    : emptyState("package", "No jobs yet", "Downloads and clips appear here with their progress. You can stop, retry, check, change and export them.", `<button class="primary" data-act="sub" data-id="make">${icon("scissors")} Make clips</button>`);
+  redraw($("rsub-jobs"), all.length ? `<div class="row"><span class="muted small">Finished videos and clips are kept when you stop or close the app. Retry goes on with the rest.</span><span class="grow"></span><button data-act="root">${icon("folder")} Open the folder</button></div>${all.map(jobHtml).join("")}`
+    : emptyState("package", "No jobs yet", "Downloads and clips appear here with their progress. You can stop, retry, check, change and export them.", `<button class="primary" data-act="sub" data-id="make">${icon("scissors")} Make clips</button>`));
 }
 function jobChanged(j: StudioJob) {
   const was = jobs.get(j.job_id)?.status;
@@ -425,9 +425,8 @@ function jobChanged(j: StudioJob) {
     if (!tab.classList.contains("active") || sub !== "jobs") toast(j.status === "failed" ? "A Repurpose job failed." : finished(j).length ? `${finished(j).length} clip${s_(finished(j).length)} ready.` : "Download finished.", j.status === "failed" ? "warn" : "ok", { action: { label: "Open", run: () => showSub("jobs") } });
   }
   if (sub !== "jobs") return;
-  const el = tab.querySelector<HTMLElement>(`[data-j="${j.job_id}"]`), now = shape(j);
-  if (!el) return drawJobs();
-  if (drawn.get(j.job_id) !== now) { drawn.set(j.job_id, now); el.outerHTML = jobHtml(j); return; }
+  const el = tab.querySelector<HTMLElement>(`[data-j="${j.job_id}"]`);
+  if (!el || drawn.get(j.job_id) !== shape(j)) return drawJobs();
   const bar = (b: Element | null, p: number, t: string) => { if (b) { (b.firstElementChild as HTMLElement).style.width = `${p}%`; b.lastElementChild!.textContent = t; } };
   for (const i of j.items) {
     bar(el.querySelector(`[data-ip="${j.job_id}/${i.item_id}"]`), i.progress_pct, `${STAGE[i.stage] ?? i.stage} · ${i.progress_pct} %`);
@@ -453,12 +452,12 @@ const clockOf = (s: string) => { const m = /^(\d+) (\d+) \* \* (\*|1-5)$/.exec(s
 const inWords = (s: string) => { const c = clockOf(s), e = EVERY.find(x => x[0] === s); return e ? e[1] : c ? `${c.kind === "day" ? "Every day" : "Monday to Friday"} at ${c.time}` : s; };
 function drawWatches() {
   const what = (w: Watch) => `${MODES.find(m => m.id === w.mode)!.name}${w.keyword ? `: ${w.keyword}` : ""} · ${w.platforms.map(platformName).join(", ")} · up to ${w.limit} each`;
-  $("rsub-auto").innerHTML = `<div class="row"><span class="muted">Saved searches run by themselves while the app is open. New videos go to <b>Check rights</b>; nothing is downloaded or posted.</span><span class="grow"></span><button class="primary" data-act="wnew">${icon("plus")} New saved search</button></div>
+  redraw($("rsub-auto"), `<div class="row"><span class="muted">Saved searches run by themselves while the app is open. New videos go to <b>Check rights</b>; nothing is downloaded or posted.</span><span class="grow"></span><button class="primary" data-act="wnew">${icon("plus")} New saved search</button></div>
     ${st.watches.map(w => `<div class="card wcard"><div class="chead"><h3>${esc(w.name)}</h3><label class="chk"><input type="checkbox" data-won="${w.id}" ${w.enabled ? "checked" : ""}> On</label></div>
       <div class="small muted">${esc(what(w))}</div><div class="small">${icon("clock")} ${esc(inWords(w.schedule))}${w.next_run ? ` · next: ${esc(when(w.next_run))}` : ""}${w.last_run ? ` · last: ${esc(when(w.last_run))}${w.last_result && !w.last_error ? ` (${esc(w.last_result)})` : ""}` : ""}</div>
       ${w.last_error ? `<div class="warn">${esc(w.last_error)}</div>` : ""}
       <div class="vbtn"><button data-act="wrun" data-id="${w.id}">${icon("play")} Run now</button><button data-act="wedit" data-id="${w.id}">Change</button><span class="grow"></span><button class="ghost icon" data-act="wdel" data-id="${w.id}" title="Delete">${icon("trash")}</button></div></div>`).join("")
-      || emptyState("clock", "No saved search yet", "For example: trending bamboo videos on YouTube, every 6 hours.", `<button class="primary" data-act="wnew">${icon("plus")} New saved search</button>`)}`;
+      || emptyState("clock", "No saved search yet", "For example: trending bamboo videos on YouTube, every 6 hours.", `<button class="primary" data-act="wnew">${icon("plus")} New saved search</button>`)}`);
 }
 function watchDialog(w?: Watch) {
   const t = w ? clockOf(w.schedule) : null, kind = !w ? "every 6h" : t?.kind ?? (EVERY.some(e => e[0] === w.schedule) ? w.schedule : "cron");
@@ -523,7 +522,7 @@ function drawSources() {
     <div class="row"><button class="primary" data-act="ssave">Save sources</button><span class="small muted">Then press Test.</span></div></fieldset>
   <div class="grid2" style="margin-top:12px"><fieldset><legend>${icon("shield")} My accounts</legend>
       <label>Names or links of your own pages, one per line<textarea id="rAcc" data-k="rAcc" rows="4" placeholder="BambooZara&#10;https://www.tiktok.com/@bamboozara">${esc(s.accounts.join("\n"))}</textarea></label><div class="small muted">Only videos from these accounts can be marked "My own video".</div>
-      <label>Your page name (written into the finished files)<input id="rHandle" data-k="rHandle" value="${esc(s.handle)}" placeholder="@BambooZara"></label>
+      <label>Your page name (written into the finished files)<input id="rPageName" data-k="rPageName" value="${esc(s.handle)}" placeholder="@BambooZara"></label>
       <div class="row wrap" style="margin:0"><label>Downloads at the same time<input id="rPar" type="number" min="1" max="6" data-k="rPar" value="${s.downloadsAtOnce}"></label><label class="adv">Ask first<select id="rPref">${[["", "Free and official sources"], ["tikhub", "TikHub"], ["dtk", "My own server"]].map(([v, l]) => option(v, l, s.prefer[0] ?? "")).join("")}</select></label><label class="adv">AI voice model<input id="rTts" data-k="rTts" value="${esc(s.ttsModel)}" title="auto = the newest voice model of your Gemini key"></label></div>
       <div class="row" style="margin:0"><button data-act="ssave">Save</button></div></fieldset>
     <fieldset><legend>${icon("globe")} Platforms</legend><table class="ptable small"><thead><tr><th>On</th><th></th><th>Trending</th><th>Search</th><th>Hashtag</th><th>Creator</th><th>Links</th><th>Files</th></tr></thead><tbody>${st.platforms.map(p => `<tr><td><input type="checkbox" data-plat="${p.id}" ${p.on ? "checked" : ""}></td><td><b>${esc(p.name)}</b></td>${yes(p.can.trending)}${yes(p.can.keyword)}${yes(p.can.hashtag)}${yes(p.can.creator)}${yes(p.can.links)}${yes(p.can.files)}</tr>`).join("")}</tbody></table>
@@ -538,9 +537,8 @@ async function saveSources(b?: HTMLButtonElement): Promise<boolean> {
   const feeds = lines("rFeeds").flatMap(l => { const [a, u] = l.includes("|") ? l.split("|").map(x => x.trim()) : ["", l]; try { const url = new URL(u); if (!/^https?:$/.test(url.protocol)) throw 0; return [{ name: a || url.hostname, url: u }]; } catch { bad.push(l); return []; } });
   if (bad.length) { toast(`This is not a link: ${bad[0].slice(0, 80)}. Write: name | https://…`, "warn"); return false; }
   const ok = await act("Save sources", async () => {
-    if (inp("rTk").value.trim()) await api.setKey("tikhub", inp("rTk").value.trim());
-    if (inp("rDtk").value.trim()) await api.setKey("dtk", inp("rDtk").value.trim());
-    await saveStudio({ instagramUserId: inp("rIg").value.trim(), tikhubBase: inp("rTkBase").value.trim(), dtkBase: inp("rDtkBase").value.trim(), feeds, accounts: lines("rAcc"), handle: inp("rHandle").value.trim(), downloadsAtOnce: Number(inp("rPar").value) || 3, prefer: inp("rPref").value ? [inp("rPref").value] : [], ttsModel: inp("rTts").value.trim() || "auto" });
+    for (const [id, key] of [["rTk", "tikhub"], ["rDtk", "dtk"]] as const) if (inp(id).value.trim()) { await api.setKey(key, inp(id).value.trim()); inp(id).value = ""; }
+    await saveStudio({ instagramUserId: inp("rIg").value.trim(), tikhubBase: inp("rTkBase").value.trim(), dtkBase: inp("rDtkBase").value.trim(), feeds, accounts: lines("rAcc"), handle: inp("rPageName").value.trim(), downloadsAtOnce: Number(inp("rPar").value) || 3, prefer: inp("rPref").value ? [inp("rPref").value] : [], ttsModel: inp("rTts").value.trim() || "auto" });
     return true;
   }, b);
   if (ok) drawSources();
@@ -599,12 +597,12 @@ export async function initStudio() {
     else if (d.tpl) { opts = cleanOptions({ ...opts, outro: "", ...TEMPLATE_SETTINGS[d.tpl as "light"], template: d.tpl as "light" }); drawMake(); }
     else if (d.preset) { const p = d.preset as ClipPreset, has = opts.presets.includes(p), next = has ? opts.presets.filter(x => x !== p) : [...opts.presets, p]; opts = cleanOptions({ ...opts, presets: next.length ? next : [p] }); drawMake(); }
   });
-  onEdit(tab, t => {
-    const d = t.dataset;
+  tab.addEventListener("change", e => {
+    const t = e.target as HTMLInputElement, d = t.dataset;
     if (d.o) return setOption(t);
     if (d.pip && opts.pip) { opts = cleanOptions({ ...opts, pip: { ...opts.pip, [d.pip]: d.pip === "sound" ? t.checked : d.pip === "size" ? Number(t.value) : t.value } }); return drawMake(); }
     if (d.mark) { if (t.checked) marked.add(d.mark); else marked.delete(d.mark); t.closest(".vcard")?.classList.toggle("on", t.checked); return drawBulk(); }
-    if (d.all !== undefined) { for (const id of videoIds($("rList"))) if (t.checked) marked.add(id); else marked.delete(id); $("rList").innerHTML = list!.items.map(vcard).join(""); return drawBulk(); }
+    if (d.all !== undefined) { for (const id of videoIds($("rList"))) if (t.checked) marked.add(id); else marked.delete(id); redraw($("rList"), list!.items.map(vcard).join("")); return drawBulk(); }
     if (d.won) { const w = st.watches.find(x => x.id === d.won)!; return void act("Saved search", () => api.studio.saveWatch({ ...w, enabled: t.checked })); }
     if (d.plat) { const off = new Set(settings.studio.disabled); if (t.checked) off.delete(d.plat as SourcePlatform); else off.add(d.plat as SourcePlatform); return void act("Platforms", async () => { await saveStudio({ disabled: [...off] }); drawSources(); }); }
     if (t.id === "rMode" || t.id === "rPlat") return drawConn();

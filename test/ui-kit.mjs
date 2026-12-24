@@ -42,6 +42,8 @@ export async function launch({ tmp, shots, env = {}, args = [], cleanup = () => 
   const end = async name => {
     errors.push(...(await win.evaluate(() => window.__uiErrors ?? [])).map(e => "ERROR TOAST: " + e));
     console.log("In-app questions answered OK:", (await win.evaluate(() => window.__asked)).join(" | ") || "none");
+    const ids = await win.evaluate(() => { const n = {}; document.querySelectorAll("[id]").forEach(x => (n[x.id] = (n[x.id] ?? 0) + 1)); return Object.keys(n).filter(k => n[k] > 1); });
+    if (ids.length) errors.push(`The same id is used twice in the page: ${ids.join(", ")}`);
     const real = errors.filter(e => !/Autofill|devtools|Electron Security Warning/i.test(e));
     if (real.length) { console.error("Page errors:\n" + real.join("\n")); await finish(1); }
     console.log(`${name} passed. Screenshots in ${shots}`);

@@ -134,26 +134,43 @@ export function modal(html: string, cls = "", onClose?: () => void): { el: HTMLE
   return { el: back.firstElementChild as HTMLElement, close };
 }
 
-let painting = false;
-/** Draws a part of the page again. The field the user is typing in (found by data-k) keeps its text and cursor. */
+// Pages are drawn as HTML text. `redraw` changes only what is different, so a click, the cursor, typed text, scroll places and playing videos are not lost.
+const mark = (n: Node) => (n instanceof Element ? `${n.nodeName}|${n.id || ["k", "v", "pick", "clip", "j", "src"].map(k => (n as HTMLElement).dataset?.[k]).find(Boolean) || n.classList[0] || ""}` : n.nodeName);
+function same(from: Element, to: Element) {
+  const i = from as HTMLInputElement, field = /^(INPUT|TEXTAREA)$/.test(from.nodeName), list = from.nodeName === "SELECT", first = (s: Element) => { const o = [...(s as HTMLSelectElement).options]; return (o.find(x => x.defaultSelected) ?? o[0])?.value ?? ""; };
+  const was = field ? i.defaultValue : list ? first(from) : "", has = i.value;                         // what the page showed first, and what is in the field now
+  if (!from.classList.contains("busy")) {
+    for (const x of [...to.attributes]) if (from.getAttribute(x.name) !== x.value) from.setAttribute(x.name, x.value);
+    for (const x of [...from.attributes]) if (!to.hasAttribute(x.name) && !(x.name === "open" && from.nodeName === "DETAILS")) from.removeAttribute(x.name);
+  }
+  children(from, to);
+  if (list) { const now = first(to); i.value = now !== was ? now : has; }
+  if (!field) return;
+  if (/^(checkbox|radio)$/.test(i.type)) i.checked = to.hasAttribute("checked");
+  else { const now = (to as HTMLInputElement).defaultValue; if (now !== was) i.value = now; }          // the same as before: what the user has typed since then stays
+}
+function children(from: Node, to: Node) {
+  let old = from.firstChild;
+  const list = [...to.childNodes], marks = list.map(mark);
+  list.forEach((next, n) => {
+    let hit = old;
+    while (hit && mark(hit) !== marks[n] && (hit.nodeType !== 1 || !marks.includes(mark(hit), n + 1))) hit = hit.nextSibling;      // parts that are gone are jumped over
+    if (!hit || mark(hit) !== marks[n]) { from.insertBefore(next, old); return; }
+    while (old !== hit) { const gone = old!; old = gone.nextSibling; gone.remove(); }
+    old = hit.nextSibling;
+    if (hit instanceof Element) same(hit, next as Element); else if (hit.nodeValue !== next.nodeValue) hit.nodeValue = next.nodeValue;
+  });
+  while (old) { const gone: ChildNode = old; old = gone.nextSibling; gone.remove(); }
+}
+/** Draws a part of the page again. */
 export function redraw(el: HTMLElement, html: string) {
-  const a = document.activeElement as HTMLInputElement | null, k = a && el.contains(a) ? a.dataset.k : undefined;
-  const text = !!k && (a!.tagName === "TEXTAREA" || /^(text|search|number|password)$/.test(a!.type)), typed = text && a!.value !== a!.defaultValue ? a!.value : null, pos = text && a!.type !== "number" ? [a!.selectionStart, a!.selectionEnd] : null;
-  painting = true;
-  el.innerHTML = html;
-  painting = false;
-  const n = k ? el.querySelector<HTMLInputElement>(`[data-k="${CSS.escape(k)}"]`) : null;
-  if (!n) return;
-  if (typed !== null) { n.value = typed; n.dataset.kept = "1"; }
-  n.focus();
-  if (pos) n.setSelectionRange(pos[0], pos[1]);
+  const a = document.activeElement as HTMLElement | null, k = a && el.contains(a) ? a.dataset.k : undefined, t = document.createElement("template");
+  t.innerHTML = html;
+  children(el, t.content);
+  if (k && !a!.isConnected) el.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`)?.focus();
 }
-/** Calls `fn` when the user has changed a field, also when the field was drawn again while they were typing. */
-export function onEdit(root: HTMLElement, fn: (t: HTMLInputElement) => void) {
-  const run = (t: HTMLInputElement) => { delete t.dataset.kept; fn(t); };
-  root.addEventListener("change", e => { if (!painting) run(e.target as HTMLInputElement); });
-  root.addEventListener("focusout", e => { const t = e.target as HTMLInputElement; if (!painting && t.dataset.kept) run(t); });
-}
+/** Call it when the app has taken over what is typed in a field: the next `redraw` shows the app's own value again (for example 180 after 500 was typed). */
+export const taken = (t: HTMLInputElement) => { if (!/^(checkbox|radio)$/.test(t.type) && t.nodeName !== "SELECT") t.defaultValue = t.value; };
 
 // ------------------------------------------------------------ empty states
 export function emptyState(ic: string, title: string, text: string, button = ""): string {

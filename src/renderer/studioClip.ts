@@ -3,14 +3,14 @@
 import type { Api } from "../preload/preload";
 import type { CheckItem } from "../shared/grow";
 import { LAYOUTS, postText, presetSpec, type ClipLayout, type ClipPatch, type ClipPreset, type ClipSource, type StudioClip, type StudioJob, type TimedText } from "../shared/studio";
-import { copyText, errMsg, esc, fileUrl, icon, mmss, modal, onEdit, redraw, toast } from "./ui";
+import { copyText, errMsg, esc, fileUrl, icon, mmss, modal, redraw, taken, toast } from "./ui";
 import { act, fail, showSub, toEditor, toReview } from "./studio";
 
 const api = (window as unknown as { api: Api }).api;
 type Page = "check" | "cut" | "texts" | "voice";
 const PAGES: [Page, string, string][] = [["check", "list", "Checklist"], ["cut", "crop", "Cut and picture"], ["texts", "captions", "Texts and captions"], ["voice", "mic", "Voice"]];
 interface Win { job: StudioJob; clip: StudioClip; src: ClipSource | null; srcError: string; page: Page; file: number; safe: boolean; el: HTMLElement; close: () => void; stopVoice: ((keep: boolean) => void) | null }
-let win: Win | null = null, chain: Promise<unknown> = Promise.resolve();
+let win: Win | null = null, chain: Promise<unknown> = Promise.resolve(), waiting = 0;
 const q = <T extends HTMLElement = HTMLElement>(sel: string) => win!.el.querySelector<T>(sel)!;
 const clipsOf = (j: StudioJob) => j.items.flatMap(i => i.clips);
 const jobRuns = (j: StudioJob) => j.status === "processing" || j.status === "queued";
@@ -36,7 +36,7 @@ export async function openClip(jobId: string, clipId: string, page: Page = "chec
     <div class="clipw"><div id="cwPhone"></div><div class="cwr"><div class="subtabs" id="cwTabs">${PAGES.map(([id, ic, name]) => `<button data-page="${id}">${icon(ic)}${name}</button>`).join("")}</div><div id="cwBar"></div><div id="cwBody"></div></div></div>`, "wide", () => { win?.stopVoice?.(false); win = null; });
   win = { job, clip, src: null, srcError: "", page, file: 0, safe: false, el: m.el, close: m.close, stopVoice: null };
   m.el.addEventListener("click", e => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button"); if (b && !b.disabled) void click(b); });
-  onEdit(m.el, edited);
+  m.el.addEventListener("change", e => edited(e.target as HTMLInputElement));
   m.el.addEventListener("input", moving);
   all();
   loadSource();
@@ -57,18 +57,22 @@ async function step(d: number) {
 function all() { phone(); bar(); body(); }
 
 // ------------------------------------------------------------ saving
-/** Saves a change. Changes go one after the other, in the order the user made them. */
+/** Saves a change. Changes go one after the other, in the order the user made them; the page is drawn again when all are saved. */
 function patch(p: ClipPatch): Promise<unknown> {
-  const w = win!, id = w.clip.clip_id;
+  const w = win!, id = w.clip.clip_id, { layout: _later, ...now } = p;
+  w.clip = { ...w.clip, ...now };                      // the next change starts from this one, also when the answer is not back yet
+  waiting++;
   return (chain = chain.then(async () => {
-    try { const c = await api.studio.patchClip(id, p); if (win === w && w.clip.clip_id === id) take(c); }
-    catch (e) { fail("Change clip", e); if (win === w) body(); }
+    let c: StudioClip | undefined;
+    try { c = await api.studio.patchClip(id, p); }
+    catch (e) { fail("Change clip", e); c = clipsOf(await api.studio.job(w.job.job_id).catch(() => w.job)).find(x => x.clip_id === id); }
+    if (!--waiting && c && win === w && w.clip.clip_id === id) take(c, undefined, true);
   }));
 }
 /** New data of the clip: only what changed is drawn again, so the player and the cursor stay where they are. */
-function take(c: StudioClip, j?: StudioJob) {
+function take(c: StudioClip, j?: StudioJob, always = false) {
   const w = win!, was = w.clip, lock = locked(), files = (x: StudioClip) => x.outputs.map(o => o.file).join();
-  const same = JSON.stringify(was) === JSON.stringify(c);
+  const same = !always && JSON.stringify(was) === JSON.stringify(c);
   if (j) w.job = j;
   w.clip = c;
   if (same && locked() === lock) return;
@@ -81,7 +85,7 @@ function take(c: StudioClip, j?: StudioJob) {
 export function clipJobChanged(j: StudioJob) {
   if (!win || win.job.job_id !== j.job_id) return;
   const c = clipsOf(j).find(x => x.clip_id === win!.clip.clip_id);
-  if (c) take(c, j);
+  if (waiting) win.job = j; else if (c) take(c, j);
 }
 async function again() {
   const w = win!, id = w.clip.clip_id;
@@ -301,8 +305,8 @@ async function click(b: HTMLButtonElement) {
 function edited(t: HTMLInputElement) {
   const w = win, d = t.dataset;
   if (!w) return;
-  if (d.p) return void patch({ [d.p]: d.p === "hashtags" ? t.value.split(/[\s,]+/).filter(Boolean) : t.value } as ClipPatch);
-  if (d.cap !== undefined) return void patch({ captions: rows() });
+  if (d.p) { taken(t); return void patch({ [d.p]: d.p === "hashtags" ? t.value.split(/[\s,]+/).filter(Boolean) : t.value } as ClipPatch); }
+  if (d.cap !== undefined) { const captions = rows(); taken(t); return void patch({ captions }); }
   if (d.d) return void patch({ disclosure: { ...w.clip.disclosure, [d.d]: t.checked } });
   switch (t.id) {
     case "cwSafe": w.safe = t.checked; q(".safes").hidden = !t.checked; return;

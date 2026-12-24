@@ -29,7 +29,7 @@ export async function fakePlatforms(o = {}) {
       // ---------------------------------------------------------------- files
       if (p.startsWith("/files/")) {
         const name = p.slice(7);
-        if (/cover/.test(name)) { const b = state.cover ?? Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"); res.writeHead(200, { "Content-Type": "image/png" }); return res.end(b); }
+        if (/cover/.test(name)) { const b = (typeof state.cover === "function" ? state.cover() : state.cover) ?? Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"); res.writeHead(200, { "Content-Type": "image/png" }); return res.end(b); }
         if (/webpage/.test(name)) { res.writeHead(200, { "Content-Type": "text/html" }); return res.end("<html>Please sign in</html>"); }
         if (/garbage/.test(name)) { res.writeHead(200, { "Content-Type": "video/mp4" }); return res.end(Buffer.alloc(5000, 7)); }
         if (/gone/.test(name)) return json(res, { error: "expired" }, 403);
@@ -52,7 +52,7 @@ export async function fakePlatforms(o = {}) {
         const A = (id, x) => aweme(id, { base, ...x });
         switch (r) {
           case "tikhub/user/get_user_info": return json(res, { code: 200, api_key_data: { api_key_name: "test" }, user_data: { email: "x", balance: 4.2 } });
-          case "douyin/billboard/fetch_hot_total_video_list": return ok({ code: 0, data: { objs: [{ item_id: "1" }], aweme_list: [A(7411, { likes: 900000 }), A(7412, { likes: 200, sec: 400 }), A(7413)] } });
+          case "douyin/billboard/fetch_hot_total_video_list": return ok({ code: 0, data: { objs: [{ item_id: "1" }], aweme_list: [A(7411, { likes: 900000, desc: "一个人在山里盖竹屋，第三天 #竹子 #手工" }), A(7412, { likes: 200, sec: 400, desc: "竹编篮子完整教程 #竹编" }), A(7413, { desc: "爷爷用竹子做了一座桥 #竹子 #老手艺" })] } });
           case "douyin/search/fetch_video_search_v2": return ok({ business_data: [{ data: { aweme_info: A(7501, { desc: `${body.keyword} 搜索` }) } }, { data: { aweme_info: { ...A(7502), images: [{ url_list: ["x"] }] } } }] });
           case "douyin/search/fetch_challenge_search_v2": return ok({ challenge_list: [{ challenge_info: { cid: "556", cha_name: body.keyword } }] });
           case "douyin/app/v3/fetch_hashtag_video_list": return ok({ aweme_list: q.ch_id === "556" ? [A(7601)] : [] });
