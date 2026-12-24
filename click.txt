@@ -67,3 +67,41 @@ built dist/
 [ui-dub]     at async Object.step (file:///Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-kit.mjs:57:11)
 [ui-dub]     at async file:///Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:73:1
 [ui-dub] 
+[ui-dub] • 56 Characters: name, voice, style, pitch, speed, effect, colour; hear it; add one, give it lines, delete it … FAILED
+[ui-dub] locator.click: Timeout 12000ms exceeded.
+[ui-dub] Call log:
+[ui-dub]   - waiting for locator('.dper1').first()
+[ui-dub] 
+[ui-dub]     at /Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:91:39
+[ui-dub]     at Object.step (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-kit.mjs:57:17)
+[ui-dub]     at step (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/dub-kit.mjs:45:30)
+[ui-dub]     at /Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:90:7 {
+[ui-dub]   log: [ "  - waiting for locator('.dper1').first()" ],
+[ui-dub]   name: 'TimeoutError'
+[ui-dub] }
+[ui-dub] 
+[ui-dub] • 57 Lines: write, Enter, Ctrl+Enter, times, add, cut, join, delete, undo and redo … FAILED
+[ui-dub] page.fill: Timeout 12000ms exceeded.
+[ui-dub] Call log:
+[ui-dub]   - waiting for locator('#dList .dline:nth-child(5) [data-f="translation"]')
+[ui-dub] 
+[ui-dub]     at /Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:111:13
+[ui-dub]     at Object.step (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-kit.mjs:57:17)
+[ui-dub]     at step (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/dub-kit.mjs:45:30)
+[ui-dub]     at /Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:109:7 {
+[ui-dub]   log: [
+[ui-dub]     `  - waiting for locator('#dList .dline:nth-child(5) [data-f="translation"]')`
+[ui-dub]   ],
+[ui-dub]   name: 'TimeoutError'
+[ui-dub] }
+[ui-dub] 
+[ui-dub] • 58 Search, filter, several lines at once … FAILED
+[ui-dub] page.waitForFunction: Timeout 12000ms exceeded.
+[ui-dub]     at until (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/dub-kit.mjs:56:47)
+[ui-dub]     at /Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:123:45
+[ui-dub]     at async Object.step (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-kit.mjs:57:11)
+[ui-dub]     at async file:///Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:122:1 {
+[ui-dub]   log: [],
+[ui-dub]   name: 'TimeoutError'
+[ui-dub] }
+[ui-dub] 
