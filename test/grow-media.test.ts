@@ -21,6 +21,7 @@ import type { AiJson } from "../src/main/grow/ai.ts";
 import { DEFAULT_GEN, DEFAULT_RENDER, type LyricLine, type MusicProject } from "../src/shared/music.ts";
 import { DEFAULT_GROW, type RepurposeUse } from "../src/shared/grow.ts";
 import { DEFAULT_STUDIO } from "../src/shared/studio.ts";
+import { DEFAULT_DUB } from "../src/shared/dub";
 import type { Settings } from "../src/shared/types.ts";
 
 const fonts = path.resolve("assets/fonts");
@@ -182,6 +183,7 @@ test("Review gate: failed check blocks posting, warnings need OK, a re-post is c
     facebook: { pageId: "PAGE", graphVersion: "v24.0", discloseAi: true, hasToken: true },
     grow: { ...DEFAULT_GROW, sunoPlan: "free", hasYoutubeKey: false },
     studio: { ...DEFAULT_STUDIO, hasTikhubKey: false, hasDtkKey: false },
+    dub: { ...DEFAULT_DUB, hasAzureKey: false },
   };
   const fbCalls: string[] = [];
   const fbFetch = (async (url: string) => {

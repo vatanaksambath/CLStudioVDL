@@ -9,6 +9,8 @@ fs.mkdirSync("dist/renderer", { recursive: true });
 const common = { bundle: true, sourcemap: true, target: "es2022", logLevel: "info", minifyWhitespace: !watch };
 await Promise.all([
   build({ ...common, entryPoints: ["src/main/main.ts"], outfile: "dist/main.js", platform: "node", format: "cjs", external: ["electron", "ffmpeg-static"] }),
+  // the speech engine runs in a process of its own (src/main/speech/client.ts)
+  build({ ...common, entryPoints: ["src/main/speech/worker.ts"], outfile: "dist/speech.js", platform: "node", format: "cjs", external: ["sherpa-onnx-node"] }),
   build({ ...common, entryPoints: ["src/preload/preload.ts"], outfile: "dist/preload.js", platform: "node", format: "cjs", external: ["electron"] }),
   build({ ...common, entryPoints: ["src/renderer/renderer.ts"], outfile: "dist/renderer/renderer.js", platform: "browser", format: "iife" }),
 ]);

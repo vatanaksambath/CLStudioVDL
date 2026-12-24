@@ -2,6 +2,7 @@
 import type { MusicGenSettings, MusicRenderSettings } from "./music";
 import type { GrowSettings } from "./grow";
 import type { StudioSettings } from "./studio";
+import type { DubSettings } from "./dub";
 
 export type JobKind = "text2video" | "frames2video";
 export type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
@@ -52,9 +53,10 @@ export interface Settings {
   facebook: { pageId: string; graphVersion: string; discloseAi: boolean; hasToken: boolean };
   grow: GrowSettings & { hasYoutubeKey: boolean };
   studio: StudioSettings & { hasTikhubKey: boolean; hasDtkKey: boolean };
+  dub: DubSettings & { hasAzureKey: boolean };
 }
 
-export type SecretName = "gemini" | "claude" | "klingAccess" | "klingSecret" | "facebook" | "fal" | "youtube" | "tikhub" | "dtk" | "studioApi";
+export type SecretName = "gemini" | "claude" | "klingAccess" | "klingSecret" | "facebook" | "fal" | "youtube" | "tikhub" | "dtk" | "studioApi" | "azure";
 
 export interface FlowStatus {
   open: boolean;

@@ -20,7 +20,8 @@ function checkSpace(dir: string, need: number) {
   if (free < need + 200_000_000) throw new StudioError("disk_full", `Not enough free space: the video needs ${Math.ceil(need / 1e6)} MB.`, { hint: "Free some space or choose another folder in Settings, then press Retry.", retryable: true });
 }
 
-async function oneLink(url: string, headers: Record<string, string>, part: string, o: DownloadOptions): Promise<void> {
+/** Saves what is behind a link in `part`. A broken connection goes on where it stopped (also after a restart of the app, when the unfinished file is still there). */
+export async function oneLink(url: string, headers: Record<string, string>, part: string, o: DownloadOptions): Promise<void> {
   const doFetch = o.fetchImpl ?? fetch, wait = o.wait ?? sleep, tries = o.tries ?? 3, max = o.maxBytes ?? 2_000_000_000;
   for (let n = 1; ; n++) {
     let err: StudioError;

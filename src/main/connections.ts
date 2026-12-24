@@ -10,8 +10,9 @@ import type { FlowStatus } from "../shared/types";
 import { NANO_BANANA_PRO } from "../shared/music";
 import { googleTrends, youtubeTrending } from "./grow/trends";
 import { youtubeStats } from "./grow/analytics";
+import { azureFor, azureVoices } from "./dub/voices";
 
-export type ConnectionId = "flow" | "gemini" | "claude" | "kling" | "fal" | "facebook" | "youtube" | "trends";
+export type ConnectionId = "flow" | "gemini" | "claude" | "kling" | "fal" | "facebook" | "youtube" | "trends" | "azure";
 export interface ConnectionResult { ok: boolean; message: string }
 
 const plain = (e: unknown) => String((e as Error).message ?? e).replace(/^Error: /, "").slice(0, 240);
@@ -62,6 +63,12 @@ export async function testConnection(which: ConnectionId, d: { music: MusicServi
         if (!s.grow.youtubeChannelId) return { ok: true, message: `Key works (${t.length} trending videos). Add your channel ID below for your own stats.` };
         const ch = await youtubeStats(k, s.grow.youtubeChannelId, { base });
         return { ok: true, message: `Key works. Channel "${ch.channel.name}": ${ch.channel.followers.toLocaleString()} subscribers.` };
+      }
+      case "azure": {
+        const key = getSecret("azure"), region = s.dub.azureRegion;
+        if (!key) return { ok: false, message: "No Azure Speech key. Free plan: portal.azure.com → create \"Speech service\" (price F0) → Keys and Endpoint: copy KEY 1 and the region." };
+        const list = await azureVoices({ key, region, base: process.env.FAS_AZURE_BASE }), km = azureFor("km", list).filter(v => list.some(x => x.id === v.id));
+        return { ok: true, message: `Key works in ${region}: ${list.length} voices${km.length ? `, Khmer: ${km.map(v => v.name).join(", ")}` : ". This region has no Khmer voices; Southeast Asia has them"}.` };
       }
       case "trends": {
         const t = await googleTrends(s.grow.markets[0] ?? "US", { trendsUrl: process.env.FAS_TRENDS_URL });

@@ -8,9 +8,11 @@ import { DEFAULT_GEN, DEFAULT_RENDER, currentModels } from "../shared/music";
 import { DEFAULT_GROW } from "../shared/grow";
 import { market } from "../shared/markets";
 import { DEFAULT_STUDIO, SOURCE_PLATFORMS, type StudioSettings } from "../shared/studio";
+import { DEFAULT_DUB, dubLanguage, type DubSettings } from "../shared/dub";
 
-type Stored = Omit<Settings, "ai" | "music" | "facebook" | "grow" | "studio"> & {
+type Stored = Omit<Settings, "ai" | "music" | "facebook" | "grow" | "studio" | "dub"> & {
   studio: StudioSettings;
+  dub: DubSettings;
   grow: Omit<Settings["grow"], "hasYoutubeKey">;
   ai: Omit<Settings["ai"], "hasGeminiKey" | "hasClaudeKey">;
   music: Omit<Settings["music"], "hasKlingKeys" | "hasFalKey">;
@@ -34,6 +36,7 @@ function defaults(): Stored {
     facebook: { pageId: "", graphVersion: "v24.0", discloseAi: true },
     grow: { ...DEFAULT_GROW },
     studio: { ...DEFAULT_STUDIO },
+    dub: { ...DEFAULT_DUB },
     secrets: {},
   };
 }
@@ -47,7 +50,7 @@ function read(): Stored {
     const j = JSON.parse(fs.readFileSync(file(), "utf8")) as Partial<Stored>;
     cache = { ...d, ...j, queue: { ...d.queue, ...j.queue }, ai: { ...d.ai, ...j.ai },
       music: currentModels({ ...d.music, ...j.music }), musicRender: { ...d.musicRender, ...j.musicRender }, facebook: { ...d.facebook, ...j.facebook }, grow: { ...d.grow, ...j.grow },
-      studio: { ...d.studio, ...j.studio },
+      studio: { ...d.studio, ...j.studio }, dub: cleanDub({ ...d.dub, ...j.dub }),
       secrets: { ...j.secrets } };
   } catch { cache = d; }
   if (process.env.FAS_FLOW_URL) cache.flowUrl = process.env.FAS_FLOW_URL;
@@ -78,6 +81,7 @@ export function getSettings(): Settings {
     facebook: { ...s.facebook, hasToken: !!secrets.facebook },
     grow: { ...s.grow, hasYoutubeKey: !!(secrets.youtube || process.env.YOUTUBE_API_KEY) },
     studio: { ...s.studio, hasTikhubKey: !!(secrets.tikhub || process.env.TIKHUB_API_KEY), hasDtkKey: !!(secrets.dtk || process.env.DTK_API_KEY) },
+    dub: { ...s.dub, hasAzureKey: !!(secrets.azure || process.env.AZURE_SPEECH_KEY) },
   };
 }
 
@@ -92,6 +96,7 @@ export function updateSettings(patch: Partial<Settings>): Settings {
     facebook: { ...s.facebook, ...(patch.facebook ? stripFlag(patch.facebook, "hasToken") : {}) },
     grow: { ...s.grow, ...(patch.grow ? stripFlag(patch.grow, "hasYoutubeKey") : {}) },
     studio: cleanStudio({ ...s.studio, ...(patch.studio ? stripFlag(stripFlag(patch.studio, "hasTikhubKey"), "hasDtkKey") : {}) }),
+    dub: cleanDub({ ...s.dub, ...(patch.dub ? stripFlag(patch.dub, "hasAzureKey") : {}) }),
     secrets: s.secrets,
   };
   next.music = currentModels(next.music);
@@ -126,6 +131,15 @@ function cleanStudio(x: StudioSettings): StudioSettings {
   };
 }
 
+/** Known values only. The region is written the way Microsoft writes it in addresses ("Southeast Asia" -> "southeastasia"). */
+function cleanDub(x: DubSettings): DubSettings {
+  const one = <T extends string>(v: unknown, list: readonly T[], d: T) => (list.includes(v as T) ? v as T : d), region = String(x.azureRegion ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return {
+    listen: one(x.listen, ["tiny", "base", "turbo", "omni", "gemini"], DEFAULT_DUB.listen), target: dubLanguage(x.target) ? x.target : DEFAULT_DUB.target, azureRegion: /^[a-z]{4,}[a-z0-9]*$/.test(region) ? region : DEFAULT_DUB.azureRegion,
+    engine: one(x.engine, ["auto", "azure", "gemini", "local"], "auto"), geminiVoiceModel: (x.geminiVoiceModel || "auto").trim(),
+  };
+}
+
 function stripFlag<T extends object, K extends keyof T>(o: T, k: K): Omit<T, K> {
   const c = { ...o }; delete c[k]; return c;
 }
@@ -146,7 +160,7 @@ export function getSecret(which: SecretName): string | undefined {
   const env: Partial<Record<SecretName, string | undefined>> = {
     klingAccess: process.env.KLING_ACCESS_KEY, klingSecret: process.env.KLING_SECRET_KEY, facebook: process.env.FB_PAGE_TOKEN,
     gemini: process.env.GEMINI_API_KEY, claude: process.env.ANTHROPIC_API_KEY, fal: process.env.FAL_KEY, youtube: process.env.YOUTUBE_API_KEY,
-    tikhub: process.env.TIKHUB_API_KEY, dtk: process.env.DTK_API_KEY,
+    tikhub: process.env.TIKHUB_API_KEY, dtk: process.env.DTK_API_KEY, azure: process.env.AZURE_SPEECH_KEY,
   };
   return dec(read().secrets[which]) || env[which];
 }

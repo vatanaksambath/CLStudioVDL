@@ -12,6 +12,7 @@ import type { MusicService } from "../src/main/music/service.ts";
 import type { AiJson } from "../src/main/grow/ai.ts";
 import { DEFAULT_GROW, type VideoIdea } from "../src/shared/grow.ts";
 import { DEFAULT_STUDIO } from "../src/shared/studio.ts";
+import { DEFAULT_DUB } from "../src/shared/dub";
 import { DEFAULT_GEN, DEFAULT_RENDER } from "../src/shared/music.ts";
 import type { Settings } from "../src/shared/types.ts";
 
@@ -76,6 +77,7 @@ function settings(markets: string[]): Settings {
     facebook: { pageId: "", graphVersion: "v24.0", discloseAi: true, hasToken: false },
     grow: { ...DEFAULT_GROW, niche: "bamboo house", markets, region: markets[0], hasYoutubeKey: true },
     studio: { ...DEFAULT_STUDIO, hasTikhubKey: false, hasDtkKey: false },
+    dub: { ...DEFAULT_DUB, hasAzureKey: false },
   };
 }
 
