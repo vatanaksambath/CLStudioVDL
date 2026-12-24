@@ -25,3 +25,15 @@ _LSOpenURLsWithCompletionHandler() failed with error -128.
 [49 s] Open Anyway in the settings: 
 [52 s] picture 03-after-open-anyway
 [71 s] picture 04-waiting
+no such button
+[80 s] NOT opened by the clicks. Second way: the app itself has no mark any more, the video engine and the speech engine keep it
+[80 s] marks now:
+  58 0081
+  the app itself: xattr: /Applications/CLStudioVDL.app: No such xattr: com.apple.quarantine
+  ffmpeg: 0081;6b2d1bb5;Safari;B2A27B36-2DFC-4BEF-B470-76E251BDF422
+[80 s] second opening: no question may come
+[82 s] the window is there after 2 s
+[85 s] picture 05-second-opening
+[96 s] the app runs
+[work 0 s] the setup guide is open and can be skipped: ok
+[work 3 s] Video Editor: import, title, export (ffmpeg inside the app): ok (first-edit_640x360_2026-12-24-13-20.mp4, 881 KB)
