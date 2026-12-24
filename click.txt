@@ -105,3 +105,55 @@ built dist/
 [ui-dub]   name: 'TimeoutError'
 [ui-dub] }
 [ui-dub] 
+[ui-dub] • 59 Own voice: record with the microphone, use a sound file, take the AI voice again … FAILED
+[ui-dub] page.click: Timeout 12000ms exceeded.
+[ui-dub] Call log:
+[ui-dub]   - waiting for locator('#dList .dline:nth-child(6) [data-d="more"]')
+[ui-dub] 
+[ui-dub]     at pick (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/dub-kit.mjs:81:53)
+[ui-dub]     at /Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:133:9
+[ui-dub]     at Object.step (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-kit.mjs:57:17)
+[ui-dub]     at step (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/dub-kit.mjs:45:30)
+[ui-dub]     at /Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:132:7 {
+[ui-dub]   log: [
+[ui-dub]     `  - waiting for locator('#dList .dline:nth-child(6) [data-d="more"]')`
+[ui-dub]   ],
+[ui-dub]   name: 'TimeoutError'
+[ui-dub] }
+[ui-dub] 
+[ui-dub] • 60 Subtitles, sound, colours and logo; every change is seen at once and can be undone … FAILED
+[ui-dub] page.waitForFunction: Timeout 12000ms exceeded.
+[ui-dub]     at until (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/dub-kit.mjs:56:47)
+[ui-dub]     at /Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:143:190
+[ui-dub]     at async Object.step (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-kit.mjs:57:11)
+[ui-dub]     at async file:///Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:141:1 {
+[ui-dub]   log: [],
+[ui-dub]   name: 'TimeoutError'
+[ui-dub] }
+[ui-dub] 
+[ui-dub] • 61 Export: progress, Stop, then the finished video with subtitles files; it looks like the preview … FAILED
+[ui-dub] page.waitForFunction: Timeout 12000ms exceeded.
+[ui-dub]     at until (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/dub-kit.mjs:56:47)
+[ui-dub]     at /Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:155:53
+[ui-dub]     at async Object.step (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-kit.mjs:57:11)
+[ui-dub]     at async file:///Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:154:1 {
+[ui-dub]   log: [],
+[ui-dub]   name: 'TimeoutError'
+[ui-dub] }
+[ui-dub] 
+[ui-dub] • 62 On to Review & Post (nothing is posted) and to the Video Editor … FAILED
+[ui-dub] page.click: Timeout 12000ms exceeded.
+[ui-dub] Call log:
+[ui-dub]   - waiting for locator('#dPane [data-d="review"]')
+[ui-dub] 
+[ui-dub]     at /Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:171:13
+[ui-dub]     at Object.step (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-kit.mjs:57:17)
+[ui-dub]     at step (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/dub-kit.mjs:45:30)
+[ui-dub]     at /Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:170:7 {
+[ui-dub]   log: [ `  - waiting for locator('#dPane [data-d="review"]')` ],
+[ui-dub]   name: 'TimeoutError'
+[ui-dub] }
+[ui-dub] 
+[ui-dub] In-app questions answered OK: none
+[ui-dub] Page errors:
+[ui-dub] ERROR TOAST: Dubbing: There are no voices yet. Press "Make all voices" first.
