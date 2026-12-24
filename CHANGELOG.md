@@ -7,7 +7,7 @@ Read the [User guide](docs/USER_GUIDE.md) to get started.
 
 ### New: Dubbing, your video in another language
 A new page in the menu, **Dubbing**, gives a video new voices in another language, for example English to Khmer, or Khmer to English. The app listens, translates, speaks with new voices and mixes the sound. It is for your own videos and for videos whose owner said yes.
-- **Listen**: the app writes down every sentence with its time and finds out who speaks. This works on your PC, free and without internet (the first time it downloads 285 MB). Khmer, Lao and Burmese videos get their own model.
+- **Listen**: the app writes down every sentence with its time, finds out who speaks, and if it is a woman or a man. This works on your PC, free and without internet (the first time it downloads 285 MB). Khmer, Lao and Burmese videos get their own model.
 - **Translate all** with one click (Gemini or Claude key). The AI knows how much time every sentence has.
 - **New voices**
   - **Khmer woman and man** from Microsoft Azure, with your own key. The free plan has 0.5 million letters a month. 23 other languages work too.

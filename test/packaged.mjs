@@ -23,11 +23,13 @@ let executablePath = path.join(here, "CLStudioVDL.exe"), args = [];
 const env = { ...process.env, FAS_UPDATE_URL: "" };
 for (const k of ["FAS_FFMPEG", "ELECTRON_RUN_AS_NODE"]) delete env[k];
 const ff = path.join(modules, "ffmpeg-static", win ? "ffmpeg.exe" : "ffmpeg");
-fs.cpSync(win ? built : path.join(built, "resources"), win ? here : resources, { recursive: true });
+// not fs.cpSync: on Windows, Node 22 writes to a wrong name when the path has Khmer letters
+const copy = (from, to) => { fs.mkdirSync(to, { recursive: true }); for (const f of fs.readdirSync(from, { withFileTypes: true })) (f.isDirectory() ? copy : fs.copyFileSync)(path.join(from, f.name), path.join(to, f.name)); };
+copy(win ? built : path.join(built, "resources"), win ? here : resources);
 const engines = fs.readdirSync(modules).filter(n => /^sherpa-onnx/.test(n));          // what is really in the package
 if (!win) {
   fs.copyFileSync("node_modules/ffmpeg-static/ffmpeg", ff);
-  fs.cpSync("node_modules/sherpa-onnx-linux-x64", path.join(modules, "sherpa-onnx-linux-x64"), { recursive: true });
+  copy("node_modules/sherpa-onnx-linux-x64", path.join(modules, "sherpa-onnx-linux-x64"));
   executablePath = require("electron"); args = [path.join(resources, "app.asar"), "--no-sandbox"];
   Object.assign(env, { HOME: tmp, XDG_CONFIG_HOME: path.join(tmp, ".config") });
 }
@@ -58,6 +60,12 @@ try {
     page = await app.firstWindow({ timeout: 90_000 });
     page.on("pageerror", e => errors.push(String(e)));
     await page.waitForSelector("#onb", { timeout: 60_000 });
+    // the app's own Node: files with Khmer names are really renamed and deleted
+    assert.deepEqual(await app.evaluate((_, dir) => {
+      const fs = process.getBuiltinModule("node:fs"), d = `${dir}/សាកល្បង`, there = f => fs.existsSync(f);
+      fs.mkdirSync(`${d}/ក`, { recursive: true }); for (const f of ["ក/១.txt", "២.txt", "៣.txt"]) fs.writeFileSync(`${d}/${f}`, "x");
+      fs.renameSync(`${d}/៣.txt`, `${d}/៤.txt`); const moved = there(`${d}/៤.txt`) && !there(`${d}/៣.txt`); fs.rmSync(`${d}/២.txt`, { force: true }); const gone = !there(`${d}/២.txt`); fs.rmSync(d, { recursive: true, force: true }); return [moved, gone, !there(d)];
+    }, tmp), [true, true, true]);
     assert.equal(await page.title(), "CLStudioVDL");
     assert.equal((await page.evaluate(() => window.api.info())).version, version);
     await page.click("#oSkip");

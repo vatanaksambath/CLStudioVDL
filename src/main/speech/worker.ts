@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { COPY, loadEngine, type Engine, type Heard, type Recognizer, type Separator, type Tts, type VoicePrint } from "./engine";
-import { chunksOf, genderOf, groupVoices, linesFromLetters, linesFromSentences, looksBroken, pitchOf, spokenLetters, tidy, type HeardLine, type Span } from "./lines";
+import { chunksOf, genderOf, groupVoices, linesFromLetters, linesFromSentences, looksBroken, pitchOf, spokenLetters, tidy, womanScore, type HeardLine, type Span } from "./lines";
 import { untarBz2 } from "./unpack";
 
 const RATE = 16000;
@@ -122,12 +122,12 @@ async function who(j: WhoJob, tell: Tell): Promise<WhoResult> {
     }
     await tell(0.1 + (0.9 * (i + 1)) / j.lines.length);
   }
-  const of = groupVoices(prints, pieces.map(p => p.end - p.start), j.count);
+  const long = pieces.map(p => p.end - p.start), of = groupVoices(prints, long, j.count);
   const parts: WhoResult["parts"] = j.lines.map(() => []);
   pieces.forEach((p, k) => { const row = parts[p.line], q = row[row.length - 1]; if (q && q.speaker === of[k]) q.end = p.end; else row.push({ start: p.start, end: p.end, speaker: of[k] }); });
   const people = Array.from({ length: Math.max(0, ...of) + 1 }, (_, n) => {
     const mine = pieces.filter((_, k) => of[k] === n), h = mine.filter(p => p.pitch).sort((a, b) => a.pitch - b.pitch), pitch = h[h.length >> 1]?.pitch ?? 0;
-    return { pitch, gender: genderOf(pitch), seconds: Math.round(talk(mine) * 10) / 10 };
+    return { pitch, gender: genderOf(pitch, womanScore(prints.map((p, k) => (of[k] === n ? p : null)), long)), seconds: Math.round(talk(mine) * 10) / 10 };
   });
   return { parts, people };
 }

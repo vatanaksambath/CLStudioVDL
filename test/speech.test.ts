@@ -8,7 +8,7 @@ import { build } from "esbuild";
 import { SpeechProcess } from "../src/main/speech/client";
 import { MODELS, SpeechModels, sha256 } from "../src/main/speech/models";
 import { untarBz2 } from "../src/main/speech/unpack";
-import { chunksOf, genderOf, groupVoices, isNoise, joinTexts, languageOf, linesFromLetters, linesFromSentences, linesPerSpeaker, looksBroken, pitchOf, placeTexts, sentences, tidy } from "../src/main/speech/lines";
+import { chunksOf, genderOf, groupVoices, isNoise, joinTexts, languageOf, linesFromLetters, linesFromSentences, linesPerSpeaker, looksBroken, pitchOf, placeTexts, sentences, tidy, womanScore } from "../src/main/speech/lines";
 import { ENGINE, fakeModels, talk } from "./fixtures/fake-dub.mjs";
 import { ffmpeg } from "../src/main/music/ffmpeg";
 
@@ -168,6 +168,13 @@ test("voices are sorted by person, also when the number of people is given", () 
   const wave = (hz: number) => Float32Array.from({ length: 16000 }, (_, i) => 0.3 * Math.sin((2 * Math.PI * hz * i) / 16000) + 0.15 * Math.sin((4 * Math.PI * hz * i) / 16000));
   for (const [hz, g] of [[110, "male"], [205, "female"]] as const) { const p = pitchOf(wave(hz)); assert.ok(Math.abs(p - hz) < 4, `${p}`); assert.equal(genderOf(p), g); }
   assert.equal(pitchOf(new Float32Array(16000)), 0); assert.equal(genderOf(0), "unknown");
+  // music that plays on between the words (330 Hz, most of the time) is not the voice
+  const words = Float32Array.from({ length: 48000 }, (_, i) => (i % 12000 < 3600 ? 0.3 * Math.sin((2 * Math.PI * 120 * i) / 16000) + 0.15 * Math.sin((2 * Math.PI * 240 * i) / 16000) : 0) + 0.06 * Math.sin((2 * Math.PI * 330 * i) / 16000));
+  assert.ok(Math.abs(pitchOf(words) - 120) < 5, `${pitchOf(words)}`);
+  // the voice prints of two free voices (AI, no real person): they decide, not the height, because a man who shouts is as high as a woman
+  const [her, him] = ["+vwp9cUWEigY2+srzcXhTSMCzsIyIyX45eTy1g7h4govELngFDgERsb++QfNNdYcFeJEDPcjI88lyukDDtbz+jb9CtLX6/8PFBL7A/0f9epAJQwXBez19hS9NiIDHPUkOQP8KyX+HxT0/j78f/3hAOAKEAQQ8gsc4AdKIgb+m07xyAwsC0Q09M4ntv0Q+dDgDGrmxPj5I/wWAsIcD90A+inkDhnEFOzQxLY0SB76DQILuNMT/SAgHQUXRtkQGeHt", "9+QPvKMYAV/fyfDxqQub8zEbBt/tzzHa5f8j9W8OLhvY2YHOYgMcA2X5GOBB/QhQ0PrF1bvb6f/zwzTzHfcoUCU+B8mjJtUb7eQ139EP5+9BV/UkOuK/F7DuLfkG86L38w/k6g3h/tsfBQsjDMUX6dgi/EYXJz/+4aC+ty5H1KgC97njFyejJTD5xfpH4ebpDkgxWtW4X6z47+nULSjw0i4r+LTZ1RzsvNwr+BK9FPL6PCY0y+MU3OAg1ezL/u7m"].map(x => Int8Array.from(Buffer.from(x, "base64")));
+  assert.ok(womanScore([her], [2])! > 0.3); assert.ok(womanScore([him], [2])! < -0.3); assert.equal(womanScore([null, [1, 2, 3]], [1, 1]), null);
+  assert.equal(genderOf(240, womanScore([him, null], [2, 0.3])), "male"); assert.equal(genderOf(140, womanScore([her], [1])), "female"); assert.equal(womanScore([her, him], [9, 1])! > 0, true);
   // a line in which two people speak is cut between their sentences
   const two = linesPerSpeaker([{ start: 0, end: 5, text: "Are you ready? Yes, I am." }], [[{ start: 0, end: 2, speaker: 0 }, { start: 2.6, end: 5, speaker: 1 }]]);
   assert.deepEqual(two.map(l => [l.text, l.speaker, l.start, l.end]), [["Are you ready?", 0, 0, 2], ["Yes, I am.", 1, 2.6, 5]]);

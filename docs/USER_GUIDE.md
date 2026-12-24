@@ -341,7 +341,7 @@ Drop a video on the page **Dubbing** (mp4, mov, mkv or webm; wide or portrait; a
 - **How many people speak?** Leave **Find out**, or give the number if the app mixes up two people.
 - **Then translate it and make the voices too**: all steps with one click.
 
-The app makes a **character** for every person: "Woman 1", "Man 1" and so on.
+The app makes a **character** for every person: "Woman 1", "Man 1" and so on. If one is wrong, click the character and change it.
 
 ### Step 2: Check the lines
 

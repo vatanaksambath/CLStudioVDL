@@ -226,7 +226,7 @@ video ─> listen ─────────────> translate ───�
 | silero VAD (new, `assets/speech`, 0.6 MB) | finds where somebody speaks | MIT |
 | Whisper tiny / base / turbo (download 116 / 208 / 564 MB) | hears 99 languages | MIT |
 | Omnilingual ASR 300M (download 292 MB) | hears Khmer, Lao, Burmese and 1,600 more | Apache-2.0 |
-| 3D-Speaker CAM++ (download 28 MB) | who speaks | Apache-2.0 |
+| 3D-Speaker CAM++ (download 28 MB) | who speaks; woman or man (these numbers were learned from public recordings: AudioMNIST, VCTK, LibriSpeech) | Apache-2.0 |
 | Spleeter, 2 stems (download 49 MB) | takes the voices out, keeps the music | MIT |
 | Supertonic 3 (download 129 MB) | 10 free voices | code MIT, model OpenRAIL-M (`assets/speech/LICENSE-free-voices.txt`) |
 | Azure Speech key (optional) | the Khmer voices Sreymom and Piseth, and 23 other languages | the user's own account; free plan F0: 0.5 million letters a month |
