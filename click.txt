@@ -157,3 +157,9 @@ built dist/
 [ui-dub] In-app questions answered OK: none
 [ui-dub] Page errors:
 [ui-dub] ERROR TOAST: Dubbing: There are no voices yet. Press "Make all voices" first.
+[ui-dub] FAILED: exit code 1 (165 s)
+[ui-dub-more] • 70 Test videos and subtitles files … ok
+[ui-dub-more] • 71 Without any key: the page says what is free and what needs a key … ok
+[ui-dub-more] • 72 Listening is free; translating says what to do without a key … ok
+[ui-dub-more] • 73 Save the lines as SRT, translate them somewhere else, import them again … ok
+[ui-dub-more] • 74 Free voices of the app: first the question with the rules, Cancel, Stop, then they speak … ok
