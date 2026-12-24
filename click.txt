@@ -1,0 +1,35 @@
+start
+
+> clstudiovdl@1.3.0 test:ui
+> npm run build && node scripts/ui-tests.mjs ui-all
+
+
+> clstudiovdl@1.3.0 build
+> node scripts/build.mjs
+
+
+  dist/preload.js      15.8kb
+  dist/preload.js.map  35.8kb
+
+⚡ Done in 98ms
+
+  dist/speech.js      26.1kb
+  dist/speech.js.map  77.4kb
+
+⚡ Done in 122ms
+
+  dist/renderer/renderer.js      411.1kb
+  dist/renderer/renderer.js.map  957.8kb
+
+⚡ Done in 605ms
+
+  dist/main.js      3.4mb ⚠️
+  dist/main.js.map  9.7mb
+
+⚡ Done in 728ms
+built dist/
+[ui-all] Downloading Electron binary...
+[ui-all] • 00 First-run setup guide (countries, AI keys, accounts), Home, light/dark, Simple/Pro … ok
+[ui-all] • 01 Flow account screen … ok
+[ui-all] • 02 Story Studio screen … ok
+[ui-all] • 03 Batch queue with jobs … ok
