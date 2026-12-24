@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { launch } from "./ui-kit.mjs";
+import { launch, SLOW } from "./ui-kit.mjs";
 import { paint, person } from "./paint.mjs";
 import { fakePlatforms } from "./fixtures/fake-platforms.mjs";
 import { fakeGemini } from "./fixtures/fake-gemini.mjs";
@@ -23,7 +23,7 @@ export async function studioTest(folder) {
     env: { FAS_STUDIO_BASE: plat.base, GEMINI_API_KEY: "test-gemini", GOOGLE_GEMINI_BASE_URL: ai.base, YOUTUBE_API_KEY: "yt-good", ANTHROPIC_API_KEY: "", FB_PAGE_TOKEN: "", FAS_UPDATE_URL: `${plat.base}/none` },
   });
   let kit = await start(), lost = 0;                       // lost = failed steps before a restart (UI_KEEP_GOING)
-  kit.win.setDefaultTimeout(12_000);
+  kit.win.setDefaultTimeout(12_000 * SLOW);
   /** The window of the app that runs now (also after a restart). */
   const win = new Proxy({}, { get: (_t, k) => { const v = kit.win[k]; return typeof v === "function" ? v.bind(kit.win) : v; } });
   const step = (...a) => kit.step(...a), shot = (...a) => kit.shot(...a), tab = t => kit.tab(t), stubDialog = f => kit.stubDialog(f), clipboard = () => kit.clipboard(), cutOff = () => kit.cutOff(), end = async name => { if (lost) { console.log(`${lost} step(s) failed before the restart`); await kit.finish(1); } await kit.end(name); };
@@ -31,15 +31,15 @@ export async function studioTest(folder) {
   const restart = async () => {
     await kit.check(); await kit.close(); lost += kit.failures();
     if (kit.problems().length) { console.error(kit.problems().join("\n")); process.exit(1); }
-    kit = await start(); kit.win.setDefaultTimeout(12_000);
+    kit = await start(); kit.win.setDefaultTimeout(12_000 * SLOW);
   };
 
   const sub = n => win.click(`#rSubs button[data-sub="${n}"]`), studio = (fn, ...a) => win.evaluate(([f, a]) => window.api.studio[f](...a), [fn, a]);
   const top = () => win.evaluate(() => document.querySelector("main").scrollTo(0, 0)), pics = () => win.evaluate(() => Promise.all([...document.querySelectorAll("#tab-repurpose img, .modal img")].map(i => i.decode().catch(() => undefined))));
   const films = () => win.waitForFunction(() => [...document.querySelectorAll(".modal video")].every(v => v.readyState > 1 || v.error), null, { timeout: 5000 }).catch(() => undefined);
   const still = async (name, sel) => { await pics(); await films(); await win.waitForTimeout(await win.$(".modal video") ? 1500 : 250); await shot(name, sel); };          // the player shows its loading circle a little longer
-  const until = (fn, arg, ms = 12_000) => win.waitForFunction(fn, arg, { timeout: ms });
-  const jobDone = async id => { for (const late = Date.now() + 240_000; Date.now() < late; await win.waitForTimeout(250)) { const j = await studio("job", id); if (!["queued", "processing"].includes(j.status)) return j; } throw new Error("the job does not end"); };
+  const until = (fn, arg, ms = 12_000) => win.waitForFunction(fn, arg, { timeout: ms * SLOW });
+  const jobDone = async id => { for (const late = Date.now() + 240_000 * SLOW; Date.now() < late; await win.waitForTimeout(250)) { const j = await studio("job", id); if (!["queued", "processing"].includes(j.status)) return j; } throw new Error("the job does not end"); };
   const newestJob = async () => (await studio("state")).jobs.sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
 
   const save = async (name, draw, a) => { fs.writeFileSync(at(name), Buffer.from(await win.evaluate(draw, a), "base64")); return at(name); }, picture = (name, w, h, n) => save(name, paint, [w, h, n]);

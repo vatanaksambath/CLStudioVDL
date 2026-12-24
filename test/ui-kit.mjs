@@ -5,6 +5,8 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 const { _electron } = createRequire(import.meta.url)("playwright");
+/** UI_SLOW=4: every time limit is 4 times as long, for a slow computer without a graphics card (like the Macs of GitHub). */
+export const SLOW = Number(process.env.UI_SLOW) || 1;
 
 export async function launch({ tmp, shots, env = {}, args = [], cleanup = () => {} }) {
   let xvfb = null;
@@ -62,7 +64,7 @@ export async function launch({ tmp, shots, env = {}, args = [], cleanup = () => 
       failed++; for (let i = 0; i < 2; i++) await win.keyboard.press("Escape").catch(() => {});
     }
   };
-  const shot = (name, sel) => (sel ? win.locator(sel) : win).screenshot({ path: path.join(shots, `${name}.png`) });
+  const shot = (name, sel) => (sel ? win.locator(sel) : win).screenshot({ path: path.join(shots, `${name}.png`), timeout: 30_000 * SLOW });
   const tab = t => win.click(`button[data-tab="${t}"]`);
   const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText());
   const stubDialog = files => app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: f }); }, files);

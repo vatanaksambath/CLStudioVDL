@@ -7,12 +7,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { dubTest, LONG, must, SECONDS, SHORT, STORY } from "./dub-kit.mjs";
+import { SLOW } from "./ui-kit.mjs";
 
 const shots = process.argv[2] ?? "test-results/ui-dub";
 const { win, step, shot, tab, stubDialog, cutOff, end, restart, opened, audible, expected, newVideo, pane, texts, pick, slide, at, ff, azure, models, story, until, dub, project, idle, steps, seekTo, media } = await dubTest(shots);
 const row = n => `#dList .dline:nth-child(${n})`, same = (a, b, what) => must(JSON.stringify(a) === JSON.stringify(b), `${what}: ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`), whole = async what => same(await cutOff(), [], `${what}: something is cut off`);
 /** Waits until the saved project is as wanted. */
-const saved = async (fn, what) => { let p; for (const late = Date.now() + 8000; Date.now() < late; await win.waitForTimeout(60)) { p = await project(); if (fn(p)) return p; } throw new Error(`${what}: ${JSON.stringify({ ...p, lines: p.lines.slice(0, 4) }).slice(0, 1500)}`); };
+const saved = async (fn, what) => { let p; for (const late = Date.now() + 8000 * SLOW; Date.now() < late; await win.waitForTimeout(60)) { p = await project(); if (fn(p)) return p; } throw new Error(`${what}: ${JSON.stringify({ ...p, lines: p.lines.slice(0, 4) }).slice(0, 1500)}`); };
 const undo = async () => { const n = (await project()).updatedAt; await win.click('#dHead [data-d="undo"]'); await saved(p => p.updatedAt > n, "undo"); };
 
 await step("50 Test videos", media);

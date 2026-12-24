@@ -6,11 +6,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { dubTest, must, SECONDS, STORY } from "./dub-kit.mjs";
+import { SLOW } from "./ui-kit.mjs";
 
 const shots = process.argv[2] ?? "test-results/ui-dub-more";
 const { win, step, shot, tab, stubDialog, cutOff, end, audible, expected, newVideo, pane, texts, pick, at, ff, models, story, until, dub, project, idle, steps, seekTo, media } = await dubTest(shots, { geminiKey: "" });
 const same = (a, b, what) => must(JSON.stringify(a) === JSON.stringify(b), `${what}: ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`), whole = async what => same(await cutOff(), [], `${what}: something is cut off`);
-const saved = async (fn, what) => { let p; for (const late = Date.now() + 10_000; Date.now() < late; await win.waitForTimeout(60)) { p = await project(); if (fn(p)) return p; } throw new Error(`${what}: ${JSON.stringify({ ...p, lines: p.lines.slice(0, 4) }).slice(0, 1500)}`); };
+const saved = async (fn, what) => { let p; for (const late = Date.now() + 10_000 * SLOW; Date.now() < late; await win.waitForTimeout(60)) { p = await project(); if (fn(p)) return p; } throw new Error(`${what}: ${JSON.stringify({ ...p, lines: p.lines.slice(0, 4) }).slice(0, 1500)}`); };
 const back = async () => { await win.click('#dHead [data-d="back"]'); await win.waitForSelector("#dDrop"); }, works = () => until(() => document.querySelector(".dprog")), lines = n => until(n => document.querySelectorAll("#dList .dline").length === n, n);
 const stamp = t => { const ms = Math.round(t * 1000), n = (x, l = 2) => String(x).padStart(l, "0"); return `${n(Math.floor(ms / 3600000))}:${n(Math.floor(ms / 60000) % 60)}:${n(Math.floor(ms / 1000) % 60)},${n(ms % 1000, 3)}`; };
 const srt = (name, list) => fs.writeFileSync(at(name), list.map((l, i) => `${i + 1}\r\n${stamp(l.start)} --> ${stamp(l.end)}\r\n${l.text}\r\n`).join("\r\n"));
