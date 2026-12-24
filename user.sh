@@ -26,14 +26,14 @@ for i in $(seq 1 100); do sleep 2; b=$(se 'tell process "CoreServicesUIAgent" to
 say "the message came after $((SECONDS - t)) s: $b"; pic not-opened; look
 se 'tell process "CoreServicesUIAgent" to click button "Done" of window 1'; sleep 2
 
-for round in 1 2; do
+for round in ${ROUNDS-1 2}; do
   open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"
   for i in $(seq 1 7); do sleep 3
     r=$(osascript -e 'tell application "System Events" to tell process "System Settings"' -e 'set l to entire contents of window 1' -e 'repeat with x in l' -e 'try' -e 'if class of x is button and ((name of x as text) contains "was blocked to protect" or (name of x as text) contains "Open Anyway" or (description of x as text) contains "Open Anyway") then' -e 'click x' -e 'return "clicked " & (name of x as text)' -e 'end if' -e 'end try' -e 'end repeat' -e 'return "no button yet"' -e 'end tell' 2>&1)
     case "$r" in clicked*) break 2;; esac; done
   pic no-settings; killall "System Settings" 2>/dev/null; sleep 2
 done
-say "Open Anyway in the settings: $r"; sleep 3; pic after-open-anyway; look; tries=30; case "$r" in clicked*) ;; *) tries=0;; esac
+say "Open Anyway in the settings: $r"; sleep 3; pic after-open-anyway; look; tries=30; [ -z "${ROUNDS-1 2}" ] && r=skipped; case "$r" in clicked*) ;; *) tries=0;; esac
 for i in $(seq 1 $tries); do
   runs && { say "the app runs"; break; }
   if [ -z "$second" ]; then case "$(osascript -e 'tell application "System Events" to tell process "CoreServicesUIAgent" to get name of every button of every window' 2>/dev/null)" in *"Open Anyway"*) look; pic second-question; second=$(press "Open Anyway"); say "second question: $second"; sleep 2; pic after-second;; esac; fi
