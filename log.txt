@@ -46,3 +46,6 @@ no such button
   58 0081
   ffmpeg: 0081;6b2d1bb5;Safari;B2A27B36-2DFC-4BEF-B470-76E251BDF422
 [131 s] what macOS says about the parts:
+Timestamp               Ty Process[PID:TID]
+2026-12-24 13:18:45.839 Df syspolicyd[185:15a7] [com.apple.securityd:gk] temporarySigning type=3 matchFlags=0x0 path=/Users/runner/Downloads/CLStudioVDL-1.3.0-mac.dmg
+[148 s] ended: NOT opened by the clicks. Second way: the app itself has no mark any more, the video engine and the speech engine keep it, exit 0
