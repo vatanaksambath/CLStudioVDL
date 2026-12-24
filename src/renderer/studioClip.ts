@@ -99,7 +99,7 @@ async function again() {
 function phone() {
   const { clip: c, file, safe, job } = win!, o = c.outputs[Math.min(file, c.outputs.length - 1)], busy = c.status === "rendering", list = clipsOf(job);
   q("#cwNo").textContent = `Clip ${list.findIndex(x => x.clip_id === c.clip_id) + 1} of ${list.length}`;
-  q("#cwPhone").innerHTML = `<div class="phone big">${o && !busy ? `<video id="cwVideo" controls src="${fileUrl(o.file)}" ${c.thumbnail_file ? `poster="${fileUrl(c.thumbnail_file)}"` : ""}></video><div class="safes" ${safe ? "" : "hidden"}>${safeZones(o.preset)}</div>`
+  q("#cwPhone").innerHTML = `<div class="phone big">${o && !busy ? `<video id="cwVideo" controls src="${fileUrl(o.file)}" ${c.thumbnail_file && !file ? `poster="${fileUrl(c.thumbnail_file)}"` : ""}></video><div class="safes" ${safe ? "" : "hidden"}>${safeZones(o.preset)}</div>`
     : `${c.thumbnail_file ? `<div class="pi blurry" style="background-image:url('${fileUrl(c.thumbnail_file).replace(/'/g, "%27")}')"></div>` : ""}<div class="cwwait">${busy ? `<b>Making the clip</b><div class="prog mini"><div id="cwProg"></div><span id="cwPct"></span></div>` : `<b>${c.status === "failed" ? "Not made yet" : "Waiting"}</b>`}</div>`}</div>
     ${o && !busy ? `<label class="chk"><input type="checkbox" id="cwSafe" ${safe ? "checked" : ""}> Show what the apps cover</label>${c.outputs.length > 1 ? `<div class="chips">${c.outputs.map((x, i) => `<button class="chip ${i === file ? "on" : ""}" data-file="${i}">${esc(presetSpec(x.preset).id === "all_9_16" ? "All apps" : presetSpec(x.preset).name)}</button>`).join("")}</div>` : ""}
       <div class="small muted">${mmss(c.duration_sec)} · 1080×1920 · ${o.size_mb} MB</div>` : ""}`;

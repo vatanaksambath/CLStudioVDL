@@ -75,7 +75,7 @@ export function toast(message: string, kind: Kind = "ok", o: { title?: string; h
 
 export function openTab(tab: string, scrollTo?: string) {
   document.querySelector<HTMLButtonElement>(`.tab[data-tab="${tab}"]`)?.click();
-  if (scrollTo) setTimeout(() => document.querySelector(scrollTo)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  if (scrollTo) setTimeout(() => document.querySelector(`#tab-${tab} :is(${scrollTo})`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);          // only on this page: other pages can have the same class
 }
 const toSettings = { label: "Open Settings → Connections", run: () => openTab("settings", ".conns") };
 

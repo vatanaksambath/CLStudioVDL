@@ -211,5 +211,18 @@ export function splitViews(look: Look, info: SourceInfo, focus: number | null): 
   return [fit({ x: focus ?? 0.5, y: 0.5, h: 1 }), t && focus === null ? near(t) : fit({ x: focus ?? m?.x ?? 0.5, y: 0.5, h: 0.55 })];
 }
 
+/** Camera position at a time (between two keys: a straight line, as in pathExpr). */
+export function cameraAt(keys: Key[], t: number): number {
+  const n = keys.findIndex(k => k.t > t);
+  if (n < 1) return keys[n < 0 ? keys.length - 1 : 0].v;
+  const a = keys[n - 1], b = keys[n];
+  return b.cut ? a.v : a.v + ((b.v - a.v) * (t - a.t)) / Math.max(1e-6, b.t - a.t);
+}
+/** Where faces are between two moments of the part (`t`: seconds from its start): forehead and chin as parts of the picture's height. Faces outside the crop are left out. */
+export function faceBands(look: Look | null, from: number, to: number, keys: Key[], crop: number): { t: number; a: number; b: number }[] {
+  const seen = (x: number, t: number) => Math.abs(x - Math.min(1 - crop / 2, Math.max(crop / 2, cameraAt(keys, t)))) < crop / 2;
+  return (look?.shots ?? []).flatMap(s => s.tracks.flatMap(t => t.pts)).filter(p => p.i / FPS >= from - 0.01 && p.i / FPS <= to && seen(p.x, p.i / FPS)).map(p => ({ t: p.i / FPS, a: p.y - p.s * 0.55, b: p.y + p.s * 0.5 }));
+}
+
 /** Times (seconds) where the picture jumps: shot changes and changes of the person. Used to place the zooms. */
 export const jumps = (look: Look, keys: Key[]): number[] => [...new Set([...look.shots.slice(1).map(s => s.a / FPS), ...keys.filter(k => k.cut).map(k => k.t)])].sort((a, b) => a - b);

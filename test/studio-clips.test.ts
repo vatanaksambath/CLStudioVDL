@@ -8,15 +8,15 @@ import { inflateRawSync } from "node:zlib";
 import { ffmpeg } from "../src/main/music/ffmpeg.ts";
 import { probe } from "../src/main/editor/media.ts";
 import { inspect, listen, planClips, tighten, type Span } from "../src/main/studio/analyze.ts";
-import { clipAss, H, lettersOf, places, rows, shortCaptions, tidyTimes, timingProblems, W, words } from "../src/main/studio/captions.ts";
+import { clipAss, H, hookClearOfFaces, lettersOf, places, rows, shortCaptions, tidyTimes, timingProblems, W, words } from "../src/main/studio/captions.ts";
 import { blocking, checkClip } from "../src/main/studio/checklist.ts";
 import { csvCell } from "../src/main/studio/bundle.ts";
 import { cleanTags, hear, hearingParts, pickMoments, translate, writeWords, type Listener } from "../src/main/studio/localize.ts";
 import { recut } from "../src/main/studio/make.ts";
 import { loadFaceFinder } from "../src/main/studio/pico.ts";
-import { mapLines, measureLoudness, renderClip, timeline, toClip, toSource, type ClipJob } from "../src/main/studio/render.ts";
+import { facesOnScreen, mapLines, measureLoudness, renderClip, timeline, toClip, toSource, type ClipJob } from "../src/main/studio/render.ts";
 import { StudioService } from "../src/main/studio/service.ts";
-import { chooseLayout, grayFrames, lookAt } from "../src/main/studio/track.ts";
+import { chooseLayout, faceBands, grayFrames, lookAt, type Key, type Look } from "../src/main/studio/track.ts";
 import { pickVoiceModel, shorten, voiceCaptions, voiceThatFits, wav, type Speaker } from "../src/main/studio/tts.ts";
 import { makeSource } from "../src/main/studio/adapters/normalize.ts";
 import { DEFAULT_REPURPOSE, DEFAULT_STUDIO, LOUDNESS, PRESETS, cleanOptions, postText, presetSpec, type CaptionLook, type ClipLayout, type StudioClip } from "../src/shared/studio.ts";
@@ -113,6 +113,22 @@ test("all texts stay where the apps' buttons do not cover them", async () => {
   }
 });
 
+test("the hook text does not hide a face: it moves below it, and stays on top when that is better", async () => {
+  const safe = presetSpec("tiktok_9_16").safe, top = places("track", safe, 16 / 9), hook = "She built it with one knife", at = (a: number, b: number) => ({ a: a * H, b: b * H });
+  const move = (faces: { a: number; b: number }[], p = top, h = hook) => hookClearOfFaces(p, h, safe, faces);
+  const low = move([at(0.1, 0.4)]); assert.ok(low.hookBottom !== null && low.hookBottom < top.captionBottom - 200, "below the face, above the captions");
+  assert.equal(move([]), top); assert.equal(move([at(0.35, 0.6)]), top, "the face is lower: the top is free"); assert.equal(move([at(0.1, 0.95)]), top, "a face over the whole picture: no better place"); assert.equal(move([at(0.1, 0.4)], top, ""), top);
+  assert.equal(move([at(0.1, 0.4), at(0.4, 0.6), at(0.4, 0.6), at(0.4, 0.6), at(0.4, 0.6)]), top, "only for a moment");
+  const split = places("split", safe, 16 / 9); assert.equal(move([at(0.1, 0.4)], split), split, "split has its own place in the middle");
+  // faces outside the part that is shown, and faces after the hook, do not count
+  const l: Look = { frames: 20, aspect: 16 / 9, speaker: [], shots: [{ a: 0, b: 20, motion: null, tracks: [{ from: 0, to: 19, pts: Array.from({ length: 20 }, (_, i) => ({ i, x: i < 10 ? 0.5 : 0.9, y: 0.3, s: 0.2 })) }] }] };
+  assert.equal(faceBands(l, 0, 4, [{ t: 0, v: 0.5 }], 0.316).length, 10); assert.equal(faceBands(l, 0, 1, [{ t: 0, v: 0.5 }], 0.316).length, 6); assert.equal(faceBands(null, 0, 1, [{ t: 0, v: 0.5 }], 1).length, 0);
+  assert.deepEqual(faceBands(l, 0, 0.1, [{ t: 0, v: 0.5 }], 0.316).map(f => [+f.a.toFixed(3), +f.b.toFixed(3)]), [[0.19, 0.4]]);
+  const wide = { picture: { x: 0, y: 0, w: 1280, h: 720 }, sar: 1, width: 1280, height: 720 } as Parameters<typeof facesOnScreen>[0], see = (zoom: Key[] | null) => facesOnScreen(wide, { layout: "track", keys: [{ t: 0, v: 0.5 }], zoom, look: l, focus: null }, top, 0, 0.1).map(f => [Math.round(f.a), Math.round(f.b)]);
+  assert.deepEqual(see(null), [[365, 768]]); assert.deepEqual(see([{ t: 0, v: 1.1 }]), [[324, 768]], "a zoom moves the face up");
+  const blur = places("blur", safe, 16 / 9), b = facesOnScreen(wide, { layout: "blur", keys: [], zoom: null, look: l, focus: null }, blur, 0, 0.1)[0]; assert.ok(b.a > blur.picture!.y && b.b < blur.picture!.y + blur.picture!.h, "inside the picture window");
+});
+
 // ------------------------------------------------------------ picture
 test("finds the person, follows them, and picks the layout", async () => {
   const pick = async (f: string) => { const { info, look: l } = await look(f); return { info, l, c: chooseLayout(info, l, presetSpec("all_9_16").safe) }; };
@@ -158,6 +174,16 @@ test("split screen, blurred background, keep clear, hook card, end card, reactio
   assert.ok(ys.length === 2 && ys[0] < 0.45 && ys[1] > 0.52, `one face in each half: ${ys}`);
 
   const quiet = await people("quiet.mp4", 6, ["170"], 300, false), q = await look(quiet);
+  // the white box of the hook: at the top when the face is low or the picture is blurred around it, below the face when the face is high
+  const boxAt = async (f: string) => {
+    await ffmpeg(["-ss", "1", "-i", f, "-frames:v", "1", "-vf", "format=gray", "-f", "rawvideo", "-y", file("box.raw")]);
+    const px = fs.readFileSync(file("box.raw")), white: number[] = [];
+    for (let y = 0; y < H; y++) { let run = 0, best = 0; for (let x = 0; x < W; x++) { run = px[y * W + x] > 246 ? run + 1 : 0; best = Math.max(best, run); } if (best > 240) white.push(y); }
+    return white.length ? white.reduce((a, b) => a + b, 0) / white.length / H : null;
+  };
+  const crop = await renderClip(job(quiet, q.info, q.look, { layout: "track", span: { start: 0, end: 3 }, captions: [], credit: "", options: { ...DEFAULT_REPURPOSE, zoom: false, hook: "text" } }));
+  const [who] = await facesIn(crop.files[0].file), where = await boxAt(crop.files[0].file);
+  assert.ok(who && where !== null && Math.abs(where - who.y) > 0.12, `hook at ${where}, face at ${who?.y}`);
   await ffmpeg(["-f", "lavfi", "-i", "sine=f=500:d=2", file("song.wav")]);
   const steps: number[] = [];
   const full = await renderClip(job(quiet, q.info, q.look, { layout: "blur", span: { start: 0, end: 6 }, onProgress: n => steps.push(n), options: { ...DEFAULT_REPURPOSE, template: "remix", hook: "card", outro: "Follow for more", music: file("song.wav"), broll: [face], pip: { file: await people("walk.mp4", 6, ["30+t*45"]), corner: "br", size: 30, sound: true } } }));
@@ -269,6 +295,11 @@ test("own video, Khmer voice and captions: two clips, change one, checklist, ZIP
   assert.deepEqual([heard, spoke, said.filter(x => /translate/.test(x)).length], [1, 2, 1], "nothing is heard, spoken or translated twice");
   c = await s.patchClip(a.clip_id, { layout: "auto", captions: [{ start: 1, end: 3, text: "Mine" }] }); c = await s.renderClip(a.clip_id); assert.equal(c.layout, "track"); assert.deepEqual(c.captions, [{ start: 1, end: 3, text: "Mine" }]);
 
+  // a recording in which nothing is heard: the captions stay, and the note says why
+  await ffmpeg(["-f", "lavfi", "-i", "sine=f=300:d=2.5", file("mine.wav")]); await s.patchClip(b.clip_id, { narration_file: file("mine.wav"), narration_text: "" }); const before = b.captions.map(x => x.text); assert.ok(before.length);
+  await s.renderClip(b.clip_id); assert.ok(b.captions.length && !b.disclosure.ai_voice, "captions of the clip after an own voice without words");
+  await s.patchClip(b.clip_id, { narration_file: null }); await s.renderClip(b.clip_id); await s.patchClip(b.clip_id, { reviewed: true });
+
   const z = await s.zip(j.job_id), in_ = unzip(z.file), m = JSON.parse(in_.get("manifest.json")!.toString("utf8")), csv = in_.get("manifest.csv")!.toString("utf8");
   assert.equal(z.clips, 2); assert.deepEqual([...in_.keys()].map(k => k.split("/")[0]).sort(), ["README.txt", "captions", "captions", "clips", "clips", "manifest.csv", "manifest.json", "posts", "posts"]);
   assert.ok(in_.get(m.clips[0].files[0].path)!.equals(fs.readFileSync(c.outputs[0].file)), "the video in the ZIP is the finished one");
@@ -279,7 +310,7 @@ test("own video, Khmer voice and captions: two clips, change one, checklist, ZIP
   // the AI does not answer: simple texts, a note, and the job is still done; a new job hears nothing again
   broken = true;
   const k = s.repurpose([v.id], { count: 1, length: 15, hook: "text", template: "light", language: "en" }); await s.jobs.wait(k.job_id);
-  assert.equal(k.status, "completed", JSON.stringify(k.items[0].error)); assert.match(k.items[0].notes.join(" "), /The AI could not write the texts \(overloaded\)/); assert.equal(k.items[0].clips[0].hook_title, "talk"); assert.equal(heard, 1);
+  assert.equal(k.status, "completed", JSON.stringify(k.items[0].error)); assert.match(k.items[0].notes.join(" "), /The AI could not write the texts \(overloaded\)/); assert.equal(k.items[0].clips[0].hook_title, "talk"); assert.equal(heard, 2, "the video once, the own recording once");
   assert.ok(Math.abs(k.items[0].clips[0].duration_sec - 15) < 0.05);
   fs.rmSync(s.library.get(v.id).file!);
   await assert.rejects(s.renderClip(b.clip_id), /not on the disk/); assert.equal(b.status, "failed"); s.jobs.remove(k.job_id); assert.equal(s.jobs.list().length, 1);

@@ -147,6 +147,15 @@ export function places(layout: ClipLayout, safe: SafeZone, pictureAspect: number
   return { captionBottom: bottom - 14, captionMiddle: null, hookTop, hookBottom, picture: null };
 }
 
+/** The hook text stands at the top. When it would hide a face there, it goes below the face, above the captions. `faces`: top and bottom on the screen in pixels. */
+export function hookClearOfFaces(p: Places, hook: string, safe: SafeZone, faces: { a: number; b: number }[]): Places {
+  const text = plainText(hook);
+  if (!text || !faces.length || p.hookBottom !== null || p.captionMiddle !== null) return p;
+  const size = Math.min(66, hookSize(text)), high = rows(text, size, W - safe.left - safe.right - 20).length * size * 1.24 + 40, low = p.captionBottom - 240;
+  const hidden = (top: number) => faces.filter(f => Math.min(f.b, top + high) - Math.max(f.a, top) > (f.b - f.a) * 0.1).length / faces.length, up = hidden(p.hookTop - 20);
+  return up > 0.25 && hidden(low + 20 - high) < up - 0.2 ? { ...p, hookBottom: low } : p;
+}
+
 const hookSize = (t: string) => { const n = lettersOf(t); return n <= 22 ? 92 : n <= 44 ? 78 : n <= 80 ? 64 : 52; };
 /** Rows a text needs at a font size, in the free width. */
 export const rowsOf = (text: string, size: number, width: number) => Math.max(1, Math.ceil((lettersOf(text) * size * 0.64) / width));

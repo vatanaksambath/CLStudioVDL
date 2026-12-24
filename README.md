@@ -12,9 +12,9 @@ Desktop app (Electron) that turns one idea into a batch of videos in **Google Fl
 5. **Inspect Flow**: saves a JSON map + screenshot of the Flow page for remote debugging
 6. **🎵 Music Video**: song kit for Suno → beats → lyric timing → scenes → pictures (**Nano Banana Pro**) → animation (**Google Flow / Veo**) → **lip-sync singing scenes** → render **two videos from one song: portrait 9:16 (TikTok, Reels, Shorts) + landscape 16:9 (YouTube)** → Review & Post
 7. **✂ Video Editor**: a timeline editor for everyday editing, plus **Claude inside the editor**, who can do the whole edit from one message
-
-8. **🚀 Grow**: trends → ideas → post kit (SEO, thumbnails, Shorts, subtitles) → compilations → calendar → analytics, with brand kits and a monetization check before every post (see below)
-9. **⚙ Settings → Connections**: connect your own accounts and keys (Google Flow, Gemini, Claude, fal.ai, Kling, Facebook Page, YouTube Data API, Google Trends) and press **Test** on each.
+8. **📱 Repurpose**: owned, licensed or approved videos → rights check → 1 to 10 clips in 9:16 per video (follow the person, captions, translation, voice, music) → checklist → ZIP, with saved searches and a [local API](docs/API.md) (see below)
+9. **🚀 Grow**: trends → ideas → post kit (SEO, thumbnails, Shorts, subtitles) → compilations → calendar → analytics, with brand kits and a monetization check before every post (see below)
+10. **⚙ Settings → Connections**: connect your own accounts and keys (Google Flow, Gemini, Claude, fal.ai, Kling, Facebook Page, YouTube Data API, Google Trends) and press **Test** on each.
 
 Screenshots of every screen: [`docs/screenshots/`](docs/screenshots) (made by `npm run test:ui`).
 
@@ -25,7 +25,7 @@ npm start            # build + run the app
 npm run typecheck
 npm test             # all unit + render tests (npm test -- editor  runs only matching files)
 npm run test:e2e     # real app vs. test/fixtures/fake-flow.html (needs ffmpeg; xvfb on Linux)
-npm run test:ui      # drives every screen of the real app with Playwright, saves docs/screenshots
+npm run test:ui      # drives every screen of the real app with Playwright, saves docs/screenshots (npm run test:ui -- studio  runs only the Repurpose parts)
 npm run dist:win     # portable .exe + .zip for Windows in release/ (also works on Linux, see CLAUDE.md)
 npm run guide:pdf    # release/CLStudioVDL-User-Guide.pdf from docs/USER_GUIDE.md
 ```
@@ -48,12 +48,14 @@ The app checks the newest release on start and tells users when an update is rea
 | `src/main/license.ts` | Machine ID + license check (server comes in week 4) |
 | `src/main/music/` | Music video: beats, lyrics, storyboard, pictures, Kling/Veo/Flow animation, lip-sync, render, Facebook |
 | `src/main/editor/` | Video Editor: timeline model + operations, ffmpeg render (long videos), captions, Claude assistant |
+| `src/main/studio/` | Repurpose: source adapters, rights list, downloads, clip engine, checklist, ZIP, saved searches, local API |
+| `src/shared/studio.ts` | Repurpose: data types, presets (safe zones, bitrates), layouts, default settings |
 | `src/main/grow/` | Grow: trends, ideas, SEO post kit, thumbnails, Shorts, compilations, subtitles, calendar, analytics, safety check, brand kits, release export |
-| `src/renderer/` | UI (`editor.ts` = Video Editor tab, `music.ts` = Music Video + Review tabs, `grow.ts` = Grow tab) |
+| `src/renderer/` | UI (`editor.ts` = Video Editor tab, `music.ts` = Music Video + Review tabs, `grow.ts` = Grow tab, `studio.ts` + `studioClip.ts` = Repurpose tab and its clip window) |
 
 ## Environment variables (dev/testing)
 `FAS_FLOW_URL` (Flow address), `FAS_SELECTORS_URL` (remote Flow map), `FAS_LICENSE_URL` (license server), `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `FAL_KEY`, `YOUTUBE_API_KEY`.
-Test-only: `FAS_YT_BASE`, `FAS_TRENDS_URL`, `FAS_GRAPH_BASE` point YouTube / Google Trends / Facebook Graph at local fake servers.
+Test-only: `FAS_YT_BASE`, `FAS_TRENDS_URL`, `FAS_GRAPH_BASE` point YouTube / Google Trends / Facebook Graph at local fake servers; `FAS_STUDIO_BASE` points all Repurpose platforms at one fake server (`test/fixtures/fake-platforms.mjs`).
 
 ## Roadmap
 - Week 2: test on the real Flow (frames→video, model/aspect settings), story → queue polish
@@ -127,6 +129,71 @@ Open the **Claude** tab beside the preview and say what you want in plain words 
 The preview updates live while Claude works, and **one click on ↶ undoes everything Claude did in that reply**. Claude never posts anything; posting is always your approval in Review & Post.
 
 Claude needs a Claude API key (Settings → Connections). For local development you can also sign in with the `ant` CLI: `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`. The model is set in Settings (`claudeModel`).
+
+## 📱 Repurpose: many 9:16 clips from one video
+
+For **owned, licensed or approved** videos only (wide or portrait). Four steps in the app: find → check rights → make clips → jobs & export. How to use it: [user guide](docs/USER_GUIDE.md#6-repurpose-many-short-clips-from-one-video). For scripts: [local API](docs/API.md).
+
+```
+sources (adapters) ─> one list, one format ─> a person confirms the rights ─> download ─> analyze ─> 1-10 clips ─> checklist ─> ZIP
+ links, search,        no doubles, filters     nothing works without it        several      cuts, faces,   1080x1920      blocks the     or Review & Post,
+ saved searches                                                                at once      silence, words  per platform   export         or Video Editor
+```
+
+**Rules built into the code**
+- Nothing is downloaded, edited or exported without confirmed rights (`library.ts` → `requireRights`). A person confirms them in the app, with a proof; the local API cannot.
+- TikTok and Douyin videos of other people: only the platform's own download file (with its mark), and only when the creator allows downloads. The clean original is used for the user's own accounts. No feature hides where a video comes from: the credit goes into the post text, and the source is written into the file info and the manifest.
+- Nothing is posted: clips go to Review & Post and wait for the user's OK.
+
+### Sources (`src/main/studio/adapters/`)
+Each adapter says which platforms it can serve (trending, words, hashtag, creator, links, files). Free and official ones are asked first; when one cannot answer, the next one is tried. A new platform or service = one new file with the `SourceAdapter` interface (`types.ts`) + one line in `index.ts`.
+
+| Adapter | Platforms | Setup | Cost |
+|---|---|---|---|
+| `youtube` | YouTube: trending, search, hashtags, creators | YouTube Data API key (Settings → Connections) | free, 10,000 units a day |
+| `meta` | the user's own Facebook Page + Instagram (with files), Instagram hashtags | Facebook token, Instagram account ID | free |
+| `public` (`bilibili`, `oembed`, `direct`, `feed`) | Bilibili popular list and links; TikTok/YouTube link titles; links to files; JSON lists of licensed libraries | none (feeds: `name \| https://…`) | free |
+| `tikhub` | Douyin, Kuaishou, Xiaohongshu, Bilibili, TikTok, Instagram | TikHub key | **paid**, on the user's own account |
+| `dtk` | Douyin and TikTok links and creators | address of the user's own [Douyin_TikTok_Download_API](https://github.com/Evil0ctal/Douyin_TikTok_Download_API) server (version 4 or 5; 5 needs its key) | free, self-hosted |
+
+Settings are in **Repurpose → Sources** (`settings.studio`: `disabled`, `prefer`, `tikhubBase`, `dtkBase`, `instagramUserId`, `feeds`, `downloadsAtOnce`, `accounts`, `apiEnabled`, `apiPort`, `ttsModel`). Keys are encrypted with the OS keychain.
+
+A JSON feed is a list (or `{ "videos": [ … ] }`) with `media_url` (or `file`, `download_url`, `video_url`) and, if known, `id`, `title`, `source_url`, `author`, `hashtags`, `duration`, `width`, `height`, `views`, `likes`, `published_at`, `thumbnail_url`, `license`.
+
+### How it works
+- **Requests** (`http.ts`): one waiting line per host, timeouts, up to 2 more tries with growing pauses, `Retry-After` is respected.
+- **List** (`library.ts`): one record per platform + video id; the same file or a very similar post is marked as a double.
+- **Saved searches** (`schedule.ts`): `every 6h`, `every 30m` or a 5-field cron line, at least 15 minutes apart, only while the app is open. A search that was missed runs once. After 5 errors in a row it stops until the user looks at it.
+- **Jobs** (`jobs.ts`): 1 to 6 downloads at once, one render at a time, up to 100 videos per batch; stop, retry of only what is missing, saved on disk so a restart loses nothing.
+- **Clips** (`analyze.ts`, `track.ts`, `render.ts`): shot changes, silences and loudness choose the cuts, words and AI improve them; a face finder on the CPU steers the crop; layouts follow / middle / blurred background / split / full screen / clear of buttons; -14 LUFS in two passes; one encode per platform preset.
+- **Words** (`localize.ts`, `captions.ts`, `tts.ts`): Gemini listens and translates; captions with own line breaks for Khmer, Chinese and Thai; AI voice or recorded voice; the video's sound gets quieter while the voice speaks.
+- **Checklist** (`checklist.ts`) and **ZIP** (`bundle.ts`): MP4s, `.srt`, post texts, `manifest.json`, `manifest.csv`.
+
+### What it needs
+| Dependency | Why | License |
+|---|---|---|
+| FFmpeg (`ffmpeg-static`, already used by the app) | cutting, reframing, sound, captions | GPL (separate program) |
+| `yazl` (new, bundled) | writes the ZIP | MIT |
+| pico face finder (new, `assets/vision/facefinder`, 235 KB) | finds faces offline, no Python or GPU | MIT |
+| Kantumruy Pro (new, `assets/fonts`) | Khmer captions | OFL |
+
+There is no extra server, database or worker queue: jobs and schedules run inside the app and are saved as JSON in the user's data folder.
+
+### Edge cases that are handled
+| Case | What happens |
+|---|---|
+| Key missing or wrong, cookie too old, quota used up, blocked country | clear message with the way out; the other sources still answer |
+| Link to the file has expired | the link is asked for right before every download, also on **Retry**; if it does not work, the next source is asked |
+| Connection breaks | the download continues where it stopped; half files are never used |
+| Broken file, picture post, private or deleted post | the item fails with the reason and an **Attach file** button; the others go on |
+| Video shorter than 3 seconds, or too short for the wanted number of clips | refused, or fewer clips with a note |
+| No sound track | a silent track is added, because the apps expect one |
+| Black bars, HDR, 50/60 fps, rotated phone videos | cropped, converted, halved, turned |
+| Permission with an end date | after that day the video cannot be used or exported any more |
+| No AI key, or the AI does not answer | texts from the title, no captions, a note; the clips are still made |
+| Disk full, app closed while working | clear message; **Retry** makes only the missing parts |
+
+Not tested with real accounts yet: TikHub, the self-hosted server, Meta and YouTube are coded from their public docs and tested against `test/fixtures/fake-platforms.mjs`. The safe zones of the apps are measured values from the community, not official numbers. Test picture: NASA portrait of Eileen Collins (public domain).
 
 ## 🚀 Grow: make the page earn
 

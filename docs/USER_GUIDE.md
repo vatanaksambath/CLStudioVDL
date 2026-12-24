@@ -1,6 +1,6 @@
 # CLStudioVDL user guide
 
-CLStudioVDL makes AI music videos and story videos, then helps you grow your page: trends, titles, thumbnails, Shorts, subtitles, a posting plan and a safety check before every post. It works with **your own** accounts (Google Flow / Veo, Gemini, Claude, Facebook, YouTube), so you keep full control.
+CLStudioVDL makes AI music videos and story videos, cuts long videos into short 9:16 clips, then helps you grow your page: trends, titles, thumbnails, Shorts, subtitles, a posting plan and a safety check before every post. It works with **your own** accounts (Google Flow / Veo, Gemini, Claude, Facebook, YouTube), so you keep full control.
 
 **Contents**
 1. [Download and start](#1-download-and-start)
@@ -8,14 +8,15 @@ CLStudioVDL makes AI music videos and story videos, then helps you grow your pag
 3. [The screen](#3-the-screen)
 4. [Make a music video (step by step)](#4-make-a-music-video-step-by-step)
 5. [Video Editor and Claude](#5-video-editor-and-claude)
-6. [Grow: ideas, post kit, calendar, analytics](#6-grow-ideas-post-kit-calendar-analytics)
-7. [Review & Post](#7-review--post)
-8. [Story Studio, Flow account and Batch queue](#8-story-studio-flow-account-and-batch-queue)
-9. [Settings and your keys](#9-settings-and-your-keys)
-10. [High-paying countries (CPM)](#10-high-paying-countries-cpm)
-11. [Rules that keep your page safe](#11-rules-that-keep-your-page-safe)
-12. [Problems and fixes](#12-problems-and-fixes)
-13. [Updates](#13-updates)
+6. [Repurpose: many short clips from one video](#6-repurpose-many-short-clips-from-one-video)
+7. [Grow: ideas, post kit, calendar, analytics](#7-grow-ideas-post-kit-calendar-analytics)
+8. [Review & Post](#8-review--post)
+9. [Story Studio, Flow account and Batch queue](#9-story-studio-flow-account-and-batch-queue)
+10. [Settings and your keys](#10-settings-and-your-keys)
+11. [High-paying countries (CPM)](#11-high-paying-countries-cpm)
+12. [Rules that keep your page safe](#12-rules-that-keep-your-page-safe)
+13. [Problems and fixes](#13-problems-and-fixes)
+14. [Updates](#14-updates)
 
 ---
 
@@ -45,7 +46,7 @@ The setup guide opens the first time you start the app. It takes about two minut
 
    ![Choose your countries](screenshots/00b-setup-countries.png)
 
-2. **AI keys.** Paste your Gemini key (needed) and your Claude key (optional), then press **Test**. See [Settings and your keys](#9-settings-and-your-keys) for where to get them.
+2. **AI keys.** Paste your Gemini key (needed) and your Claude key (optional), then press **Test**. See [Settings and your keys](#10-settings-and-your-keys) for where to get them.
 
    ![AI keys](screenshots/00c-setup-ai-keys.png)
 
@@ -63,7 +64,7 @@ The setup guide opens the first time you start the app. It takes about two minut
 
 **Menu (left)**
 - **Home**: start here. The big **New music video** button, a place to drop a song, quick actions, the setup checklist, your recent videos and what is planned next.
-- **Create**: Music Video, Story Studio, Video Editor.
+- **Create**: Music Video, Story Studio, Video Editor, Repurpose (short clips from one video).
 - **Grow & publish**: Grow (trends, post kit, calendar, analytics, brand kits) and Review & Post.
 - **Automation**: Flow account and Batch queue.
 - **Settings** and **Log** (Log shows in Pro mode).
@@ -81,7 +82,7 @@ The setup guide opens the first time you start the app. It takes about two minut
 
 **Messages.** Short messages appear at the bottom right. Green = done, yellow = please check, red = a problem with a hint on how to fix it (often with a button that takes you to the right place).
 
-**Drag and drop.** You can drag files from your computer into the app: a song onto Home or Music Video step 2, character pictures onto step 4, videos onto the Video Editor, the post kit or a compilation, a logo or intro clip onto a brand kit.
+**Drag and drop.** You can drag files from your computer into the app: a song onto Home or Music Video step 2, character pictures onto step 4, videos onto the Video Editor, Repurpose, the post kit or a compilation, a logo or intro clip onto a brand kit.
 
 **Keyboard shortcuts** (press `?` to see them all)
 
@@ -168,13 +169,142 @@ Choose the quality, color look and lyric style (karaoke, big bold, minimal, lyri
 
 ---
 
-## 6. Grow: ideas, post kit, calendar, analytics
+## 6. Repurpose: many short clips from one video
+
+Repurpose turns one long or wide video into several portrait clips (9:16, 1080×1920) for TikTok, Instagram Reels and Facebook Reels. Use it for **your own videos**, videos you have a **license** for, and videos whose **creator said yes**. Nothing is posted by itself.
+
+The buttons at the top show the steps: **1 Find videos → 2 Check rights → 3 Make clips → 4 Jobs & export**.
+
+> **Quickest way with your own video:** drop the file in **Find videos**, answer **"Yes, it is mine"**, press **Make clips**. When the job is done, press **Export ZIP**.
+
+### Step 1: Find videos
+
+![Find videos](screenshots/20a-repurpose-find.png)
+
+- **Your own videos**: drop mp4, mov, webm, mkv or m4v files. Wide and portrait both work.
+- **Paste links**: links to videos or creators, one per line. You can paste the whole share text.
+- **Find trending videos**: choose what to look for (trending now, words, hashtag, creator, my niche) and where. **Filters** keep only the videos you want: views, likes, length, date, country, shape. **Show hot topics** lists hot search words.
+
+Not every platform works without setup. See [Sources](#sources-connect-platforms) below.
+
+### Step 2: Check rights
+
+![Check rights](screenshots/20b-repurpose-rights.png)
+
+Every found video waits here. The app does not download or edit it until you say how you may use it:
+
+| Choice | When | Proof to write down |
+|---|---|---|
+| **My own video** | You filmed or made it. Videos from the internet must come from an account in **Sources → My accounts** | – |
+| **I have a license** | Stock site, contract, Creative Commons | License number or link |
+| **The creator said yes** | The creator wrote that you may edit and post it | Who, where and when. A link to the message is best |
+| **Public domain** | Free for everyone, for example NASA or CC0 | Where it says so |
+
+![Rights window](screenshots/20b2-repurpose-rights-dialog.png)
+
+- You can tick many videos and use the buttons above the list: **Confirm rights**, **Skip**, **Make clips**, **Download**, **Download + clips**.
+- A permission can have an end date. After it, the app stops using the video.
+- **Giving credit alone is not a permission.** Ask first. A simple message: *"Hello, I like your video. May I use it on my page with your name, also when the page earns money?"* Keep the answer.
+- **Attach file** (paper clip button): when the app cannot download a video, ask the owner for the file and attach it here.
+
+### Step 3: Make clips
+
+![Make clips](screenshots/20c-repurpose-make.png)
+
+Choose the videos, then the settings. The phone on the right shows how it will look.
+
+- **Style**: *Light cut* (best moments with captions, for your own videos), *Commentary* (a voice explains the video), *Full remix* (fast cuts, title card, voice, new music, extra shots). For videos of other people choose Commentary or Full remix: apps show copied videos to fewer people and may not pay for them.
+- **Clips**: 1 to 10 per video. 15, 30 or 60 seconds, or **Smart**, which looks for the best moments. Clips never overlap, so a short video can give fewer clips.
+- **Make files for**: one file that fits all apps, or one file per app (TikTok, Instagram Reels, Facebook Reels).
+- **Picture**: *Automatic* is best. You can also choose Follow the person, Middle crop, Blurred background, Split screen, Keep clear of buttons (for portrait videos) or Full screen.
+- **Captions and texts**: choose the language. If it is not the language of the video, the captions are translated, for example Chinese to English or Khmer. Add a hook (text or title card) and an end card.
+- **Voice and sound**: AI voice, your own voice, the sound of the video, music. The music and the video get quieter while somebody speaks. Use only music you may use in videos that earn money.
+- **Extra shots and reaction window**: your own videos or pictures in between, and a small window with your face.
+
+Automatic captions, translation, hooks and the AI voice need a **Gemini key** ([Settings](#10-settings-and-your-keys)). Without it, the texts come from the video's title and you can type captions yourself.
+
+> **Khmer voice:** listen to the AI voice before you post. If it does not sound right, record your own voice (see below). It is free and people like it more.
+
+### Step 4: Jobs & export
+
+![Jobs](screenshots/20d-repurpose-jobs.png)
+
+You see the progress of every video and every clip. **Stop** ends a job, **Retry** does only what is missing. You can close the app: finished clips stay.
+
+Press **Change clip** to check a clip:
+
+![Clip window](screenshots/20g-clip-checklist.png)
+
+- **Checklist**: rights, credit, AI label, captions, safe zone, own value, length, sound, quality. Red must be fixed before the export. Yellow is a hint: you decide. Watch the clip once and tick **I watched it**.
+- **Show what the apps cover**: red areas are behind the buttons and texts of TikTok, Instagram or Facebook.
+- **Cut and picture**: move the start and the end, choose another picture, or press **Move by hand** and slide the frame.
+
+  ![Cut and picture](screenshots/20h-clip-cut.png)
+
+- **Texts and captions**: hook, credit, post text, hashtags, and every caption with its time.
+
+  ![Texts and captions](screenshots/20i-clip-texts.png)
+
+- **Voice**: press **Record** and speak while the clip plays, use a sound file, or write a text for the AI voice.
+- After a change press **Make again**. The video shows the change after that.
+
+When you are happy:
+- **Export ZIP**: all videos, subtitles (`.srt`), a ready text for every post (caption, credit, hashtags) and a list for Excel (`manifest.csv`, also as JSON).
+- **Send to Review & Post** (paper plane): the clip waits for your OK.
+- **Open in the Video Editor** (scissors): more editing, or let Claude edit it.
+
+![Export](screenshots/20m-export.png)
+
+The files are in `Documents\CLStudioVDL\Studio` (button **Open the folder**).
+
+### Auto-fetch: searches that run by themselves
+
+![Auto-fetch](screenshots/20e-autofetch.png)
+
+**New saved search** → choose the words, the platforms, the filters and when it runs (every hour to every 12 hours, or a fixed time each day). It runs while the app is open. New videos go to **Check rights**. Nothing is downloaded or posted by itself.
+
+### Sources: connect platforms
+
+![Sources](screenshots/20f-repurpose-sources.png)
+
+| Source | What you get | Cost |
+|---|---|---|
+| **YouTube** | Trending, search, hashtags, creators | Free key (Settings → Connections) |
+| **Your Facebook Page and Instagram** | Your own videos with their files, Instagram hashtags | Free, with your Facebook token |
+| **Bilibili** | Popular list, hot words, links | Free, no key |
+| **TikTok and YouTube links** | Title, creator and picture of a pasted link | Free, no key |
+| **TikHub** | One key for Douyin, Kuaishou, Xiaohongshu, Bilibili, TikTok, Instagram: search, trending, creators | **Paid.** A service of another company (tikhub.io). Every request takes credit from **your** TikHub account |
+| **Your own server** | Douyin and TikTok links and creators with the free program *Douyin_TikTok_Download_API* | Free, but you must run it yourself |
+| **Direct links** | Links to video files, for example from your own website | Free |
+| **Licensed library** | A video list (JSON) of a stock library you pay for | Your license |
+
+Paste a key, press **Save sources**, then **Test**. Keys are encrypted on your computer and sent only to their own service.
+
+**Which files can the app download?** Only after you confirmed the rights:
+
+| Platform | Your own videos | Videos of other people (license or a written yes) |
+|---|---|---|
+| TikTok, Douyin | Yes | The platform's own download file. If the creator switched downloads off, ask them for the file |
+| Kuaishou, Xiaohongshu | Yes | Yes |
+| Instagram | Yes | Yes, with TikHub |
+| Facebook | Yes, from your own Page | No: ask the owner and press **Attach file** |
+| YouTube, Bilibili | No: use the file on your computer and **Attach file** | No: ask the owner and press **Attach file** |
+
+Fill in **My accounts** with the names or links of your own pages. Only videos from these accounts can be marked "My own video".
+
+### Local API (for people who write scripts)
+
+Other programs on your computer (n8n, scripts) can search, download and make clips: **Sources → Local API for your own tools → On**. Only your own computer can reach it. How to use it: [API page](API.md).
+
+---
+
+## 7. Grow: ideas, post kit, calendar, analytics
 
 Grow helps you choose what to make and how to post it. **Nothing is posted from Grow**: videos go to Review & Post and wait for your OK.
 
 ### Ideas & trends
 1. Tick the sources: YouTube trending music, the top YouTube videos for your niche (last 30 days), Google Trends. They are checked in **every country you chose**. A trend seen in several countries shows all of them.
-2. TikTok has no public trends API: open TikTok Creative Center → Trends and paste songs or hashtags into the box.
+2. TikTok has no free public trends list for apps: open TikTok Creative Center → Trends and paste songs or hashtags into the box. (With your own TikHub key you can also search TikTok and Chinese platforms in [Repurpose](#6-repurpose-many-short-clips-from-one-video).)
 3. Click **Find trends**, then **Suggest ideas**. Each idea has a title, a song theme, a hook for the first 3 seconds and why it should work.
 4. **Make this song** opens a new music project with the idea. **Plan a week with the ticked ideas** puts them into the calendar.
 
@@ -217,7 +347,7 @@ A brand kit keeps your look the same in every video: name, watermark (@page), ly
 
 ---
 
-## 7. Review & Post
+## 8. Review & Post
 
 Every finished video waits here. **Nothing is posted until you click Approve & post.**
 
@@ -232,7 +362,7 @@ For YouTube, TikTok and Instagram, use the files and text from the post kit and 
 
 ---
 
-## 8. Story Studio, Flow account and Batch queue
+## 9. Story Studio, Flow account and Batch queue
 
 - **Flow account**: open the Flow window and sign in once with your Google AI Pro/Ultra account. The cards show if the window is open, signed in and ready.
 - **Story Studio**: write an idea and the character's look, choose a format and the number of episodes and shots, click **Write story**. Then **Send all shots to queue**.
@@ -242,7 +372,7 @@ For YouTube, TikTok and Instagram, use the files and text from the post kit and 
 
 ---
 
-## 9. Settings and your keys
+## 10. Settings and your keys
 
 ![Settings](screenshots/10-settings.png)
 
@@ -251,12 +381,12 @@ For YouTube, TikTok and Instagram, use the files and text from the post kit and 
 | Service | What it is for | Where to get it |
 |---|---|---|
 | Google Flow (Veo) | Animates the scenes with your Google AI Pro/Ultra plan | No key: sign in in the Flow window |
-| Gemini API | Pictures (Nano Banana Pro), lyric timing, songs, ideas, translations | aistudio.google.com → Get API key |
+| Gemini API | Pictures (Nano Banana Pro), lyric timing, songs, ideas, translations, captions and AI voice in Repurpose | aistudio.google.com → Get API key |
 | Claude API (optional) | Claude in the Video Editor, best stories and songs | platform.claude.com → API keys |
 | fal.ai (optional) | Lip-sync for Flow / Veo clips | fal.ai → Dashboard → Keys |
 | Kling (optional, Pro mode) | Animation and lip-sync with Kling | Kling developer console → API keys |
 | Facebook Page | Posting after your approval | Page ID + a Page access token with `pages_manage_posts`, `pages_read_engagement`, `publish_video` |
-| YouTube Data API (optional) | Trends and your channel's numbers | Google Cloud Console → enable "YouTube Data API v3" → Credentials → API key. Free: 10,000 units a day |
+| YouTube Data API (optional) | Trends, search in Repurpose and your channel's numbers | Google Cloud Console → enable "YouTube Data API v3" → Credentials → API key. Free: 10,000 units a day |
 
 **Target countries.** Pick or change your countries here at any time (right-click a country to make it the main one). **Use the best times** fills in the posting times for them. Subtitle languages follow your countries (you can change them).
 
@@ -266,7 +396,7 @@ For YouTube, TikTok and Instagram, use the files and text from the post kit and 
 
 ---
 
-## 10. High-paying countries (CPM)
+## 11. High-paying countries (CPM)
 
 CPM is what advertisers pay for 1,000 ad views. It is much higher in some countries, so the same number of views can earn several times more. The app helps you reach those viewers:
 
@@ -291,17 +421,17 @@ The tiers are only a guide: real CPM changes with the niche, the season (higher 
 
 ---
 
-## 11. Rules that keep your page safe
+## 12. Rules that keep your page safe
 
 - **You approve every post.** The app never posts by itself.
-- **Use your own content.** The app makes original songs and videos. Do not re-upload other people's videos: it breaks platform rules and stops monetization.
+- **Use your own content.** The app makes original songs and videos. Do not re-upload other people's videos: it breaks platform rules and stops monetization. In Repurpose, use a video of somebody else only with a license or a written yes, and add your own voice or reaction. Credit alone is not a permission.
 - **Song rights.** Use a paid Suno plan for songs you will monetize and record it in Post kit → Song rights. The app never logs in to Suno (no ban risk): you make the song on suno.com and drop the file in.
 - **AI label.** Keep "Music and video made with AI" in captions (Settings → Facebook Page), and use the platforms' AI label when they ask.
 - **Your keys stay yours.** They are encrypted on your computer and only sent to their own service.
 
 ---
 
-## 12. Problems and fixes
+## 13. Problems and fixes
 
 | Problem | Fix |
 |---|---|
@@ -313,12 +443,16 @@ The tiers are only a guide: real CPM changes with the niche, the season (higher 
 | Lyrics are early or late | Fix the words in step 1, then **Auto-time** again, or use **Tap to sync**. |
 | The tempo (BPM) looks wrong | Switch to Pro mode and use **÷2** or **×2** in step 2. |
 | No translated titles in the post kit | Add a Gemini or Claude key. |
+| Repurpose: "Not connected for this search yet" | Open **Repurpose → Sources** and connect the platform, or paste links or your own files. |
+| Repurpose: "The platform gives no file" or the download is not allowed | Ask the owner for the file and press **Attach file**. |
+| Repurpose: a cookie or key is too old | Renew it at the service, paste it in **Sources**, press **Save sources** and **Test**, then **Retry**. |
+| Repurpose: fewer clips than you asked for | The video is too short for more clips, because clips never overlap. Choose a shorter length. |
 | Rendering is slow | Close other apps, use **Quick preview** while you work, and Draft quality in the editor. |
 | A red message you do not understand | Read the hint under it, or open **Log** (Pro mode) and send it to support. |
 
 ---
 
-## 13. Updates
+## 14. Updates
 
 The app checks for a new version when it starts. When one is ready, a message shows a **Download** button. You can also click the download arrow at the bottom of the menu.
 

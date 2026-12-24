@@ -7,7 +7,7 @@ After every finished update, publish a GitHub Release that people can download, 
 1. Bump `version` in `package.json` (patch = fixes, minor = new features).
 2. Add `## vX.Y.Z (YYYY-MM-DD)` at the top of `CHANGELOG.md`: "New in this version" in plain words. `node scripts/release-notes.mjs` must print it.
 3. Update `docs/USER_GUIDE.md` when screens or steps change. New screenshots: `npm run test:ui` (writes `docs/screenshots/`).
-4. Test: `npx tsc`, `npm test`, `npm run test:e2e`, `npm run test:ui` (Linux needs Xvfb; the UI test starts its own fake AI server). After `npm run dist:win`, test the packaged app: `xvfb-run -a node test/packaged.mjs`.
+4. Test: `npx tsc`, `npm test`, `npm run test:e2e`, `npm run test:ui` (Linux needs Xvfb; the UI tests start their own fake AI and platform servers and run two at a time; `npm run test:ui -- studio` runs only the Repurpose parts). After `npm run dist:win`, test the packaged app: `xvfb-run -a node test/packaged.mjs`.
 5. Commit and push `main`. `.github/workflows/release.yml` sees the new version (no release yet), builds `CLStudioVDL-X.Y.Z-portable.exe`, `CLStudioVDL-X.Y.Z-win-x64.zip` and `CLStudioVDL-User-Guide.pdf` on Windows and publishes the release with the changelog section. Before publishing it runs the unit tests, the packaged app and the portable exe on Windows; if one fails, nothing is published and the reason is in the run's annotations (`/check-runs/<job id>/annotations`). (Tag pushes are refused from Claude's cloud sessions; they are not needed.) Check it at https://github.com/vatanaksambath/CLStudioVDL/actions and /releases (public API, no token needed).
 6. Without Actions, build locally (works on Linux, no Wine): get the Windows ffmpeg once with
    `cd node_modules/ffmpeg-static && npm_config_platform=win32 npm_config_arch=x64 node install.js`, then
@@ -20,6 +20,7 @@ After every finished update, publish a GitHub Release that people can download, 
 - ffmpeg and `assets/fonts` are unpacked from `app.asar` (`asarUnpack`) because ffmpeg cannot read inside it.
 - Put file paths into ffmpeg filters only with `filterPath()` (`src/main/music/ffmpeg.ts`): it handles `C:\`, spaces and apostrophes. The media tests run in a folder named `Zara's វីដេអូ` on purpose.
 - Renderer CSP forbids inline scripts and handlers: use delegated listeners. Icons come from `lucide` via `icon()` in `src/renderer/ui.ts`. Use `toast` / `ask` / `showError` there, never `alert` or `confirm` (the UI test fails on native dialogs).
+- Repurpose (`src/main/studio/`, page `src/renderer/studio*.ts`, `docs/API.md`): every platform is an adapter in `adapters/`; no file is loaded and no clip is made before a person has confirmed the rights in the app (`library.requireRights`). The local API can never confirm rights.
 - Keep the Claude model setting the project already uses.
 
 ## Safety rules (do not change without the owner)

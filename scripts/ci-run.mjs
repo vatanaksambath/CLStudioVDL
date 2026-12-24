@@ -15,7 +15,12 @@ const timer = minutes && setTimeout(() => {
   if (win) spawnSync("taskkill", ["/pid", String(p.pid), "/T", "/F"]); else process.kill(-p.pid, "SIGKILL");   // with everything it started
 }, minutes * 60_000);
 
-p.on("close", code => {
+let over = false;
+p.on("exit", code => setTimeout(finish, 10_000, code));          // a left-over helper process can keep the output open for ever: then do not wait for "close"
+p.on("close", code => finish(code));
+function finish(code) {
+  if (over) return;
+  over = true;
   clearTimeout(timer);
   if (code || late) {
     const lines = log.split(/\r?\n/).filter(l => l.trim());
@@ -30,4 +35,4 @@ p.on("close", code => {
     console.log(`::error title=${title}::${text.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A")}`);
   }
   process.exit(late ? 1 : code ?? 1);
-});
+}

@@ -1,6 +1,6 @@
 {
   "name": "clstudiovdl",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "CLStudioVDL: AI video studio. Google Flow automation, AI music videos, video editor with a built-in Claude assistant.",
   "main": "dist/main.js",
   "scripts": {
@@ -10,7 +10,7 @@
     "test": "node scripts/test.mjs",
     "test:e2e": "npm run build && node test/e2e.mjs",
     "dist": "npm run build && electron-builder --publish never",
-    "test:ui": "npm run build && node test/ui-all.mjs docs/screenshots",
+    "test:ui": "npm run build && node scripts/ui-tests.mjs",
     "dist:win": "npm run build && electron-builder --win --x64 --publish never",
     "guide:pdf": "electron scripts/guide-pdf.cjs",
     "release:notes": "node scripts/release-notes.mjs"

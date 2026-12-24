@@ -3,6 +3,44 @@
 Every version is published on the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases) with a portable Windows app (no install needed).
 Read the [User guide](docs/USER_GUIDE.md) to get started.
 
+## v1.1.0 (2026-12-24)
+
+### New: Repurpose, many short clips from one video
+A new page in the menu, **Repurpose**, turns one long or wide video into 1 to 10 portrait clips (9:16, 1080×1920) for TikTok, Instagram Reels and Facebook Reels. It is for your own videos, licensed videos and videos whose creator said yes.
+- **Add videos**: drop files, paste links, or search on YouTube, Bilibili, TikTok, Instagram, Facebook, Douyin, Kuaishou, Xiaohongshu and in your licensed libraries.
+  - Works at once: your own files, Bilibili's popular list, and the title and picture of TikTok and YouTube links.
+  - YouTube search needs a free key. Your own Facebook Page and Instagram need your Facebook token.
+  - Search on TikTok, Douyin, Kuaishou, Xiaohongshu and Instagram needs your own TikHub key (a paid service of another company).
+- **Check rights first**: every found video waits in a list until you say how you may use it (my own, license, the creator said yes, public domain) and write the proof. Until then the app does not download or edit it.
+- **Download one or many**: progress for each video, stop, and retry for only what failed.
+- **Clips by themselves**: 15, 30 or 60 seconds, or "Smart", which looks for the best moments. Clips never overlap.
+- **Fits the phone**: the picture follows the person's face, or shows a blurred background, or two views on one screen. Texts stay away from the apps' buttons, and the hook does not cover a face.
+- **Your own touch**: three styles (Light cut, Commentary, Full remix), a hook, captions in 4 looks (Khmer too), translation (for example Chinese to English or Khmer), AI voice or your own recorded voice, extra shots, a reaction window, music that gets quieter while somebody speaks, an end card.
+- **Check and change each clip**: cut, picture, texts, captions and voice, with a preview of what the apps cover. A checklist looks at rights, credit, AI label, captions, sound and more.
+- **Export**: a ZIP with the videos, subtitles, post texts with hashtags and a list for Excel. Or send a clip to Review & Post or the Video Editor. Nothing is posted by itself.
+
+### New: Auto-fetch
+Saved searches (words, hashtag, niche, creator or trending) that run every few hours or at a fixed time while the app is open. New videos go to the list "Check rights". Nothing is downloaded or posted by itself.
+
+### New: local API for your own tools
+Programs on your computer (n8n, scripts) can search, download, make clips and get the ZIP. It is off until you switch it on, works only on your own computer and needs a key. Rights are still confirmed by you in the app. See the [API page](https://github.com/vatanaksambath/CLStudioVDL/blob/main/docs/API.md).
+
+### Fixed
+- Video Editor: in a small window the buttons under the preview (Zoom, Split, Delete) were cut off. Now every button fits, on every page.
+- "Open Settings → Connections" always goes to the right place on the page.
+
+### Good to know
+- Automatic captions, translation, hooks and the AI voice need a Gemini key. Without a key you still get clips with simple texts, and you can type the captions yourself.
+- YouTube, Bilibili and other people's Facebook videos cannot be downloaded in the app. Ask the owner for the file and press **Attach file**.
+- The connections to other services (YouTube, Facebook, TikHub, your own server) were tested with test copies of these services, not yet with real accounts. After you add a key, press **Test** in Repurpose → Sources first. If something does not work, tell us.
+- The keyboard shortcuts `Ctrl + 1 … 9` follow the menu. Repurpose is number 5, so the pages after it moved by one.
+
+### Download
+- `CLStudioVDL-1.1.0-portable.exe`: one file, no install. Double-click to start.
+- `CLStudioVDL-1.1.0-win-x64.zip`: unzip anywhere, then open `CLStudioVDL.exe` (starts faster than the one-file version).
+- Windows 10 or 11, 64-bit. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app is not code-signed yet).
+- Updating from an older version: use the new file instead of the old one. Your settings, keys and projects stay.
+
 ## v1.0.2 (2026-12-24)
 
 ### Fixed: Gemini works again

@@ -292,7 +292,9 @@ export class ClipMaker implements JobWork {
       if (r.note) notes.push(`${clip.clip_id}: ${r.note}`);
       clip.disclosure.ai_voice = true;
     }
-    if (o.captions) clip.captions = tidyTimes(caps, tl.total - tl.outro);
+    // nothing was heard in the user's recording: the captions they have stay, so no work is lost
+    if (o.captions && (caps.length || !own)) clip.captions = tidyTimes(caps, tl.total - tl.outro);
+    else if (o.captions && clip.captions.length) notes.push(`${clip.clip_id}: no captions could be made for your voice, so the old ones stay. Write what you say on the page "Voice" and press "Make again".`);
     data.voice = { key: id(clip.narration_text.trim()), seconds, ai: !own };
     return out;
   }

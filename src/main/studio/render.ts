@@ -9,9 +9,9 @@ import { LOUDNESS, presetSpec, type ClipLayout, type ClipPreset, type RepurposeO
 import { ffmpeg, ffmpegPath } from "../music/ffmpeg";
 import { probe, thumbnail } from "../editor/media";
 import { pictureAspect, tighten, type Signals, type SourceInfo, type Span } from "./analyze";
-import { clipAss, H, places, W, type Places } from "./captions";
+import { clipAss, H, hookClearOfFaces, places, W, type Places } from "./captions";
 import { StudioError } from "./http";
-import { cameraPath, cropWidth, jumps, pathExpr, splitViews, type Key, type Look } from "./track";
+import { cameraAt, cameraPath, cropWidth, faceBands, jumps, pathExpr, splitViews, type Key, type Look } from "./track";
 
 const SR = 48000;
 const IMG = /\.(png|jpe?g|webp|bmp)$/i;
@@ -72,6 +72,8 @@ export function zoomKeys(marks: number[], len: number, lively: boolean): Key[] {
 const HDR = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p";
 const even = (x: number) => Math.max(2, Math.round(x / 2) * 2);
 
+/** Zoom is around this point of the screen; tall pictures lose more at the bottom than at the top. */
+const ZOOM_AT = { x: 0.5, y: 0.4 }, TALL_CUT = 0.35;
 export interface View { layout: ClipLayout; keys: Key[]; zoom: Key[] | null; look: Look | null; focus: number | null }
 /** Filter graph [0:v] -> [v]: one part of the source in the chosen layout. `off` = seconds from the clip's first source moment (camera times count from there). */
 export function viewGraph(info: SourceInfo, view: View, place: Places, fps: number, off: number): string {
@@ -94,12 +96,20 @@ export function viewGraph(info: SourceInfo, view: View, place: Places, fps: numb
   }
   const k = Math.max(W / (b.w * info.sar), H / b.h), sw = Math.max(W, even(b.w * info.sar * k)), sh = Math.max(H, even(b.h * k));
   const clock = off ? `(t+${off.toFixed(4)})` : "t", x = sw > W ? pathExpr(view.keys, clock, v => Math.min(sw - W, Math.max(0, v * sw - W / 2)), 1) : "0";
-  let g = `[0:v]${pre},scale=${sw}:${sh}${colors},setsar=1,crop=${W}:${H}:x='${x}':y=${Math.round((sh - H) * 0.35)}:exact=1`;
+  let g = `[0:v]${pre},scale=${sw}:${sh}${colors},setsar=1,crop=${W}:${H}:x='${x}':y=${Math.round((sh - H) * TALL_CUT)}:exact=1`;
   if (view.zoom?.some(z => Math.abs(z.v - 1) > 0.002)) {
-    const z = pathExpr(view.zoom, `(on/${fps}+${off.toFixed(4)})`, v => v, 4), fx = 0.5, fy = 0.4;
+    const z = pathExpr(view.zoom, `(on/${fps}+${off.toFixed(4)})`, v => v, 4), fx = ZOOM_AT.x, fy = ZOOM_AT.y;
     g += `,perspective=x0='W*${fx}-W*${fx}/(${z})':x2='W*${fx}-W*${fx}/(${z})':x1='W*${fx}+W*${1 - fx}/(${z})':x3='W*${fx}+W*${1 - fx}/(${z})':y0='H*${fy}-H*${fy}/(${z})':y1='H*${fy}-H*${fy}/(${z})':y2='H*${fy}+H*${1 - fy}/(${z})':y3='H*${fy}+H*${1 - fy}/(${z})':eval=frame:interpolation=linear`;
   }
   return `${g},${post}[v]`;
+}
+
+/** Faces on the finished screen between two moments (source seconds from the start of the clip): forehead and chin in pixels. */
+export function facesOnScreen(info: SourceInfo, view: View, place: Places, from: number, to: number): { a: number; b: number }[] {
+  const box = place.picture;
+  if (box) return faceBands(view.look, from, to, [{ t: 0, v: 0.5 }], 1).map(f => ({ a: box.y + f.a * box.h, b: box.y + f.b * box.h }));
+  const high = Math.max(H, W / pictureAspect(info)), at = (y: number, t: number) => { const s = y * high - (high - H) * TALL_CUT, z = view.zoom?.length ? cameraAt(view.zoom, t) : 1; return ZOOM_AT.y * H + (s - ZOOM_AT.y * H) * z; };
+  return faceBands(view.look, from, to, view.keys, cropWidth(info)).map(f => ({ a: at(f.a, f.t), b: at(f.b, f.t) }));
 }
 
 // ------------------------------------------------------------ sound
@@ -190,12 +200,14 @@ export async function renderClip(j: ClipJob): Promise<RenderResult> {
   fs.mkdirSync(fonts, { recursive: true });
   if (fs.existsSync(j.fontsDir)) for (const f of fs.readdirSync(j.fontsDir)) if (/\.(ttf|otf)$/i.test(f)) fs.copyFileSync(path.join(j.fontsDir, f), path.join(fonts, f));
   const shots = o.broll.filter(f => fs.existsSync(f)), cut = shots.length ? brollTimes(tl.total, tl.intro, tl.outro, Math.max(shots.length, 3)).map((t, i) => ({ ...t, file: shots[(i + j.index * 3) % shots.length] })) : [];
-  const files: { preset: ClipPreset; file: string }[] = [];
+  const files: { preset: ClipPreset; file: string }[] = [], hookEnd = Math.min(HOOK_TEXT, tl.total), hookText = o.hook === "text" ? j.hook : "";
+  // faces on the screen while the hook text is there (a reaction window at the bottom needs the place below them itself)
+  const faceSpan = hookText && j.layout !== "split" && !pip?.corner.startsWith("b") ? (toSource(tl, hookEnd) ?? j.span.start + hookEnd) - j.span.start : 0;
   for (const [n, spec] of presets.entries()) {
-    const spot = places(j.layout, spec.safe, pictureAspect(info)), texts = `texts${n}.ass`, share = step(55 + (45 * n) / presets.length, 55 + (45 * (n + 1)) / presets.length);
+    const flat = places(j.layout, spec.safe, pictureAspect(info)), spot = faceSpan ? hookClearOfFaces(flat, hookText, spec.safe, facesOnScreen(info, view, flat, 0, faceSpan)) : flat, texts = `texts${n}.ass`, share = step(55 + (45 * n) / presets.length, 55 + (45 * (n + 1)) / presets.length);
     fs.writeFileSync(path.join(j.work, texts), clipAss({
       safe: spec.safe, layout: j.layout, look: o.caption_look, captions: j.captions, handle: j.handle,
-      hook: j.hook && o.hook !== "none" ? (tl.intro ? { text: j.hook, start: 0, end: tl.intro, card: true } : { text: j.hook, start: 0, end: Math.min(HOOK_TEXT, tl.total), card: false }) : null,
+      hook: j.hook && o.hook !== "none" ? (tl.intro ? { text: j.hook, start: 0, end: tl.intro, card: true } : { text: j.hook, start: 0, end: hookEnd, card: false }) : null,
       outro: tl.outro ? { text: o.outro, start: tl.total - tl.outro, end: tl.total } : null, credit: j.credit ? { text: j.credit, start: tl.intro, end: tl.total - tl.outro } : null,
     }, spot));
     const args: string[] = ["-i", "base.mkv", "-i", "sound.wav"], g: string[] = [];

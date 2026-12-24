@@ -1,5 +1,5 @@
 // Checks the PACKAGED app, the thing people download: it starts, opens the setup guide, finds its own fonts and ffmpeg,
-// and makes a real video, thumbnails and a compilation in a folder with a difficult name.
+// and makes a real video, thumbnails, a compilation and two 9:16 clips (Repurpose) in a folder with a difficult name.
 // Run after `npm run dist:win`:  node test/packaged.mjs
 //   Windows: runs release/win-unpacked/CLStudioVDL.exe
 //   Linux:   runs the same app.asar in the local Electron, with the Linux ffmpeg put next to it (needs a display: xvfb-run -a)
@@ -87,6 +87,42 @@ try {
       items: [{ file, title: "One: a song", duration: 4 }, { file, title: "Two", duration: 4 }] }), clip);
     assert.ok(fs.statSync(r.file).size > 5000);
     assert.match(r.chaptersText, /0:00 One/);
+  });
+  await step("Repurpose: two portrait clips that follow the person, with the hook on the video, and a ZIP", async () => {
+    // a wide video: a person on a dark background moves from the left to the right
+    const talk = path.join(tmp, "Zara's talk.mp4");
+    run("-f", "lavfi", "-i", "color=0x202830:s=1280x720:r=25:d=16", "-loop", "1", "-framerate", "25", "-i", path.resolve("test/fixtures/portrait.jpg"), "-f", "lavfi", "-i", "aevalsrc='0.4*sin(2*PI*200*t)*lt(mod(t,3.4),3)':d=16",
+      "-filter_complex", "[1]scale=560:-2,crop=560:560:0:0[p];[0][p]overlay=x='60+36*t':y=120", "-t", "16", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", talk);
+    const r = await page.evaluate(async file => {
+      const s = window.api.studio, up = await s.upload([file]), id = up.added[0]?.id;
+      if (!id) throw new Error("not added: " + up.errors.join(" "));
+      // nothing may be made before a person has confirmed the rights
+      const early = await s.repurpose([id], { count: 1 }).then(() => "made", e => String(e));
+      await s.rights([id], { status: "owned", confirm: true });
+      const job = await s.repurpose([id], { count: 2, length: "smart", min_sec: 5, max_sec: 6 });
+      for (let i = 0; i < 900; i++) {
+        const j = await s.job(job.job_id);
+        if (!["queued", "processing"].includes(j.status)) {
+          for (const c of j.items[0].clips) await s.patchClip(c.clip_id, { reviewed: true });
+          return { early, status: j.status, error: j.items[0].error, clips: j.items[0].clips.map(c => ({ file: c.outputs[0]?.file, layout: c.layout_reason, sec: c.duration_sec, start: c.start_sec, end: c.end_sec, hook: c.hook_title, error: c.error })), zip: j.status === "completed" ? await s.zip(j.job_id).then(z => z, e => String(e)) : null };
+        }
+        await new Promise(d => setTimeout(d, 200));
+      }
+      throw new Error("the job did not end in 3 minutes");
+    }, talk);
+    assert.match(r.early, /rights/i, "without confirmed rights nothing is made");
+    assert.equal(r.status, "completed", JSON.stringify(r));
+    assert.equal(r.clips.length, 2, JSON.stringify(r.clips));
+    const [a, b] = [...r.clips].sort((x, y) => x.start - y.start);
+    assert.ok(a.end <= b.start + 0.05, "the clips do not overlap: " + JSON.stringify(r.clips));
+    for (const c of r.clips) {
+      assert.equal(c.layout, "Follows the person.", "the face model is in the app: " + JSON.stringify(c));
+      assert.ok(c.file.startsWith(out) && fs.statSync(c.file).size > 50_000, c.file);
+      const raw = path.join(tmp, "frame.rgb");
+      run("-ss", "1", "-i", c.file, "-frames:v", "1", "-pix_fmt", "gray", "-f", "rawvideo", raw);
+      assert.equal(fs.statSync(raw).size, 1080 * 1920, "1080x1920");
+    }
+    assert.ok(r.zip?.clips === 2 && fs.statSync(r.zip.file).size > 100_000, "ZIP: " + JSON.stringify(r.zip));
   });
   assert.deepEqual(errors, []);
   console.log(`Packaged app ${version} works on ${process.platform}.`);

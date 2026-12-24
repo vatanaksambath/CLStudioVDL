@@ -464,7 +464,7 @@
             <label class="chk"><input type="checkbox" id="gSrcGoogle" checked /> Google Trends searches</label>
           </div>
           <div class="row"><label class="grow">My niche (saved in Settings) <input id="gNiche" placeholder="e.g. jungle bamboo building, calm nature songs" /></label></div>
-          <label>TikTok trends (optional): TikTok has no public trends API. Open TikTok Creative Center → Trends → Songs / Hashtags and paste them here, one per line.
+          <label>TikTok trends (optional): open TikTok Creative Center → Trends → Songs / Hashtags and paste them here, one per line. Trending videos are in Repurpose → Find videos.
             <textarea id="gManual" rows="3" placeholder="cozy winter cabin&#10;#bambooart"></textarea></label>
           <div class="row"><button class="primary" id="gFind">🔎 Find trends</button><span id="gTrendMsg" class="muted small"></span></div>
           <div id="gKw" class="chips"></div>
@@ -634,8 +634,8 @@
           <div class="cin"><span id="ytSt" class="muted small"></span><input id="ytKey" type="password" placeholder="paste to set / replace" /><input id="ytChan" placeholder="Channel ID (UC…), YouTube Studio → Settings → Channel → Advanced" /></div><span class="cst"></span><button data-test="youtube">Test</button></div>
         <div class="conn" data-conn="trends"><div><b>Google Trends</b><span class="muted small">Daily trending searches (public feed, no key).</span></div>
           <div class="cin"><span class="muted small">Uses your target countries (below).</span></div><span class="cst"></span><button data-test="trends">Test</button></div>
-        <div class="conn" data-conn="tiktok"><div><b>TikTok</b><span class="muted small">No public API for trends or posting. Paste trends from TikTok Creative Center in Grow → Ideas; post with the files and text from Post kit.</span></div>
-          <div class="cin"></div><span class="cst">✍ paste</span><span></span></div>
+        <div class="conn" data-conn="tiktok"><div><b>TikTok</b><span class="muted small">Official posting is not open for small tools, so post with the files and text from Post kit. Trending videos: Repurpose → Sources. Songs and hashtags: paste them from TikTok Creative Center in Grow → Ideas.</span></div>
+          <div class="cin"><button data-go="repurpose" data-sub="sources">Open Repurpose → Sources</button></div><span class="cst">✍ paste</span><span></span></div>
         <div class="conn" data-conn="suno"><div><b>Suno (songs)</b><span class="muted small">Suno has no official API, so the app never logs in to Suno (no ban risk). Make the song on suno.com and drop the MP3/WAV in Music Video step ②.</span></div>
           <div class="cin"></div><span class="cst">📁 files</span><span></span></div>
       </fieldset>

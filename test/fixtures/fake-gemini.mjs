@@ -5,6 +5,8 @@ import http from "node:http";
 const EN = ["I wanted a house where I can hear the rain.", "So I went into the forest with a knife and a rope.", "Bamboo grows faster than any tree, and that is the secret.", "Every pole must dry for three weeks before I use it.",
   "If it is still green, the whole roof moves later.", "This knot holds more than two hundred kilos.", "On the first day my neighbours laughed.", "On day forty they asked me for the plan."];
 const ZH = ["我想要一个能听见雨声的房子", "所以我带着一把刀和一根绳子进了森林", "竹子比任何树都长得快", "每根竹子都要晒三个星期", "如果还是绿的，屋顶以后会变形", "这个结能承受两百多公斤", "第一天邻居们都笑我", "第四十天他们来问我要图纸"];
+const SAY = ["Dry bamboo is lighter than wood, and stronger than you think. That is why the roof can be so big. Watch how the rope goes around twice.", "Two hundred kilos on one knot. No nails, no glue. The secret is in the last turn of the rope.",
+  "Three weeks in the sun. If you skip this, the roof moves after the first rain. Most people learn it the hard way."];
 const HOOKS = ["She built it with bamboo and one knife", "This knot holds 200 kilos", "Why bamboo must dry for 3 weeks", "Day 40: the neighbours want the plan", "A roof that sings in the rain"];
 
 /** A few seconds of a voice-like tone with pauses between the sentences (16 bit, 24 kHz). */
@@ -46,7 +48,7 @@ export async function fakeGemini() {
       const say = p => json({ candidates: [{ content: { role: "model", parts: [p] }, finishReason: "STOP" }] }), text = o => say({ text: JSON.stringify(o) });
       if (parts.some(p => p.fileData)) {
         const sec = Number(/this (\d+)-second/.exec(user)[1]), lines = state.chinese ? ZH : EN;
-        return text({ segments: Array.from({ length: Math.floor(sec / 3.4) }, (_, i) => ({ start: i * 3.4 + 0.2, end: i * 3.4 + 3, text: lines[i % lines.length] })) });
+        return text({ segments: Array.from({ length: Math.max(1, Math.floor(sec / 3.4)) }, (_, i) => ({ start: i * 3.4 + 0.2, end: Math.min(i * 3.4 + 3, sec), text: lines[i % lines.length] })) });
       }
       if (/choose the best parts/.test(sys)) {
         const [, n] = /up to (\d+) parts/.exec(user), m = /(\d+) to (\d+) seconds long/.exec(user), len = m ? (Number(m[1]) + Number(m[2])) / 2 : Number(/about (\d+) seconds/.exec(user)[1]);
@@ -58,7 +60,7 @@ export async function fakeGemini() {
       if (/write the words for short portrait videos/.test(sys)) {
         const n = Number(/exactly (\d+) clips/.exec(user)[1]), voice = /VOICE-OVER WANTED: yes/.test(user);
         return text({ clips: Array.from({ length: n }, (_, i) => ({ hook: HOOKS[i % HOOKS.length], caption: `${EN[(i * 2) % 8]} ${EN[(i * 2 + 1) % 8]} Would you live in a house like this?`, hashtags: ["#bamboohouse", "#offgrid", "#handmade", "#jungle"],
-          narration: voice ? "Dry bamboo is lighter than wood, and stronger than you think. That is why the roof can be so big. Watch how the rope goes around twice." : "" })) });
+          narration: voice ? SAY[i % SAY.length] : "" })) });
       }
       if (/You choose search words/.test(sys)) return text({ words: ["竹屋 建造", "竹子 手工", "竹编 教程"] });
       json({ error: { code: 400, message: "not faked: " + sys.slice(0, 120) } }, 400);

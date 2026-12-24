@@ -226,6 +226,7 @@ async function rightsDialog(ids: string[]): Promise<void> {
   };
   more();
   m.el.addEventListener("change", e => { const r = e.target as HTMLInputElement; if (r.name === "rk") { kind = r.value as ConfirmedRights; more(); } });
+  m.el.addEventListener("input", () => { q("#rkErr")!.textContent = ""; });
   m.el.addEventListener("click", async e => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
     if (!b) return;
@@ -333,7 +334,7 @@ function drawMake() {
     <fieldset><legend>${icon("captions")} Captions and texts</legend>
       <div class="row wrap">${pick("language", "Language", CLIP_LANGUAGES.map(l => [l.code, l.name]))}${pick("hook", "Hook at the start", [["text", "Text on the video"], ["card", "Title card (1.5 s)"], ["none", "None"]])}
         <label class="grow">End card (empty = none) <input data-o="outro" data-k="o-outro" value="${esc(o.outro)}" maxlength="80" placeholder="Follow for more"></label></div>
-      <div class="row wrap">${tick("captions", "Captions on the video")}${o.captions ? pick("caption_look", "Style", LOOKS) : ""}</div>
+      <div class="row wrap low">${tick("captions", "Captions on the video")}${o.captions ? pick("caption_look", "Style", LOOKS) : ""}</div>
       ${o.captions && !st.hears ? warn("Automatic captions need a Gemini key (free) in Settings → Connections. Without it you can type them in \"Change clip\".") : ""}
       ${!st.ai ? warn("Hooks and post texts come from the video's title. With a Gemini or Claude key in Settings → Connections the app writes and translates them.") : ""}</fieldset>
     <fieldset><legend>${icon("mic")} Voice and sound</legend>
@@ -394,12 +395,18 @@ function clipCard(j: StudioJob, c: StudioClip, n: number): string {
     : c.status === "failed" ? `<div class="err">${esc(c.error ?? "Failed")}</div><div class="vbtn">${running(j) ? "" : `<button data-act="again" ${id}>${icon("refresh")} Try again</button>`}<button data-act="clip" ${id}>Change clip</button></div>` : `<div class="vs">${bad ? `<span class="st failed">${bad} to fix</span>` : tips ? `<span class="st pending">${tips} hint${s_(tips)}</span>` : `<span class="st done">${icon("check")} Checked</span>`}</div>
       <div class="vbtn"><button class="primary" data-act="clip" ${id}>Change clip</button><span class="grow"></span><button class="icon ghost" data-act="copypost" ${id} title="Copy the post text: caption, credit, hashtags">${icon("copy")}</button><button class="icon ghost" data-act="review" ${id} title="Send to Review &amp; Post">${icon("send")}</button><button class="icon ghost" data-act="editor" ${id} title="Open in the Video Editor">${icon("scissors")}</button></div>`}</div>`;
 }
+/** Notes about clips start with the clip's id. People see "Clip 1, 3: …", and the same note only once. */
+function notesOf(i: StudioJobItem): string[] {
+  const all = new Map<string, number[]>();
+  for (const n of i.notes) { const at = i.clips.findIndex(c => n.startsWith(`${c.clip_id}: `)), text = at < 0 ? n : n.slice(i.clips[at].clip_id.length + 2); all.set(text, [...(all.get(text) ?? []), ...(at < 0 ? [] : [at + 1])]); }
+  return [...all].map(([text, no]) => (no.length ? `Clip ${[...new Set(no)].join(", ")}: ${text}` : text));
+}
 function itemHtml(j: StudioJob, i: StudioJobItem): string {
   const e = i.error, busy = ["queued", "downloading", "repurposing"].includes(i.status) && running(j), needFile = !!e && ["no_media_link", "download_not_allowed", "corrupt_file"].includes(e.code);
   return `<div class="jitem"><div class="jrow"><span class="src">${esc(platformName(i.platform))}</span><b class="jt">${esc(i.title)}</b>${chip(i.status)}</div>
     ${busy ? `<div class="prog" data-ip="${j.job_id}/${i.item_id}"><div style="width:${i.progress_pct}%"></div><span>${esc(STAGE[i.stage] ?? i.stage)} · ${i.progress_pct} %</span></div>` : ""}
     ${e ? `<div class="row wrap jerr"><span class="${i.status === "skipped" ? "muted" : "err"}">${esc(e.message)}${e.hint ? ` ${esc(e.hint)}` : ""}</span>${i.status === "skipped" ? `<button data-act="rights" data-id="${esc(i.source_id)}">${icon("shield")} Check rights</button>` : needFile ? `<button data-act="attachjob" data-id="${esc(i.source_id)}" data-job="${j.job_id}">${icon("clip")} Attach file</button>` : ""}</div>` : ""}
-    ${i.notes.map(n => `<div class="small muted jnote">${icon("info")} ${esc(n)}</div>`).join("")}
+    ${notesOf(i).map(n => `<div class="small muted jnote">${icon("info")} ${esc(n)}</div>`).join("")}
     ${i.clips.length ? `<div class="cgridl">${i.clips.map((c, n) => clipCard(j, c, n)).join("")}</div>` : ""}
     ${i.status === "completed" && !i.clips.length ? `<div class="vbtn"><button class="primary" data-act="make" data-id="${esc(i.source_id)}">${icon("scissors")} Make clips</button><button data-act="folder" data-id="${esc(i.source_id)}">${icon("folder")} Show the file</button></div>` : ""}</div>`;
 }
@@ -419,6 +426,7 @@ function drawJobs() {
 }
 function jobChanged(j: StudioJob) {
   const was = jobs.get(j.job_id)?.status;
+  if (!was && running(j)) open.add(j.job_id);          // a job that starts now (also one from the local API) shows its progress at once
   jobs.set(j.job_id, j); badges(); clipJobChanged(j);
   if (was && (was === "processing" || was === "queued") && !running(j) && j.status !== "cancelled") {
     void act("Job", async () => { jobs.set(j.job_id, await api.studio.job(j.job_id)); if (sub === "jobs") drawJobs(); });
@@ -518,7 +526,7 @@ function drawSources() {
   const yes = (t: string | null) => (t ? `<td title="${esc(t)}" class="ok">${icon("check")}</td>` : `<td class="muted">–</td>`);
   redraw(el, `<fieldset class="conns"><legend>${icon("link")} Where videos come from</legend><div class="small muted">Free and official sources are asked first; when one cannot answer, the next one is asked. Keys are encrypted on this computer and sent only to their own service.</div>
     ${st.sources.map(x => `<div class="conn" data-src="${x.id}"><div><b>${esc(x.name)}</b><span class="muted small">${esc(ABOUT[x.id] ?? "")}</span></div><div class="cin">${fields[x.id] ?? `<span class="muted small">Nothing to set up.</span>`}</div>
-      <span class="cst ${x.missing ? "" : "ok"}">${x.missing ? "Not connected" : "Ready"}</span>${["oembed", "direct"].includes(x.id) ? "<span></span>" : `<button data-act="test" data-id="${x.id}">Test</button>`}</div>`).join("")}
+      <span class="cst ${x.missing ? "muted" : "ok"}">${x.missing ? "Not connected" : "Ready"}</span>${["oembed", "direct"].includes(x.id) ? "<span></span>" : `<button data-act="test" data-id="${x.id}">Test</button>`}</div>`).join("")}
     <div class="row"><button class="primary" data-act="ssave">Save sources</button><span class="small muted">Then press Test.</span></div></fieldset>
   <div class="grid2" style="margin-top:12px"><fieldset><legend>${icon("shield")} My accounts</legend>
       <label>Names or links of your own pages, one per line<textarea id="rAcc" data-k="rAcc" rows="4" placeholder="BambooZara&#10;https://www.tiktok.com/@bamboozara">${esc(s.accounts.join("\n"))}</textarea></label><div class="small muted">Only videos from these accounts can be marked "My own video".</div>
@@ -530,7 +538,7 @@ function drawSources() {
   <fieldset style="margin-top:12px"><legend>${icon("zap")} Local API for your own tools</legend>
     <div class="small muted">Other programs on this computer (n8n, scripts) can search, download and make clips. Only this computer can reach it. Rights are still confirmed by you, here in the app.</div>
     <div class="row wrap"><label class="chk"><input type="checkbox" id="rApi" ${s.apiEnabled ? "checked" : ""}> On</label><label class="inline">Port <input id="rPort" type="number" min="1024" max="65535" value="${s.apiPort}"></label><span class="cst ${st.api.running ? "ok" : st.api.error ? "bad" : ""}">${st.api.running ? `Running at ${esc(st.api.url)}` : esc(st.api.error ?? "Off")}</span>
-      <span class="grow"></span><button data-act="apikey">${icon("copy")} Copy the key</button><button class="ghost" data-act="apinew">New key</button><button class="ghost" data-act="apidoc">${icon("book")} How to use it</button></div></fieldset>`);
+      <button data-act="apikey">${icon("copy")} Copy the key</button><button class="ghost" data-act="apinew">New key</button><button class="ghost" data-act="apidoc">${icon("book")} How to use it</button></div></fieldset>`);
 }
 async function saveSources(b?: HTMLButtonElement): Promise<boolean> {
   const lines = (id: string) => inp(id).value.split("\n").map(x => x.trim()).filter(Boolean), bad: string[] = [];
@@ -550,10 +558,16 @@ async function testSource(id: string) {
   b.disabled = true; cell.className = "cst"; cell.textContent = "Checking…";
   try { cell.textContent = `✅ ${await api.studio.test(id)}`; cell.className = "cst ok"; } catch (e) { cell.textContent = `⚠ ${errMsg(e)}`; cell.className = "cst bad"; } finally { b.disabled = false; }
 }
+async function copyKey(b?: HTMLButtonElement) {
+  const k = await act("API key", () => api.studio.apiKey());
+  if (!k) return;
+  await copyText(k, b);
+  if (!b) toast("The key is copied. Paste it into your tool, and keep it secret.", "ok");
+}
 async function setApi(on: boolean) {
   const r = await act("Local API", () => api.studio.setApi(on, Number(inp("rPort").value) || undefined));
   await reload(); drawSources();
-  if (r?.running) toast(`The local API runs at ${r.url}. Copy the key for your tool.`, "ok");
+  if (r?.running) toast(`The local API runs at ${r.url}. Your tool needs the key.`, "ok", { action: { label: "Copy the key", run: () => void copyKey() } });
 }
 
 // ------------------------------------------------------------ clicks
@@ -571,7 +585,7 @@ const ACTS: Record<string, Act> = {
   clip: (id, b) => openClip(jobOf(b), id), copypost: (id, b) => { const c = jobs.get(jobOf(b))?.items.flatMap(i => i.clips).find(x => x.clip_id === id); if (c) void copyText(postText(c), b); }, again: (id, b) => act("Make the clip again", () => api.studio.renderClip(id), b), review: (id, b) => toReview(jobOf(b), id, b), editor: (id, b) => toEditor(id, b),
   wnew: () => watchDialog(), wedit: id => watchDialog(st.watches.find(w => w.id === id)), wdel: async id => { if (await ask("Delete this saved search?", "Videos it already found stay in your list.", { ok: "Delete", danger: true })) { await act("Delete", () => api.studio.removeWatch(id)); } },
   wrun: async (id, b) => { const r = await act("Run now", () => api.studio.runWatch(id), b); if (r) { toast(`${r.added} new video${s_(r.added)}, ${r.updated} already known.`, "ok", { action: { label: "Check rights", run: () => showSub("rights") } }); void countsAgain(); } },
-  conn: () => openTab("settings", ".conns"), ssave: (_, b) => saveSources(b).then(ok => { if (ok) toast("Saved.", "ok"); }), test: id => testSource(id), apikey: async (_, b) => { const k = await act("API key", () => api.studio.apiKey()); if (k) await copyText(k, b); },
+  conn: () => openTab("settings", ".conns"), ssave: (_, b) => saveSources(b).then(ok => { if (ok) toast("Saved.", "ok"); }), test: id => testSource(id), apikey: (_, b) => copyKey(b),
   apinew: async () => { if (await ask("Make a new API key?", "Programs that use the old key stop working until you give them the new one.", { ok: "Make a new key" }) && await act("API key", () => api.studio.newApiKey())) toast("New key made. Copy it for your tool.", "ok"); },
   apidoc: () => api.openUrl("https://github.com/vatanaksambath/CLStudioVDL/blob/main/docs/API.md"),
 };

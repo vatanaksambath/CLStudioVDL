@@ -143,7 +143,7 @@ await new Promise(r => fake.listen(0, "127.0.0.1", r));
 const fakeUrl = `http://127.0.0.1:${fake.address().port}`;
 
 // ---------- launch ----------
-const { win, step, shot, tab, stubDialog, end } = await launch({ tmp, shots, cleanup: () => fake.close(), env: { ANTHROPIC_BASE_URL: fakeUrl, ANTHROPIC_API_KEY: "test-key",
+const { win, step, shot, tab, stubDialog, end, cutOff } = await launch({ tmp, shots, cleanup: () => fake.close(), env: { ANTHROPIC_BASE_URL: fakeUrl, ANTHROPIC_API_KEY: "test-key",
   YOUTUBE_API_KEY: "test-yt-key", FAS_YT_BASE: `${fakeUrl}/youtube/v3`, FAS_TRENDS_URL: `${fakeUrl}/trends/rss`, FAS_UPDATE_URL: `${fakeUrl}/gh/releases/latest` } });
 let postTimes = [];
 const ampm = t => { const [h, m] = t.split(":").map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
@@ -547,6 +547,25 @@ await step("18 Home with projects, plan and setup progress; keyboard shortcuts",
   // update check: the fake GitHub says the newest release is this version
   await win.click("#updBtn");
   await win.waitForFunction(() => [...document.querySelectorAll(".toast")].some(t => /newest version/.test(t.textContent ?? "")));
+});
+
+await step("19 Every page in the normal and in the smallest window: no button is cut off", async () => {
+  const bad = [];
+  for (const [w, h] of [[1220, 820], [980, 640]]) {
+    await win.setViewportSize({ width: w, height: h });
+    for (const mode of ["simple", "pro"]) {
+      await win.click(`.modes [data-mode="${mode}"]`);
+      for (const t of await win.evaluate(() => [...document.querySelectorAll(".tab[data-tab]")].map(b => b.dataset.tab))) {
+        await tab(t);
+        for (const s of await win.evaluate(t => { const l = [...document.querySelectorAll(`#tab-${t} .subtabs [data-sub]`)].map(b => b.dataset.sub); return l.length ? l : [""]; }, t)) {
+          if (s) await win.click(`#tab-${t} .subtabs [data-sub="${s}"]`);
+          await win.waitForTimeout(150);
+          bad.push(...(await cutOff()).map(x => `${w}x${h} ${mode} ${t} ${s}: ${x}`));
+        }
+      }
+    }
+  }
+  if (bad.length) throw new Error("cut off:\n" + bad.slice(0, 20).join("\n"));
 });
 
 await end("UI test");
