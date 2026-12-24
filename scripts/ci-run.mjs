@@ -32,7 +32,7 @@ function finish(code) {
       } else if (/^FAIL /.test(lines[i])) { why.push(...lines.slice(i, i + 16)); i += 15; }          // test/flow-live.mjs and test/e2e.mjs
       else if (/Error:|FAILED|failed \(/.test(lines[i])) why.push(...lines.slice(i, i + 6));
     }
-    const text = [late ? `Stopped after ${minutes} minutes.` : `Exit code ${code}`, ...why.slice(0, 70), "--- last lines ---", ...lines.slice(-15)].map(l => l.slice(0, 400)).join("\n");
+    const text = [late ? `Stopped after ${minutes} minutes.` : `Exit code ${code}`, ...lines.filter(l => /^(PASS|FAIL) /.test(l)).slice(0, 60), "--- why ---", ...why.slice(0, 70), "--- last lines ---", ...lines.slice(-15)].map(l => l.slice(0, 400)).join("\n");
     console.log(`::error title=${title}::${text.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A")}`);
   }
   process.exit(late ? 1 : code ?? 1);

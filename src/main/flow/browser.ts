@@ -69,16 +69,16 @@ export class FlowBrowser {
   name(): string | null { return this.find()?.name ?? null; }
 
   private file() { return path.join(this.dir, "clstudio.json"); }
-  private async version(port: number): Promise<string | null> {
+  private async version(port: number, ms = 2000): Promise<string | null> {
     if (!port) return null;
-    try { const r = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(2000) }); return r.ok ? (await r.json() as { webSocketDebuggerUrl?: string }).webSocketDebuggerUrl ?? null : null; }
+    try { const r = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(ms) }); return r.ok ? (await r.json() as { webSocketDebuggerUrl?: string }).webSocketDebuggerUrl ?? null : null; }
     catch { return null; }
   }
 
   /** Is the Flow browser open and connected? One that is still open from the last time (the app was closed the hard way) is used again. */
   async running(): Promise<boolean> {
     if (this.plain) return false;
-    if (await this.version(this.port)) return true;
+    if (await this.version(this.port, 20_000)) return true;          // a closed one refuses at once; a busy computer can need long for the answer
     this.port = 0; this.drop();
     if (this.lookedBack) return false;
     this.lookedBack = true;
@@ -172,12 +172,12 @@ export class FlowBrowser {
   async tabs(): Promise<Tab[]> {
     if (!this.port) return [];
     try {
-      const r = await fetch(`http://127.0.0.1:${this.port}/json/list`, { signal: AbortSignal.timeout(3000) });
+      const r = await fetch(`http://127.0.0.1:${this.port}/json/list`, { signal: AbortSignal.timeout(15_000) });
       return (await r.json() as { id: string; type: string; url: string; title: string; webSocketDebuggerUrl: string }[]).filter(t => t.type === "page").map(t => ({ id: t.id, url: t.url, title: t.title, ws: t.webSocketDebuggerUrl }));
     } catch { return []; }
   }
 
-  async newTab(url: string): Promise<void> { await fetch(`http://127.0.0.1:${this.port}/json/new?${encodeURIComponent(url)}`, { method: "PUT", signal: AbortSignal.timeout(5000) }); }
+  async newTab(url: string): Promise<void> { await fetch(`http://127.0.0.1:${this.port}/json/new?${encodeURIComponent(url)}`, { method: "PUT", signal: AbortSignal.timeout(20_000) }).catch(() => { throw new Error("The browser of Flow does not answer. Close its window, then click Open Google Flow again."); }); }
 
   /** Brings a tab to the front without connecting to it. */
   async show(tab: Tab): Promise<void> { await fetch(`http://127.0.0.1:${this.port}/json/activate/${tab.id}`, { signal: AbortSignal.timeout(3000) }).catch(() => undefined); }
