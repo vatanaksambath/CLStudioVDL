@@ -245,6 +245,8 @@ test("Review gate: failed check blocks posting, warnings need OK, a re-post is c
   // a dubbed video: the rights that were confirmed in Dubbing count; the same pictures in another language are a question, the same video again is a problem
   const before2 = uses[theirs]; uses[theirs] = { ...before2, credit: "", names: [] };
   const dubbed = async (n: string, project: string) => { const file = f(n); fs.copyFileSync(theirs, file); return music.queueFile(file, "Raft, in Khmer", "How long would you need?", "9:16", 6, project, "dub", theirs); };
+  const queue = (caption: string, from: "dub" | "editor") => music.queueFile(f("raft_note.mp4"), "Note", caption, "9:16", 6, "note", from).caption; fs.copyFileSync(theirs, f("raft_note.mp4"));
+  assert.deepEqual([queue("Hi\n\n🤖 Voices made with AI.", "dub"), queue("", "dub"), queue("Made with AI.", "editor"), queue("Hi", "editor")], ["Hi\n\n🤖 Voices made with AI.\n\n🎬 Made with AI video tools.", "🎬 Made with AI video tools.", "Made with AI.", "Hi\n\n🎬 Made with AI video tools."], "the AI line of the settings; a dubbed video speaks only about its voices");
   const km = await dubbed("raft_km.mp4", "dub-raft"); c = await look(km.id); assert.deepEqual([c.rights.level, c.original.level, c.reuse.level], ["ok", "warn", "ok"], JSON.stringify(c));
   assert.equal((await grow3.approve(km.id, true)).posted, true); const en = await dubbed("raft_en.mp4", "dub-raft-en"); c = await look(en.id); assert.equal(c.reuse.level, "warn"); assert.match(c.reuse.detail, /another language this is fine on another Page/);
   c = await look((await dubbed("raft_km2.mp4", "dub-raft")).id); assert.equal(c.reuse.level, "fail", "the same dubbing twice");

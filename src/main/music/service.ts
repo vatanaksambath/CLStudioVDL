@@ -611,8 +611,9 @@ export class MusicService {
   /** Adds any finished video (e.g. a Video Editor export) to Review. It is posted only after approval. */
   queueFile(video: string, title: string, caption: string, aspect: string, duration: number, project = "editor", from: NonNullable<PostItem["from"]> = "editor", source?: string): PostItem {
     if (!fs.existsSync(video)) throw new Error("Export the video first.");
-    const discl = this.d.settings().facebook.discloseAi && from !== "repurpose";      // Repurpose clips carry their own AI note
-    const item: PostItem = { id: randomUUID(), project, kind: "edit", video, title, caption: discl && !/made with ai/i.test(caption) ? `${caption.trim()}\n\n🎬 Made with AI video tools.` : caption, status: "pending", createdAt: Date.now(), aspect, duration, from, ...(source ? { source } : {}) };
+    // Repurpose clips carry their own AI note. Dubbed videos too, but only about the voices.
+    const note = this.d.settings().facebook.discloseAi && from !== "repurpose" && !(from === "dub" ? /made with ai video/i : /made with ai/i).test(caption) ? "🎬 Made with AI video tools." : "";
+    const item: PostItem = { id: randomUUID(), project, kind: "edit", video, title, caption: note ? [caption.trim(), note].filter(Boolean).join("\n\n") : caption, status: "pending", createdAt: Date.now(), aspect, duration, from, ...(source ? { source } : {}) };
     this.savePosts([item, ...this.posts()]);
     this.d.log(`Added to Review: ${path.basename(video)}. It will be posted only after you approve it.`);
     return item;

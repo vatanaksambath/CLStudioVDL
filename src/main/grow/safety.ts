@@ -95,7 +95,7 @@ export function checkPost(item: PostItem, c: CheckContext): SafetyReport {
     if (missing.length) items.push({ id: "credit", label: "Credit", level: "warn", detail: `The caption does not name the creator. Add: ${missing.join(", ")}` });
     else if (used.some(u => u.credit)) items.push({ id: "credit", label: "Credit", level: "ok", detail: "The caption names the creator." });
   }
-  const said = /\b(made|created|generated) with ai\b|\bai[- ](generated|music|video|tools?)\b|#ai\w*/i.test(caption);
+  const said = /\b(made|created|generated) with ai\b|\bai[- ](generated|music|video|tools?)\b|#ai\w*|🤖/iu.test(caption);          // 🤖 = the app's own AI note, in the language of the video
   items.push(said || c.discloseAi
     ? { id: "disclose", label: "AI label", level: "ok", detail: `${said ? "The caption says it is made with AI." : "AI line is added to captions (Settings)."} The app also marks posts as AI on Facebook.` }
     : { id: "disclose", label: "AI label", level: "warn", detail: "Say the video is made with AI (turn on the AI line in Settings → Facebook, or write it in the caption). Realistic AI content must be labeled on Facebook, YouTube and TikTok." });

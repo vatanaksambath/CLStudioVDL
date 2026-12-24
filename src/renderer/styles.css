@@ -303,6 +303,7 @@ canvas#mWave { width: 100%; background: var(--sunken); border-radius: 8px; margi
 .post { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; margin: 12px 0; }
 .post video { width: 220px; max-height: 390px; border-radius: 10px; background: #000; }
 .post .row.wrap > label { min-width: 0; } .post select { max-width: 100%; }
+.post textarea { field-sizing: content; min-height: 122px; max-height: 340px; } .post label:has(> textarea) { margin-bottom: 8px; }      /* the whole post text can be seen */
 @media (max-width: 1080px) { .post { grid-template-columns: 170px minmax(0, 1fr); } .post video { width: 170px; } }
 
 /* ---------------- Video Editor ---------------- */

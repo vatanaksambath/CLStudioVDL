@@ -14,9 +14,9 @@ import { maxLetters, shortenLines, translateDub } from "../src/main/dub/translat
 import { hearWithGemini } from "../src/main/dub/listen";
 import { DubService } from "../src/main/dub/service";
 import { StudioError } from "../src/main/studio/http";
-import { DEFAULT_DUB, DEFAULT_LOOK, DEFAULT_SOUND, DEFAULT_SUBS, DUB_LANGUAGES, EFFECTS, GEMINI_VOICES, LOCAL_VOICES, LOOKS, guessSeconds, letters, lookMatrix, oldGain, plan, readSubs, samePicture, spoken, subTimes, toSrt, toVtt, voiceSpeed, type DubCharacter, type DubLine, type DubProject, type DubSettings } from "../src/shared/dub";
+import { aiNote, DEFAULT_DUB, DEFAULT_LOOK, DEFAULT_SOUND, DEFAULT_SUBS, DUB_LANGUAGES, EFFECTS, GEMINI_VOICES, LOCAL_VOICES, LOOKS, guessSeconds, letters, lookMatrix, oldGain, plan, readSubs, samePicture, spoken, subTimes, toSrt, toVtt, voiceService, voiceSpeed, type DubCharacter, type DubLine, type DubProject, type DubSettings } from "../src/shared/dub";
 import type { Settings } from "../src/shared/types";
-import { ffmpeg, mediaDuration } from "../src/main/music/ffmpeg";
+import { ffmpeg, ffmpegSays, mediaDuration } from "../src/main/music/ffmpeg";
 import { hdEnd, probe } from "../src/main/editor/media";
 import { measureLoudness } from "../src/main/studio/render";
 
@@ -85,7 +85,10 @@ test("every language has its voices: free ones on this PC, Google's, Microsoft's
   const km = voicesFor("km", null);
   assert.deepEqual(km.azure.map(v => [v.id, v.name, v.gender]), [["km-KH-PisethNeural", "Piseth", "male"], ["km-KH-SreymomNeural", "Sreymom", "female"]]);
   assert.equal(km.local.length, 0, "the free voices do not speak Khmer"); assert.equal(voicesFor("fr", null).local.length, 10);
-  for (const l of DUB_LANGUAGES) { assert.equal(azureFor(l.code, null).length, 2, l.code); assert.ok(l.hello.length > 5 && l.per > 3 && l.own, l.code); }
+  for (const l of DUB_LANGUAGES) { assert.equal(azureFor(l.code, null).length, 2, l.code); assert.ok(l.hello.length > 5 && l.per > 3 && l.own, l.code); assert.match(aiNote(l.code), /^🤖 .{6,}/); }
+  assert.equal(new Set(DUB_LANGUAGES.filter(l => l.code !== "ms").map(l => aiNote(l.code))).size, DUB_LANGUAGES.length - 1, "every language has its own words for \"made with AI\" (Malay and Indonesian share them)"); assert.equal(aiNote("??"), aiNote("en"));
+  // who speaks when the user has chosen nothing: the user's service, else the first one that is ready; the free voices only for their languages
+  assert.deepEqual([["auto", 1, 1, "km"], ["auto", 0, 1, "km"], ["auto", 0, 0, "fr"], ["auto", 0, 0, "km"], ["local", 1, 1, "fr"], ["local", 1, 1, "km"], ["gemini", 1, 0, "fr"], ["gemini", 1, 1, "fr"]].map(([w, a, g, l]) => voiceService(w as "auto", { azure: !!a, gemini: !!g }, l as string)), ["azure", "gemini", "local", "azure", "local", "azure", "azure", "gemini"]);
   const list = [{ engine: "azure" as const, id: "a", name: "a", gender: "male" as const }, { engine: "azure" as const, id: "b", name: "b", gender: "female" as const }, { engine: "azure" as const, id: "c", name: "c", gender: "female" as const }];
   assert.equal(chooseVoice({ gender: "female" }, list, [])!.id, "b"); assert.equal(chooseVoice({ gender: "female" }, list, [{ engine: "azure", id: "b" }])!.id, "c"); assert.equal(chooseVoice({ gender: "male" }, list, [{ engine: "azure", id: "a" }])!.id, "a");
   assert.equal(chooseVoice({ gender: "male" }, [], []), null);
@@ -235,7 +238,8 @@ test("from a video to the dubbed video: listen, translate, voices, export, Revie
   const l = await measureLoudness(e.file); near(l!.i, -14, 1, "loudness"); assert.ok(l!.tp < -0.8, `peak ${l!.tp}`);
   assert.deepEqual(e.subs.map(f => path.extname(f) + path.extname(path.basename(f, path.extname(f)))), [".srt.km", ".vtt.km", ".srt.en", ".vtt.en"]); assert.deepEqual(readSubs(fs.readFileSync(e.subs[0], "utf8")).map(x => x.text), TALK.map(t => KM[t.text]));
   assert.ok(!fs.existsSync(path.join(p.dir, "work")), "nothing is left behind"); assert.equal(s.view(p.id).lastExport!.file, e.file);
-  assert.deepEqual(await s.toReview(p.id), { caption: true }); assert.deepEqual(queued.at(-1), [e.file, p.name, "ផ្ទះឫស្សី\n\n#ឫស្សី #bamboo", "16:9", e.seconds, p.id, "dub", video]);
+  assert.deepEqual(await s.toReview(p.id), { caption: true }); assert.deepEqual(queued.at(-1), [e.file, p.name, "ផ្ទះឫស្សី\n\n#ឫស្សី #bamboo\n\n🤖 សំឡេងបង្កើតដោយ AI។", "16:9", e.seconds, p.id, "dub", video], "the post says in its own language that the voices are AI");
+  assert.match(await ffmpegSays(["-i", e.file]), /comment\s*: Voices made with AI/, "the file says it too");
   // the check before posting asks whose video it is: for the finished video, also when it is used in an edit, and for the video itself
   for (const f of [e.file, video]) { const o = s.origin(f)!; assert.deepEqual([o.video, o.use.file, o.use.own, o.use.rights.level], [video, f, false, "ok"]); assert.match(o.use.rights.detail, /^You said on \d+ \w+ \d{4} that you have the permission of the owner: from Dara$/); }
   assert.equal(s.origin(logo), null);

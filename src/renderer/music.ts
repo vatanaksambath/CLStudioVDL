@@ -4,7 +4,7 @@ import { openEdit } from "./editor";
 import type { Aspect, LyricLine, MusicProject, MusicRenderSettings, PostItem, Scene, SceneMedia } from "../shared/music";
 import type { SafetyReport } from "../shared/grow";
 import { projectFormats } from "../shared/music";
-import { AUDIO_EXT, IMAGE_EXT, ask as askAny, askAbout, dropFiles, emptyState, icon, showError, toast } from "./ui";
+import { AUDIO_EXT, IMAGE_EXT, ask as askAny, askAbout, dropFiles, emptyState, icon, redraw, showError, toast } from "./ui";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -458,8 +458,9 @@ function safetyHtml(r?: SafetyReport) {
 function toLocalInput(iso?: string) { if (!iso) return ""; const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
 function renderPosts(items: PostItem[]) {
   $("rbadge").textContent = items.filter(i => i.status === "pending").length ? String(items.filter(i => i.status === "pending").length) : "";
-  $("rvList").innerHTML = items.map(i => `
-    <div class="post" data-id="${i.id}">
+  // only what is different is drawn again: a text that is typed right now, the cursor and the videos stay as they are when another video arrives
+  redraw($("rvList"), items.map(i => `
+    <div class="post" data-k="${i.id}" data-id="${i.id}">
       <video src="${fileUrl(i.video, false)}" controls preload="metadata"></video>
       <div>
         <div class="row"><span class="st ${i.status}">${i.status}</span><b>${esc(i.title)}</b><span class="muted small">${i.kind === "hook" ? "Reel (chorus clip)" : i.kind === "edit" ? (i.from === "short" ? "Short (Grow)" : i.from === "repurpose" ? "Repurpose clip" : i.from === "dub" ? "Dubbing" : "Video Editor") : "Full song"}${i.aspect ? ` ${i.aspect}` : ""} · ${new Date(i.createdAt).toLocaleString()}</span></div>
@@ -476,7 +477,7 @@ function renderPosts(items: PostItem[]) {
         `<div class="row"><button data-act="remove">🗑 Remove from list</button></div>`}
         ${i.status === "pending" || i.status === "failed" ? safetyHtml(reports[i.id]) : ""}
       </div>
-    </div>`).join("") || emptyState("send", "Nothing to review yet", "Render a music video or export an edit and send it here. Each video waits for your OK and gets a monetization check first.", `<button data-go="music">${icon("music")} Go to Music Video</button>`);
+    </div>`).join("") || emptyState("send", "Nothing to review yet", "Render a music video or export an edit and send it here. Each video waits for your OK and gets a monetization check first.", `<button data-go="music">${icon("music")} Go to Music Video</button>`));
 }
 async function savePostFields(card: HTMLElement) {
   const id = card.dataset.id!;
@@ -490,7 +491,7 @@ $("rvList").addEventListener("change", async e => {
   if (!card) return;
   if (t.matches("select[data-times]")) {
     const v = (t as HTMLSelectElement).value;
-    if (v) card.querySelector<HTMLInputElement>('[data-f="scheduledAt"]')!.value = toLocalInput(v);
+    if (v) { card.querySelector<HTMLInputElement>('[data-f="scheduledAt"]')!.value = toLocalInput(v); (t as HTMLSelectElement).value = ""; }
   }
   await savePostFields(card);
 });

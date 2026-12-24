@@ -13,8 +13,9 @@ Desktop app (Electron) that turns one idea into a batch of videos in **Google Fl
 6. **🎵 Music Video**: song kit for Suno → beats → lyric timing → scenes → pictures (**Nano Banana Pro**) → animation (**Google Flow / Veo**) → **lip-sync singing scenes** → render **two videos from one song: portrait 9:16 (TikTok, Reels, Shorts) + landscape 16:9 (YouTube)** → Review & Post
 7. **✂ Video Editor**: a timeline editor for everyday editing, plus **Claude inside the editor**, who can do the whole edit from one message
 8. **📱 Repurpose**: owned, licensed or approved videos → rights check → 1 to 10 clips in 9:16 per video (follow the person, captions, translation, voice, music) → checklist → ZIP, with saved searches and a [local API](docs/API.md) (see below)
-9. **🚀 Grow**: trends → ideas → post kit (SEO, thumbnails, Shorts, subtitles) → compilations → calendar → analytics, with brand kits and a monetization check before every post (see below)
-10. **⚙ Settings → Connections**: connect your own accounts and keys (Google Flow, Gemini, Claude, fal.ai, Kling, Facebook Page, YouTube Data API, Google Trends) and press **Test** on each.
+9. **🗣 Dubbing**: a video gets new voices in another language (Khmer too): the app listens, finds out who speaks, translates, speaks and mixes; music stays, subtitles, colors and logo if you like (see below)
+10. **🚀 Grow**: trends → ideas → post kit (SEO, thumbnails, Shorts, subtitles) → compilations → calendar → analytics, with brand kits and a monetization check before every post (see below)
+11. **⚙ Settings → Connections**: connect your own accounts and keys (Google Flow, Gemini, Claude, Azure Speech, fal.ai, Kling, Facebook Page, YouTube Data API, Google Trends) and press **Test** on each.
 
 Screenshots of every screen: [`docs/screenshots/`](docs/screenshots) (made by `npm run test:ui`).
 
@@ -25,8 +26,9 @@ npm start            # build + run the app
 npm run typecheck
 npm test             # all unit + render tests (npm test -- editor  runs only matching files)
 npm run test:e2e     # real app vs. test/fixtures/fake-flow.html (needs ffmpeg; xvfb on Linux)
-npm run test:ui      # drives every screen of the real app with Playwright, saves docs/screenshots (npm run test:ui -- studio  runs only the Repurpose parts)
-npm run dist:win     # portable .exe + .zip for Windows in release/ (also works on Linux, see CLAUDE.md)
+npm run test:ui      # drives every screen of the real app with Playwright, saves docs/screenshots (npm run test:ui -- studio  runs only the Repurpose parts, -- dub  only Dubbing)
+npm run dist:win     # portable .exe + .zip for Windows in release/ (also works on Linux: it gets the Windows ffmpeg and speech engine by itself)
+node test/packaged.mjs   # the built app: starts, makes videos, and dubs one with the real speech models (gets 415 MB; SPEECH=0 leaves this out; on Linux with xvfb-run -a)
 npm run guide:pdf    # release/CLStudioVDL-User-Guide.pdf from docs/USER_GUIDE.md
 ```
 
@@ -50,12 +52,15 @@ The app checks the newest release on start and tells users when an update is rea
 | `src/main/editor/` | Video Editor: timeline model + operations, ffmpeg render (long videos), captions, Claude assistant |
 | `src/main/studio/` | Repurpose: source adapters, rights list, downloads, clip engine, checklist, ZIP, saved searches, local API |
 | `src/shared/studio.ts` | Repurpose: data types, presets (safe zones, bitrates), layouts, default settings |
+| `src/main/dub/` | Dubbing: projects (`service.ts`), listening (`listen.ts`), translation, voices (Azure, Gemini, free ones), sound, finished video (`mix.ts`) |
+| `src/main/speech/` | The offline speech engine in a process of its own: models and their download, lines with exact times, who speaks, taking voices out of music, speaking |
+| `src/shared/dub.ts` | Dubbing: data types, languages, voices, "does the voice fit?", colors, subtitle files. The page and the export use the same rules |
 | `src/main/grow/` | Grow: trends, ideas, SEO post kit, thumbnails, Shorts, compilations, subtitles, calendar, analytics, safety check, brand kits, release export |
-| `src/renderer/` | UI (`editor.ts` = Video Editor tab, `music.ts` = Music Video + Review tabs, `grow.ts` = Grow tab, `studio.ts` + `studioClip.ts` = Repurpose tab and its clip window) |
+| `src/renderer/` | UI (`editor.ts` = Video Editor tab, `music.ts` = Music Video + Review tabs, `grow.ts` = Grow tab, `studio.ts` + `studioClip.ts` = Repurpose tab and its clip window, `dub.ts` + `dubPlayer.ts` = Dubbing tab and its player, `i18n.ts` + `km.ts` = the texts in Khmer) |
 
 ## Environment variables (dev/testing)
 `FAS_FLOW_URL` (Flow address), `FAS_SELECTORS_URL` (remote Flow map), `FAS_LICENSE_URL` (license server), `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `FAL_KEY`, `YOUTUBE_API_KEY`.
-Test-only: `FAS_YT_BASE`, `FAS_TRENDS_URL`, `FAS_GRAPH_BASE` point YouTube / Google Trends / Facebook Graph at local fake servers; `FAS_STUDIO_BASE` points all Repurpose platforms at one fake server (`test/fixtures/fake-platforms.mjs`).
+Test-only: `FAS_YT_BASE`, `FAS_TRENDS_URL`, `FAS_GRAPH_BASE` point YouTube / Google Trends / Facebook Graph at local fake servers; `FAS_STUDIO_BASE` points all Repurpose platforms at one fake server (`test/fixtures/fake-platforms.mjs`). For Dubbing: `FAS_AZURE_BASE` (fake Microsoft voices), `FAS_SPEECH_BASE` + `FAS_SPEECH_SUMS` (small stand-ins for the speech models and their check sums), `FAS_SPEECH_ENGINE` + `FAS_SPEECH_SAY` (a stand-in for the speech engine and what it "hears").
 
 ## Roadmap
 - Week 2: test on the real Flow (frames→video, model/aspect settings), story → queue polish
@@ -194,6 +199,56 @@ There is no extra server, database or worker queue: jobs and schedules run insid
 | Disk full, app closed while working | clear message; **Retry** makes only the missing parts |
 
 Not tested with real accounts yet: TikHub, the self-hosted server, Meta and YouTube are coded from their public docs and tested against `test/fixtures/fake-platforms.mjs`. The safe zones of the apps are measured values from the community, not official numbers. Test picture: NASA portrait of Eileen Collins (public domain).
+
+## 🗣 Dubbing: a video in another language
+
+For the user's **own videos** and videos whose **owner said yes** (the app asks first: without an answer `create` in `service.ts` makes no project). How to use it: [user guide](docs/USER_GUIDE.md#7-dubbing-your-video-in-another-language).
+
+```
+video ─> listen ─────────────> translate ────────> speak ───────────────> mix ─────────────────> MP4 + SRT/VTT
+         words, times,          fits the time of    Azure, Gemini, free    old voices out, music    ─> Review & Post,
+         language, who speaks   every line          voices or your own     stays, subtitles, logo      or Video Editor
+```
+
+### How it works
+- **Listening** (`listen.ts`, `src/main/speech/`): works on the PC, without internet after the first download. A voice detector finds the speech, Whisper (or the model for 1,600 languages: Khmer, Lao, Burmese) writes it down, voice prints sort the lines by speaker, the pitch tells man or woman. Gemini can listen instead, with the user's key.
+- **The engine runs in a process of its own** (`client.ts`, `worker.ts`): the window stays smooth, **Stop** works at once, a crash or too little memory gives a clear message and the next try starts fresh. It ends by itself when it is not needed.
+- **Models** (`models.ts`) are downloaded once from the engine's GitHub releases, continue after a broken connection, are checked with SHA-256 and unpacked by the app itself (`unpack.ts`, no other program needed).
+- **Translation** (`translate.ts`): 40 lines at a time, with the lines around them, who speaks, and how many letters fit into the time.
+- **Voices** (`voices.ts`): one file per text and voice, made once; pitch, speed, loudness and effects are added by ffmpeg, so changing them costs nothing. A voice that is too long first uses the pause after its line, then speaks up to 1.55 times faster, then the line is marked and one click makes its text shorter.
+- **Finished video** (`mix.ts`): the picture is copied without loss when nothing changes in it; -14 LUFS in two passes. The player on the page uses the same rules (`src/shared/dub.ts`): the click test compares both pictures.
+- **Languages**: 24 to dub into, 17 of them with free voices on the PC. The menu and this page are also in Khmer (`km.ts`; `test/i18n.test.ts` finds missing texts).
+
+### What it needs
+| Dependency | Why | License |
+|---|---|---|
+| `sherpa-onnx-node` 2.0.4 (new, in the app, + 6 MB download) | the offline speech engine | Apache-2.0 |
+| silero VAD (new, `assets/speech`, 0.6 MB) | finds where somebody speaks | MIT |
+| Whisper tiny / base / turbo (download 116 / 208 / 564 MB) | hears 99 languages | MIT |
+| Omnilingual ASR 300M (download 292 MB) | hears Khmer, Lao, Burmese and 1,600 more | Apache-2.0 |
+| 3D-Speaker CAM++ (download 28 MB) | who speaks | Apache-2.0 |
+| Spleeter, 2 stems (download 49 MB) | takes the voices out, keeps the music | MIT |
+| Supertonic 3 (download 129 MB) | 10 free voices | code MIT, model OpenRAIL-M (`assets/speech/LICENSE-free-voices.txt`) |
+| Azure Speech key (optional) | the Khmer voices Sreymom and Piseth, and 23 other languages | the user's own account; free plan F0: 0.5 million letters a month |
+| Gemini or Claude key (optional) | translation; Gemini also speaks and listens | the user's own account |
+
+The free voices may be used in videos that earn money. Their license has rules: people must be told that the voices are made with AI, and nobody may be harmed, cheated or copied with them. So the app shows these rules before it downloads the voices. Every dubbed video with AI voices gets the line "🤖 Voices made with AI" in its own language in Review & Post (`aiNote` in `src/shared/dub.ts`) and a note in the file.
+
+There is no official free voice service without a key for Khmer. The app does not use the hidden voices of Microsoft Edge: Microsoft gives no permission to use them in other programs or to earn money with them.
+
+### Edge cases that are handled
+| Case | What happens |
+|---|---|
+| No keys at all | listening, 17 languages of free voices, own translation, SRT import and own recordings still work |
+| Key wrong, free amount used up, no internet | clear message with the way out; finished voices stay, the next click makes only the missing ones |
+| Wrong model for the language (Khmer with Whisper) | the app says so and offers the right one |
+| Too little memory, the engine breaks down | clear message, the app stays open, the next try works |
+| Phone video that is turned, iPhone HDR, wide pixels, interlaced recordings, sound that starts late, two sound tracks, no sound | shape, colors and timing stay right (`test/files.test.ts`) |
+| Video file moved | **Find the video**; lines and voices stay |
+| Edits while a slow job runs | nothing is lost: every change reads the project again before it saves; 100 steps of undo |
+| Subtitle file of another video | lines after the end of the video are left out, with a note |
+
+Tested with the real speech models on Linux and Windows (`test/packaged.mjs`: English in, French out). Not tested with real accounts yet: Azure and Gemini are coded from their public docs and tested against `test/fixtures/fake-dub.mjs` and `fake-gemini.mjs`. The Khmer texts of the window should be read by a native speaker.
 
 ## 🚀 Grow: make the page earn
 

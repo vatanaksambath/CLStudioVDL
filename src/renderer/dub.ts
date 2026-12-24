@@ -2,7 +2,7 @@
 // Every change goes to the main process and comes back as a new project (`take`), so the page never shows something that is not saved.
 import type { Api } from "../preload/preload";
 import {
-  DUB_LANGUAGES, dubLangName, dubLanguage, EFFECTS, ENGINES, LOOKS, lookMatrix, NEEDS_OMNI, plan, PRESETS, preset, ROLES, SOUND_MODES, spoken, DEFAULT_LOOK,
+  DUB_LANGUAGES, dubLangName, dubLanguage, EFFECTS, ENGINES, LOOKS, lookMatrix, NEEDS_OMNI, plan, PRESETS, preset, ROLES, SOUND_MODES, spoken, voiceService, DEFAULT_LOOK,
   type DubCharacter, type DubListenOptions, type DubListItem, type DubLook, type DubProgress, type DubSettings, type DubState, type DubView, type ListenWith, type LogoCorner, type ModelInfo, type Planned, type SpeechModelId, type SubText, type VoiceEngine, type VoiceInfo,
 } from "../shared/dub";
 import { clock, drawBar, hear, initPlayer, now, pause, play, playing, seek, show, showSample } from "./dubPlayer";
@@ -48,7 +48,7 @@ async function job<T>(fn: (id: string) => Promise<T>): Promise<T | undefined> {
   const id = cur.id;
   jobs.add(id); busy.set(id, { id, stage: T("The app is working…"), share: 0 }); draw();
   try { return await act(title(), () => fn(id)); }
-  finally { jobs.delete(id); busy.delete(id); if (cur) draw(); else if (tab.classList.contains("active")) void drawStart(); }
+  finally { st = await api.dub.state().catch(() => st); jobs.delete(id); busy.delete(id); if (cur) draw(); else if (tab.classList.contains("active")) void drawStart(); }
 }
 
 async function openProject(id: string) {
@@ -185,7 +185,8 @@ function exportPane(): string {
     <button class="primary" data-d="export">${icon("film")} ${h("Export video")}</button>
     ${e ? `<div class="dout"><b title="${esc(e.file)}">${icon("ok")} ${esc(e.file.split(/[\\/]/).pop()!)}</b><small>${esc(`${clock(e.seconds, 0)} · ${e.mb} MB · ${when(e.at)}`)}</small>
       <div class="row wrap dtight"><button data-d="watch">${icon("play")} ${h("Watch")}</button><button data-d="folder">${icon("folder")} ${h("Show file")}</button></div>
-      <button data-d="review">${icon("send")} ${h("Send to Review & Post")}</button><button data-d="editor">${icon("scissors")} ${h("Open in Video Editor")}</button></div>` : ""}`;
+      <button data-d="review">${icon("send")} ${h("Send to Review & Post")}</button><button data-d="editor">${icon("scissors")} ${h("Open in Video Editor")}</button></div>` : ""}
+    ${p.lines.some(l => l.voice?.from === "ai") ? `<p class="muted small">${h("Write in your post that the voices are made with AI. Facebook, YouTube and TikTok want this. For videos in Review & Post the app writes it for you.")}</p>` : ""}`;
 }
 function soundPane(): string {
   const p = cur!, s = p.sound;
@@ -293,14 +294,20 @@ function hearLine(l: Line) {
 
 // ------------------------------------------------------------ slow work
 const models = (use: string) => st.models.filter(m => m.use === use);
-const lacksMb = (w: ListenWith) => st.models.filter(m => !m.ready && (m.id === w || m.id === "speakers" || m.id === "music")).reduce((a, m) => a + m.mb, 0);
+const lacksMb = (w: ListenWith, voices: boolean) => st.models.filter(m => !m.ready && (m.id === w || m.id === "speakers" || m.id === "music" || (voices && m.id === "voices"))).reduce((a, m) => a + m.mb, 0);
+const RULES = T("You may use the free voices in videos that earn money too. Their license (OpenRAIL-M) has rules: write in the post that the voices are made with AI, and never use them to cheat people or to copy a real person.");
+const noVoices = () => !st.models.find(m => m.id === "voices")?.ready;
+/** The free voices are downloaded once, and only after the user has read what they are and how they may be used. */
+const askVoices = () => sure(t("Get the free voices?"), `${t("10 voices for {n} languages: {mb} MB, only once. They work without internet.", { n: DUB_LANGUAGES.filter(l => l.free).length, mb: st.models.find(m => m.id === "voices")?.mb ?? 129 })}\n\n${t(RULES)}`, { ok: t("Get them"), cancel: t("Cancel") });
+/** Do these lines (none given = all) need the free voices, and are they not here yet? Then the user is asked first. */
+const mayVoice = async (ids?: string[]) => !noVoices() || !cur!.lines.some(l => (!ids || ids.includes(l.id)) && has(l) && cur!.used[l.speaker]?.engine === "local") || askVoices();
 /** `then`: also translate and make the voices, without another click. */
 async function listen(o: DubListenOptions, then: boolean) {
-  const r = await job(async id => {
+  await job(async id => {
     let x = await api.dub.listen(id, o);
     if (x.needs) {
       const m = st.models.find(y => y.id === x.needs)!;
-      if (!(await ask(t("This video is in {lang}", { lang: word(x.language) }), t("For this language the app needs another model: {mb} MB, only once. Get it and listen again?", { mb: m.mb }), { ok: t("Get it"), cancel: t("Cancel") }))) return null;
+      if (!(await ask(t("This video is in {lang}", { lang: word(x.language) }), t("For this language the app needs another model: {mb} MB, only once. Get it and listen again?", { mb: m.mb }), { ok: t("Get it"), cancel: t("Cancel") }))) return;
       x = await api.dub.listen(id, { ...o, with: x.needs, language: x.language });
     }
     st = await api.dub.state();
@@ -308,9 +315,7 @@ async function listen(o: DubListenOptions, then: boolean) {
     toast(`${many(x.lines, "1 line", "{n} lines")} · ${langName(x.language) || t("Language not known")} · ${many(n, "1 person", "{n} people")}${x.notes.length ? `\n${tSaid(x.notes.join(" "))}` : ""}`, x.notes.length ? "warn" : "ok", { title: t("The app has listened") });
     if (cur?.id === id && !sel) sel = cur.lines[0]?.id ?? "";
     if (then) { await api.dub.translate(id); const v = await api.dub.makeVoices(id); voicesDone(v); }
-    return x;
   });
-  if (r && cur) { st = await api.dub.state(); draw(); }
 }
 /** "It is done": only when the user looks at something else, because the page itself shows it. */
 const tell = (text: string) => { if (!tab.classList.contains("active") || !cur || document.hidden) toast(text, "ok", { title: title(), action: { label: t("Open"), run: () => openTab("dub") } }); };
@@ -334,7 +339,10 @@ function listenWindow() {
     ${st.models.some(m => m.ready) ? `<details><summary>${h("Downloaded models")}</summary>${st.models.filter(m => m.ready).map(m => `<div class="row dtight"><span class="grow">${h(m.name)} <span class="muted">· ${m.mb} MB</span></span><button class="ghost" data-del="${m.id}">${icon("trash")} ${h("Delete")}</button></div>`).join("")}</details>` : ""}
     <div class="mfoot"><button id="dNo">${h("Cancel")}</button><button id="dGo" class="primary">${icon("ear")} ${h("Start")}</button></div>`);
   const q = <T extends HTMLElement>(x: string) => w.el.querySelector<T>(x)!, pick = () => (w.el.querySelector<HTMLInputElement>("[name=dWith]:checked")?.value ?? "base") as ListenWith;
-  const mb = () => { const n = lacksMb(pick()); q("#dMb").textContent = n ? t("The first time it downloads {n} MB. After that it works without internet.", { n }) : ""; };
+  const mb = () => {
+    const free = q<HTMLInputElement>("#dThen").checked && noVoices() && voiceService(st.settings.engine, { azure: st.hasAzure, gemini: st.hasGemini }, p.target) === "local", n = lacksMb(pick(), free);
+    q("#dMb").textContent = [n ? t("The first time it downloads {n} MB. After that it works without internet.", { n }) : "", free ? t(RULES) : ""].filter(Boolean).join(" ");
+  };
   mb(); q("#dNo").onclick = q("#dX").onclick = w.close;
   w.el.addEventListener("change", e => { if ((e.target as HTMLElement).id === "dLang" && NEEDS_OMNI.includes((e.target as HTMLSelectElement).value) && pick() !== "gemini") q<HTMLInputElement>("[value=omni]").checked = true; mb(); });
   w.el.addEventListener("click", async e => { const id = (e.target as HTMLElement).closest<HTMLElement>("[data-del]")?.dataset.del as SpeechModelId | undefined; if (!id) return; const l = await act(title(), () => api.dub.removeModel(id)); if (l) { st.models = l; w.close(); listenWindow(); } });
@@ -356,11 +364,13 @@ async function allVoices() {
     if (!(await sure(t("Make all voices again?"), t("All voices are ready. Your own recordings stay."), { ok: t("Make again"), cancel: t("Cancel") }))) return;
     again = true; only2 = cur!.lines.filter(l => l.voice?.from === "ai").map(l => l.id);
   }
+  if (!(await mayVoice(only2))) return;
   const r = await job(id => api.dub.makeVoices(id, only2, again)); if (r) voicesDone(r);
 }
 async function makeOne(l: Line) {
   if (l.voice && l.voice.from !== "ai" && !(await sure(t("Replace your own recording?"), t("The new voice takes its place. Undo brings it back."), { ok: t("Replace"), cancel: t("Cancel") }))) return;
   if (!has(l)) return void toast(t("Write the translation first."), "warn");
+  if (!(await mayVoice([l.id]))) return;
   const r = await job(id => api.dub.makeVoices(id, [l.id], true)); if (r?.made && cur) { const x = cur.lines.find(y => y.id === l.id); if (x) hearLine(x); }
 }
 async function shorten(lines?: string[]) { const r = await job(id => api.dub.shorten(id, lines)); if (r) toast(r.done ? many(r.done, "1 text is shorter now.", "{n} texts are shorter now.") : t("The texts cannot be made shorter. Change them yourself."), r.done ? "ok" : "warn", { title: title() }); }
@@ -386,8 +396,8 @@ let demo: HTMLAudioElement | null = null;
 async function tryVoice(id: string, b: HTMLButtonElement) {
   const v = cur?.used[id]; if (!cur || !v) return;
   demo?.pause(); pause();
-  if (v.engine === "local" && !st.models.find(m => m.id === "voices")?.ready) {
-    if (load || !(await sure(t("Get the free voices?"), t("10 voices for {n} languages: {mb} MB, only once. They work without internet.", { n: DUB_LANGUAGES.filter(l => l.free).length, mb: st.models.find(m => m.id === "voices")?.mb ?? 129 }), { ok: t("Get them"), cancel: t("Cancel") }))) return;
+  if (v.engine === "local" && noVoices()) {
+    if (load || !(await askVoices())) return;
     load = { id: "voices", share: 0 }; draw();
     const l = await act(title(), () => api.dub.getModel("voices")); load = null; if (l) st.models = l; draw(); if (!l) return;
   }
@@ -481,7 +491,7 @@ const ACTS: Record<string, (id: string, b: HTMLButtonElement) => unknown> = {
   add: async () => { const r = await act(title(), () => api.dub.addLine(cur!.id, now())); if (r) { only = "all"; find = ""; sel = r.line; take(r.project); draw(); const x = rows.get(r.line)?.el; x?.scrollIntoView({ block: "center" }); x?.querySelector<HTMLTextAreaElement>("[data-f=translation]")?.focus(); } },
   import: () => importSubs(), srt: (_id, b) => saveSubs(b), short: () => shorten(), showall: () => { find = ""; only = "all"; draw(); },
   mnone: () => { marked.clear(); draw(); }, mdelete: () => removeLines(picked()), mshort: () => shorten(picked()), mjoin: async () => { const l = picked(); marked.clear(); sel = l[0]; await save(id => api.dub.join(id, l)); draw(); },
-  mtranslate: async () => { const r = await job(id => api.dub.translate(id, picked(), true)); if (r) missingLeft(r); }, mvoices: async () => { const r = await job(id => api.dub.makeVoices(id, picked(), true)); if (r) voicesDone(r); },
+  mtranslate: async () => { const r = await job(id => api.dub.translate(id, picked(), true)); if (r) missingLeft(r); }, mvoices: async () => { if (!(await mayVoice(picked()))) return; const r = await job(id => api.dub.makeVoices(id, picked(), true)); if (r) voicesDone(r); },
 };
 async function addPerson(role: string) { const r = ROLES.find(x => x.name === role); await save(id => api.dub.addCharacter(id, { name: role || `Person ${cur!.characters.length + 1}`, gender: r?.gender, preset: r?.preset })); person = cur?.characters.at(-1)?.id ?? ""; drawPeople(); }
 

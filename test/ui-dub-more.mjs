@@ -47,12 +47,14 @@ await step("73 Save the lines as SRT, translate them somewhere else, import them
   const p = await saved(p => p.lines.every(l => l.translation), "the translation"); same([p.lines.map(l => l.translation), p.lines.map(l => l.text)], [VI, STORY.map(l => l.text)], "texts"); must(/10 of 10 done/.test((await steps())[1]), "the step");
 });
 
-await step("74 Free voices of the app: asks before the download, Stop, then it speaks", async () => {
+await step("74 Free voices of the app: first the question with the rules, Cancel, Stop, then they speak", async () => {
   same(await win.$$eval("#dEngine option", l => l.map(o => o.disabled)), [false, true, true, false], "services for the voices");
+  const n = models.state.asked.length, questions = () => win.evaluate(() => window.__askedText.filter(x => /Get the free voices/.test(x)));
+  await win.evaluate(() => { window.__no = true; }); await win.click('.dstep[data-d="voices"]'); await until(() => window.__askedText.some(x => /Get the free voices/.test(x)) && !document.querySelector(".modal")); await win.evaluate(() => { window.__no = false; }); await win.waitForTimeout(200); must(!(await win.isVisible(".dprog")), "Cancel did not stop it"); same(models.state.asked.length, n, "a download without a yes");
   models.state.slow = 60; await win.locator('.dper1 [data-d="try"]').first().click(); await until(() => /Getting the free voices \(129 MB, only once\)/.test(document.querySelector(".dprog")?.textContent ?? "")); await win.click('.dprog [data-d="stop"]'); await until(() => !document.querySelector(".dprog")); models.state.slow = 0;
-  await win.locator('.dper1 [data-d="try"]').first().click(); for (let i = 0; !(await audible()); i++) { must(i < 160, "the free voice is not heard"); await win.waitForTimeout(50); }
   await win.click('.dstep[data-d="voices"]'); await works(); await idle(); const p = await saved(p => p.lines.every(l => l.state === "ok"), "all voices"); must(new Set(Object.values(p.used).map(v => v.id)).size === 2 && Object.values(p.used).every(v => v.engine === "local"), "two people need two voices: " + JSON.stringify(p.used)); same(await win.$$eval(".dfit .fit.ok", l => l.length), 10, "all voices fit");
-  same(await win.evaluate(() => window.__asked.filter(x => /free voices/.test(x)).length), 2, "it has to ask before it downloads");
+  await win.locator('.dper1 [data-d="try"]').first().click(); for (let i = 0; !(await audible()); i++) { must(i < 160, "the free voice is not heard"); await win.waitForTimeout(50); }
+  const q = await questions(); same(q.length, 3, "it asks before every download, and never when the voices are there"); must(q.every(x => /129 MB/.test(x) && /earn money/.test(x) && /made with AI/.test(x) && /copy a real person/.test(x)), "the question does not say the rules: " + q[0]);
 });
 
 await step("75 Export with nothing in the picture: the picture is taken over as it is", async () => {
@@ -101,7 +103,7 @@ await step("81 The speech engine breaks down: a clear message, and the next try 
 });
 
 /** English words that are still there while the window is in Khmer. Names, kinds of files, keys, and what the user has written are fine. */
-const FINE = /\b(CLStudioVDL|MP4|MOV|MKV|WebM|SRT|srt|VTT|vtt|PNG|MB|GB|AI|PC|Ctrl|Esc|Enter|Space|Google|Gemini|Claude|Azure|Speech|Microsoft|Windows|Settings|Connections|Review|Post|Video Editor|Whisper|Browser|Flow|English|Key)\b/g;
+const FINE = /\b(CLStudioVDL|MP4|MOV|MKV|WebM|SRT|srt|VTT|vtt|PNG|MB|GB|AI|PC|Ctrl|Esc|Enter|Space|Google|Gemini|Claude|Azure|Speech|Microsoft|Windows|Settings|Connections|Review|Post|Video Editor|Whisper|Browser|Flow|English|Key|Facebook|YouTube|TikTok|OpenRAIL-M)\b/g;
 const stillEnglish = [], english = async where => { const left = await win.evaluate(() => {
   const out = [], skip = "textarea, #dSource, #dTarget, #dLang, #dName, [data-c=name], .rt b, .dout b, #dNote span, .dsub, .dpeek, .seg [data-lang], script, style, .toast, .foot, .brand", see = e => e.offsetParent !== null || getComputedStyle(e).position === "fixed";
   for (const box of document.querySelectorAll("#tab-dub.active, .menu, .modal, aside, nav")) {

@@ -39,6 +39,13 @@ export const DUB_LANGUAGES: DubLanguage[] = [
   { code: "uk", name: "Ukrainian", own: "Українська", locale: "uk-UA", male: "OstapNeural", female: "PolinaNeural", free: true, per: 12, hello: "Привіт! Це мій голос." },
 ];
 export const dubLanguage = (code: string): DubLanguage | undefined => DUB_LANGUAGES.find(l => l.code === code);
+/** "Voices made with AI" in the language of the video. The licenses of the voices ask for it, and Facebook, YouTube and TikTok too. */
+const AI_NOTE: Record<string, string> = {
+  en: "Voices made with AI.", km: "សំឡេងបង្កើតដោយ AI។", zh: "配音由 AI 生成。", th: "เสียงพากย์สร้างด้วย AI", vi: "Giọng nói được tạo bằng AI.", lo: "ສຽງສ້າງດ້ວຍ AI", my: "အသံများကို AI ဖြင့် ဖန်တီးထားသည်။", id: "Suara dibuat dengan AI.", ms: "Suara dibuat dengan AI.", fil: "Gawa ng AI ang mga boses.",
+  ja: "音声はAIで作成しています。", ko: "음성은 AI로 만들었습니다.", hi: "आवाज़ें AI से बनाई गई हैं।", ar: "الأصوات مُنشأة بالذكاء الاصطناعي.", es: "Voces creadas con IA.", pt: "Vozes criadas com IA.", fr: "Voix créées avec l'IA.", de: "Stimmen mit KI erstellt.", it: "Voci create con l'IA.",
+  ru: "Голоса созданы с помощью ИИ.", tr: "Sesler yapay zekâ ile oluşturuldu.", nl: "Stemmen gemaakt met AI.", pl: "Głosy stworzone przez AI.", uk: "Голоси створено за допомогою ШІ.",
+};
+export const aiNote = (lang: string): string => `🤖 ${AI_NOTE[lang] ?? AI_NOTE.en}`;
 const MORE: Record<string, string> = { yue: "Cantonese", bn: "Bengali", ta: "Tamil", te: "Telugu", ur: "Urdu", fa: "Persian", he: "Hebrew", el: "Greek", sv: "Swedish", no: "Norwegian", nb: "Norwegian", da: "Danish", fi: "Finnish", cs: "Czech", hu: "Hungarian", ro: "Romanian", bg: "Bulgarian", sk: "Slovak", hr: "Croatian", ca: "Catalan", tl: "Filipino (Tagalog)", jw: "Javanese", su: "Sundanese", ne: "Nepali", si: "Sinhala", mn: "Mongolian" };
 export const dubLangName = (code: string): string => dubLanguage(code)?.name ?? MORE[code] ?? (code ? code.toUpperCase() : "");
 /** Whisper hears these languages badly; the model for 1,600 languages is made for them. */
@@ -51,6 +58,11 @@ export type VoiceEngine = "azure" | "gemini" | "local";
 export type Gender = "male" | "female" | "unknown";
 export interface VoiceRef { engine: VoiceEngine; id: string }
 export interface VoiceInfo extends VoiceRef { name: string; gender: Gender; hint?: string; styles?: string[] }
+/** The service the app takes when a character has no voice of its own: the user's choice, or the first one that is ready. */
+export function voiceService(want: VoiceEngine | "auto", has: { azure: boolean; gemini: boolean }, lang: string): VoiceEngine {
+  const can: Record<VoiceEngine, boolean> = { ...has, local: !!dubLanguage(lang)?.free };
+  return want !== "auto" && can[want] ? want : can.azure ? "azure" : can.gemini ? "gemini" : can.local ? "local" : "azure";
+}
 export const ENGINES: { id: VoiceEngine; name: string }[] = [{ id: "azure", name: "Microsoft Azure" }, { id: "gemini", name: "Google Gemini" }, { id: "local", name: "Free, on this PC" }];
 
 const g = (id: string, gender: Gender, hint: string): VoiceInfo => ({ engine: "gemini", id, name: id, gender, hint });

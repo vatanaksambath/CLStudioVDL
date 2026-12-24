@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import {
-  COLORS, DEFAULT_LOOK, DEFAULT_SOUND, DEFAULT_SUBS, dubLangName, dubLanguage, plan, preset, readSubs, ROLES, spoken, subTimes, toSrt, toVtt,
+  aiNote, COLORS, DEFAULT_LOOK, DEFAULT_SOUND, DEFAULT_SUBS, dubLangName, dubLanguage, plan, preset, readSubs, ROLES, spoken, subTimes, toSrt, toVtt, voiceService,
   type DubCharacter, type DubExport, type DubExportOptions, type DubLine, type DubListenOptions, type DubListItem, type DubProgress, type DubProject, type DubRights, type DubSoundFile, type DubState, type DubView, type Gender, type ModelInfo, type SpeechModelId, type VoiceEngine, type VoiceInfo, type VoiceRef,
 } from "../../shared/dub";
 import type { RepurposeUse } from "../../shared/grow";
@@ -295,15 +295,10 @@ export class DubService {
   }
   /** Voices that can speak this language, by service. */
   async voices(lang: string): Promise<Record<VoiceEngine, VoiceInfo[]>> { await this.loadAzure().catch(e => this.d.log(`Microsoft's list of voices could not be loaded: ${(e as Error).message}`, "warn")); return voicesFor(lang, this.azureList()); }
-  /** The service the app takes when a character has no voice of its own. */
-  private service(lang: string): VoiceEngine {
-    const want = this.d.settings().dub.engine, can: Record<VoiceEngine, boolean> = { azure: !!this.d.azureKey(), gemini: !!this.d.keys().geminiKey, local: !!dubLanguage(lang)?.free };
-    return want !== "auto" && can[want] ? want : can.azure ? "azure" : can.gemini ? "gemini" : can.local ? "local" : "azure";
-  }
   private used(p: Pick<DubProject, "characters" | "target">): Map<string, VoiceInfo | null> {
     const by = voicesFor(p.target, this.azureList()), out = new Map<string, VoiceInfo | null>(), taken: VoiceRef[] = [];
     for (const c of p.characters) { const v = c.voice && by[c.voice.engine].find(x => x.id === c.voice!.id); if (v) { out.set(c.id, v); taken.push(v); } }
-    const list = by[this.service(p.target)];
+    const list = by[voiceService(this.d.settings().dub.engine, { azure: !!this.d.azureKey(), gemini: !!this.d.keys().geminiKey }, p.target)];
     for (const c of p.characters) if (!out.has(c.id)) { const v = chooseVoice(c, list, taken); out.set(c.id, v); if (v) taken.push(v); }
     return out;
   }
@@ -604,7 +599,8 @@ export class DubService {
     const { p, e } = this.exported(id), r = p.media.width / p.media.height, aspect = r > 1.2 ? "16:9" : r < 0.72 ? "9:16" : r < 0.9 ? "4:5" : "1:1";
     let caption = "";
     try { caption = await postText(p, this.ai()); } catch (x) { this.d.log(`No post text was written: ${(x as Error).message}`, "warn"); }
-    this.d.queueFile(e.file, p.name, caption, aspect, e.seconds, p.id, "dub", p.video);
+    const note = p.lines.some(l => l.voice?.from === "ai") ? aiNote(p.target) : "";          // own recordings need no note
+    this.d.queueFile(e.file, p.name, [caption, note].filter(Boolean).join("\n\n"), aspect, e.seconds, p.id, "dub", p.video);
     return { caption: !!caption };
   }
   /** Opens the finished video as a new project of the Video Editor. */

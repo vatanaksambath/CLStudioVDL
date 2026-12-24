@@ -115,7 +115,7 @@ export async function canCopy(p: DubProject, size: DubExportOptions["size"]): Pr
 
 export async function makeVideo(j: MixJob): Promise<{ file: string; copied: boolean; size: OutSize }> {
   const p = j.project, total = p.media.duration, sound = path.join(j.work, "sound.wav"), part = `${j.out}.part.mp4`, size = outSize(p.media, j.options.size), copied = await canCopy(p, j.options.size);
-  const end = ["-c:a", "aac", "-b:a", "192k", "-ar", String(SR), "-ac", "2", "-map_metadata", "-1", "-map_chapters", "-1", "-metadata", `title=${p.name}`, "-movflags", "+faststart", part];
+  const end = ["-c:a", "aac", "-b:a", "192k", "-ar", String(SR), "-ac", "2", "-map_metadata", "-1", "-map_chapters", "-1", "-metadata", `title=${p.name}`, ...(p.lines.some(l => l.voice?.from === "ai") ? ["-metadata", "comment=Voices made with AI"] : []), "-movflags", "+faststart", part];
   const run = (args: string[]) => ffmpeg(args, { cwd: j.work, signal: j.signal, onProgress: x => j.onProgress?.(Math.min(1, x / total)) }).catch(e => { fs.rmSync(part, { force: true }); throw e; });
   fs.mkdirSync(path.dirname(j.out), { recursive: true });
   if (copied) await run(["-i", p.video, "-i", sound, "-map", "0:v:0", "-map", "1:a", "-c:v", "copy", ...end]);

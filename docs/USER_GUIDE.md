@@ -1,6 +1,6 @@
 # CLStudioVDL user guide
 
-CLStudioVDL makes AI music videos and story videos, cuts long videos into short 9:16 clips, then helps you grow your page: trends, titles, thumbnails, Shorts, subtitles, a posting plan and a safety check before every post. It works with **your own** accounts (Google Flow / Veo, Gemini, Claude, Facebook, YouTube), so you keep full control.
+CLStudioVDL makes AI music videos and story videos, cuts long videos into short 9:16 clips, gives videos new voices in other languages (Khmer too), then helps you grow your page: trends, titles, thumbnails, Shorts, subtitles, a posting plan and a safety check before every post. It works with **your own** accounts (Google Flow / Veo, Gemini, Claude, Azure Speech, Facebook, YouTube), so you keep full control.
 
 **Contents**
 1. [Download and start](#1-download-and-start)
@@ -9,14 +9,15 @@ CLStudioVDL makes AI music videos and story videos, cuts long videos into short 
 4. [Make a music video (step by step)](#4-make-a-music-video-step-by-step)
 5. [Video Editor and Claude](#5-video-editor-and-claude)
 6. [Repurpose: many short clips from one video](#6-repurpose-many-short-clips-from-one-video)
-7. [Grow: ideas, post kit, calendar, analytics](#7-grow-ideas-post-kit-calendar-analytics)
-8. [Review & Post](#8-review--post)
-9. [Story Studio, Flow account and Batch queue](#9-story-studio-flow-account-and-batch-queue)
-10. [Settings and your keys](#10-settings-and-your-keys)
-11. [High-paying countries (CPM)](#11-high-paying-countries-cpm)
-12. [Rules that keep your page safe](#12-rules-that-keep-your-page-safe)
-13. [Problems and fixes](#13-problems-and-fixes)
-14. [Updates](#14-updates)
+7. [Dubbing: your video in another language](#7-dubbing-your-video-in-another-language)
+8. [Grow: ideas, post kit, calendar, analytics](#8-grow-ideas-post-kit-calendar-analytics)
+9. [Review & Post](#9-review--post)
+10. [Story Studio, Flow account and Batch queue](#10-story-studio-flow-account-and-batch-queue)
+11. [Settings and your keys](#11-settings-and-your-keys)
+12. [High-paying countries (CPM)](#12-high-paying-countries-cpm)
+13. [Rules that keep your page safe](#13-rules-that-keep-your-page-safe)
+14. [Problems and fixes](#14-problems-and-fixes)
+15. [Updates](#15-updates)
 
 ---
 
@@ -46,7 +47,7 @@ The setup guide opens the first time you start the app. It takes about two minut
 
    ![Choose your countries](screenshots/00b-setup-countries.png)
 
-2. **AI keys.** Paste your Gemini key (needed) and your Claude key (optional), then press **Test**. See [Settings and your keys](#10-settings-and-your-keys) for where to get them.
+2. **AI keys.** Paste your Gemini key (needed) and your Claude key (optional), then press **Test**. See [Settings and your keys](#11-settings-and-your-keys) for where to get them.
 
    ![AI keys](screenshots/00c-setup-ai-keys.png)
 
@@ -64,12 +65,13 @@ The setup guide opens the first time you start the app. It takes about two minut
 
 **Menu (left)**
 - **Home**: start here. The big **New music video** button, a place to drop a song, quick actions, the setup checklist, your recent videos and what is planned next.
-- **Create**: Music Video, Story Studio, Video Editor, Repurpose (short clips from one video).
+- **Create**: Music Video, Story Studio, Video Editor, Repurpose (short clips from one video), Dubbing (new voices in another language).
 - **Grow & publish**: Grow (trends, post kit, calendar, analytics, brand kits) and Review & Post.
 - **Automation**: Flow account and Batch queue.
 - **Settings** and **Log** (Log shows in Pro mode).
 
 **At the bottom of the menu**
+- **English / ខ្មែរ**: the language of the menu and the Dubbing page.
 - **Simple / Pro**: Simple hides the advanced options. Pro shows everything. Start with Simple.
 - Sun / moon: **light or dark mode**.
 
@@ -82,16 +84,16 @@ The setup guide opens the first time you start the app. It takes about two minut
 
 **Messages.** Short messages appear at the bottom right. Green = done, yellow = please check, red = a problem with a hint on how to fix it (often with a button that takes you to the right place).
 
-**Drag and drop.** You can drag files from your computer into the app: a song onto Home or Music Video step 2, character pictures onto step 4, videos onto the Video Editor, Repurpose, the post kit or a compilation, a logo or intro clip onto a brand kit.
+**Drag and drop.** You can drag files from your computer into the app: a song onto Home or Music Video step 2, character pictures onto step 4, videos onto the Video Editor, Repurpose, Dubbing, the post kit or a compilation, a logo or intro clip onto a brand kit.
 
 **Keyboard shortcuts** (press `?` to see them all)
 
 | Keys | What it does |
 |---|---|
 | `Ctrl + 1 … 9` | Open a page in the menu |
-| `Space` | Play / pause (Video Editor) |
+| `Space` | Play / pause (Video Editor, Dubbing) |
 | `S` | Split the clip at the playhead (Video Editor) |
-| `Delete` | Delete the selected clip or text |
+| `Delete` | Delete the selected clip, text or lines |
 | `Ctrl + Z` / `Ctrl + Y` | Undo / redo |
 | `Ctrl + D` | Duplicate a clip |
 | `Shift + ← / →` | Back / forward 1 second |
@@ -222,7 +224,7 @@ Choose the videos, then the settings. The phone on the right shows how it will l
 - **Voice and sound**: AI voice, your own voice, the sound of the video, music. The music and the video get quieter while somebody speaks. Use only music you may use in videos that earn money.
 - **Extra shots and reaction window**: your own videos, pictures or GIFs in between, and a small window with your face. With "Follow the person", the person in the video moves to the other side, so your window does not cover their face.
 
-Automatic captions, translation, hooks and the AI voice need a **Gemini key** ([Settings](#10-settings-and-your-keys)). Without it, the texts come from the video's title and you can type captions yourself.
+Automatic captions, translation, hooks and the AI voice need a **Gemini key** ([Settings](#11-settings-and-your-keys)). Without it, the texts come from the video's title and you can type captions yourself.
 
 > **Khmer voice:** listen to the AI voice before you post. If it does not sound right, record your own voice (see below). It is free and people like it more.
 
@@ -299,7 +301,118 @@ Other programs on your computer (n8n, scripts) can search, download and make cli
 
 ---
 
-## 7. Grow: ideas, post kit, calendar, analytics
+## 7. Dubbing: your video in another language
+
+Dubbing gives a video **new voices in another language**, for example English to Khmer, or Khmer to English. The app listens to the video, writes down every sentence, translates it, speaks it with new voices and mixes the sound. The music stays. Use it for **your own videos**, and for videos whose **owner said yes**.
+
+![Dubbing](screenshots/21e-dubbing-studio.png)
+
+> **Quickest way:** open **Dubbing**, drop your video, answer whose video it is, press **Listen**, then **Start**. The app does the rest: lines, translation and voices. Watch the video, then press **Export video**.
+
+### What you need
+
+| For | What | Cost |
+|---|---|---|
+| Listening | Nothing. It works on your PC. The first time it downloads 285 MB | Free |
+| Translating | A Gemini key or a Claude key ([Settings](#11-settings-and-your-keys)) | Gemini has a free plan |
+| **Khmer voices** (also Thai, Chinese and many more) | An **Azure Speech** key from Microsoft (best), or a Gemini key | Azure's free plan: 0.5 million letters a month |
+| Voices in 17 languages, for example English, Vietnamese, Indonesian, Japanese, Korean, Hindi, Spanish | Nothing. They work on your PC (129 MB, one time) | Free |
+
+You may use the free voices in videos that earn money too. Their license has rules: write in the post that the voices are made with AI, and never use them to cheat people or to copy a real person. The app shows these rules before it downloads the voices.
+
+**Get the key for the Khmer voices (one time, about 10 minutes)**
+1. Open **portal.azure.com** and sign in. A new account needs a phone number and a bank card, so Microsoft knows who you are.
+2. Search for **Speech service** and press **Create**. Choose the region **Southeast Asia** and the price **Free F0**.
+3. Open it, go to **Keys and Endpoint** and copy **KEY 1**.
+4. In the app: **Settings → Connections → Azure Speech**. Paste the key, choose the same region, press **Test**, then **Save settings**.
+
+![Key for the Khmer voices](screenshots/21a-dubbing-key.png)
+
+**No key at all?** It still works: write the translation yourself, or save the lines as an SRT file, translate it somewhere else and import it again. And you can speak the lines with your own voice.
+
+### Step 1: Listen
+
+Drop a video on the page **Dubbing** (mp4, mov, mkv or webm; wide or portrait; as long as you like). First the app asks whose video it is. Then press **Listen**.
+
+![Listen](screenshots/21d-dubbing-listen.png)
+
+- **Balanced** is good for most videos. **Best** makes fewer mistakes, but is slower and needs a PC with 8 GB memory.
+- **Khmer, Lao or Burmese in the video?** Choose the language. The app then uses a special model (292 MB, one time). Or use Google Gemini with your key.
+- **How many people speak?** Leave **Find out**, or give the number if the app mixes up two people.
+- **Then translate it and make the voices too**: all steps with one click.
+
+The app makes a **character** for every person: "Woman 1", "Man 1" and so on.
+
+### Step 2: Check the lines
+
+![Lines](screenshots/21h-dubbing-lines.png)
+
+Every line shows the time, who speaks, the original text and the new text. Click a text to change it. Then make its voice again with the round arrow (or press `Ctrl + Enter`).
+
+The badge shows if the new voice **fits into its time**: `2.5s / 2.8s ✓` means the voice needs 2.5 seconds and has 2.8.
+
+| Badge | Meaning |
+|---|---|
+| Green ✓ | It fits. `1.15×` = the voice speaks a little faster, so it fits |
+| Red ⚠ | The voice is too long. **Click it**: the AI makes the text shorter and speaks it again |
+| Yellow ↻ | You changed the text or the voice. Make this voice again |
+| Grey ≈ | There is no voice yet. This is about how long it will be |
+
+- **Search**, or show only the lines that are too long, have no voice, or belong to one character.
+- **Select several lines** with the boxes on the left: translate, make voices, shorten, join, delete, or give them to another character.
+- **⋯** has more: speak the line yourself, use a sound file, cut the line in two, join it with the next one, set its start or end to the place where the video stands.
+
+  ![More](screenshots/21g-dubbing-line-menu.png)
+
+- **Your own voice**: choose **⋯ → Record my own voice**. The app counts 3, 2, 1, then you speak while the video runs. It is free, and people like real voices.
+
+  ![Record](screenshots/21i-dubbing-record.png)
+
+- **Import SRT / Save SRT**: subtitles from another program, or for YouTube. SRT and VTT both work.
+- **Undo** (`Ctrl + Z`) brings everything back, also deleted lines.
+
+### Step 3: Characters and voices
+
+![Character](screenshots/21f-dubbing-character.png)
+
+Click a character to change the name, the voice, the style (natural, excited, calm, serious, storyteller…), the pitch, the speed, the loudness and an effect (phone call, old radio, big hall, robot…). **▶** speaks a short sample. **＋** adds a character: Hero, Heroine, Narrator, Villain and more. The two-people button finds out again who speaks which line.
+
+### Step 4: Subtitles, sound, colors, logo
+
+The tabs on the right change the finished video. The player shows every change at once.
+
+- **Subtitles**: the translation, the original text or both. Size, place, color, dark box.
+- **Sound**: **Keep music, remove voices** takes the old voices out and leaves music and noises. You can also keep the old sound quietly in the background, or leave it out.
+- **Effects**: warm, cool, cinema, noir and more, with brightness, contrast, colors, dark corners, fade in and fade out.
+- **Logo**: your picture in a corner.
+
+![Subtitles in two languages](screenshots/21j-dubbing-subtitles.png)
+
+### Step 5: Export
+
+![Export](screenshots/21o-dubbing-exported.png)
+
+Press **Export video**. You get an MP4 in full quality, and subtitle files for YouTube if you like. The files are in `Documents\CLStudioVDL\Dubbing`. From here you can send the video to **Review & Post** or open it in the **Video Editor**. For Review & Post the app writes a post text with hashtags in the new language, and the line "Voices made with AI". Nothing is posted by itself.
+
+![Review & Post](screenshots/21p-dubbing-review.png)
+
+**Tips**
+- Do you upload the video yourself? Write in the post that the voices are made with AI. Facebook, YouTube and TikTok want this.
+- Listen to the whole video once before you post. A person hears mistakes that the app does not.
+- One video in two languages belongs on **two Pages**. Two languages on the same Page can count as repeated content.
+- The app works on in the background. You can use the other pages meanwhile.
+
+**Keys**: `Space` play, `← →` one second, `Enter` the same field in the next line, `Ctrl + Enter` make this voice and hear it, `Delete` delete the selected lines, `Ctrl + Z / Y` undo and redo.
+
+### The app in Khmer
+
+At the bottom of the menu, click **ខ្មែរ**. The menu and the Dubbing page are then in Khmer. The other pages stay in English for now.
+
+![Dubbing in Khmer](screenshots/21w-dubbing-khmer.png)
+
+---
+
+## 8. Grow: ideas, post kit, calendar, analytics
 
 Grow helps you choose what to make and how to post it. **Nothing is posted from Grow**: videos go to Review & Post and wait for your OK.
 
@@ -348,12 +461,12 @@ A brand kit keeps your look the same in every video: name, watermark (@page), ly
 
 ---
 
-## 8. Review & Post
+## 9. Review & Post
 
 Every finished video waits here. **Nothing is posted until you click Approve & post.**
 
 1. Read and change the caption and title.
-2. Click **Check before posting**. The monetization check looks at the song rights, the AI label, reused content, risky words in the caption and more. For videos from Repurpose it also checks that your permission is still valid and that the caption names the creator. A red item blocks posting until you fix it. Yellow items need your OK.
+2. Click **Check before posting**. The monetization check looks at the song rights, the AI label, reused content, risky words in the caption and more. For videos from Repurpose and Dubbing it also looks at your permission, and that the caption names the creator. A red item blocks posting until you fix it. Yellow items need your OK.
 3. Leave the time empty to post now, or choose a time (the list shows good times for your countries).
 4. Click **Approve & post**. The video goes to your Facebook Page (now, or scheduled).
 
@@ -363,7 +476,7 @@ For YouTube, TikTok and Instagram, use the files and text from the post kit and 
 
 ---
 
-## 9. Story Studio, Flow account and Batch queue
+## 10. Story Studio, Flow account and Batch queue
 
 - **Flow account**: open the Flow window and sign in once with your Google AI Pro/Ultra account. The cards show if the window is open, signed in and ready.
 - **Story Studio**: write an idea and the character's look, choose a format and the number of episodes and shots, click **Write story**. Then **Send all shots to queue**.
@@ -373,7 +486,7 @@ For YouTube, TikTok and Instagram, use the files and text from the post kit and 
 
 ---
 
-## 10. Settings and your keys
+## 11. Settings and your keys
 
 ![Settings](screenshots/10-settings.png)
 
@@ -382,8 +495,9 @@ For YouTube, TikTok and Instagram, use the files and text from the post kit and 
 | Service | What it is for | Where to get it |
 |---|---|---|
 | Google Flow (Veo) | Animates the scenes with your Google AI Pro/Ultra plan | No key: sign in in the Flow window |
-| Gemini API | Pictures (Nano Banana Pro), lyric timing, songs, ideas, translations, captions and AI voice in Repurpose | aistudio.google.com → Get API key |
+| Gemini API | Pictures (Nano Banana Pro), lyric timing, songs, ideas, translations, captions and AI voice in Repurpose, translation and voices in Dubbing | aistudio.google.com → Get API key |
 | Claude API (optional) | Claude in the Video Editor, best stories and songs | platform.claude.com → API keys |
+| Azure Speech (optional) | Khmer voices in Dubbing, and voices in 23 other languages | portal.azure.com → Speech service, price F0 (free) → Keys and Endpoint. [Step by step](#what-you-need) |
 | fal.ai (optional) | Lip-sync for Flow / Veo clips | fal.ai → Dashboard → Keys |
 | Kling (optional, Pro mode) | Animation and lip-sync with Kling | Kling developer console → API keys |
 | Facebook Page | Posting after your approval | Page ID + a Page access token with `pages_manage_posts`, `pages_read_engagement`, `publish_video` |
@@ -397,7 +511,7 @@ For YouTube, TikTok and Instagram, use the files and text from the post kit and 
 
 ---
 
-## 11. High-paying countries (CPM)
+## 12. High-paying countries (CPM)
 
 CPM is what advertisers pay for 1,000 ad views. It is much higher in some countries, so the same number of views can earn several times more. The app helps you reach those viewers:
 
@@ -422,7 +536,7 @@ The tiers are only a guide: real CPM changes with the niche, the season (higher 
 
 ---
 
-## 12. Rules that keep your page safe
+## 13. Rules that keep your page safe
 
 - **You approve every post.** The app never posts by itself.
 - **Use your own content.** The app makes original songs and videos. Do not re-upload other people's videos: it breaks platform rules and stops monetization. In Repurpose, use a video of somebody else only with a license or a written yes, and add your own voice or reaction. Credit alone is not a permission.
@@ -432,7 +546,7 @@ The tiers are only a guide: real CPM changes with the niche, the season (higher 
 
 ---
 
-## 13. Problems and fixes
+## 14. Problems and fixes
 
 | Problem | Fix |
 |---|---|
@@ -448,6 +562,13 @@ The tiers are only a guide: real CPM changes with the niche, the season (higher 
 | Repurpose: "The platform gives no file" or the download is not allowed | Ask the owner for the file and press **Attach file**. |
 | Repurpose: a cookie or key is too old | Renew it at the service, paste it in **Sources**, press **Save sources** and **Test**, then **Retry**. |
 | Repurpose: fewer clips than you asked for | The video is too short for more clips, because clips never overlap. Choose a shorter length. |
+| Dubbing: "There is no voice for Khmer yet" | Add an Azure Speech key once (free plan), or a Gemini key: [step by step](#what-you-need). |
+| Dubbing: "The speech engine stopped" | The PC has too little free memory. Close other programs, or choose **Balanced** or **Fast** in the window **Listen**. |
+| Dubbing: a download stops | Press the button again. It goes on where it stopped. |
+| Dubbing: wrong words in the original text | Click the text and correct it, then translate this line again (**⋯**). Or listen again with **Best**. |
+| Dubbing: a line belongs to the wrong person | Choose the person in the line. If many are wrong, press the button with two people and say how many people speak. |
+| Dubbing: "the free amount of this month is used up", or Google says there are too many requests | Finished voices stay. Go on later with **Make all voices**: only the missing ones are made. |
+| Dubbing: you still hear the old voices in the player | Press **Hear it now** under the video. The finished video never has them (when **Keep music, remove voices** is on). |
 | The preview says "Making a small copy" | Normal for videos from an iPhone, Douyin or some cameras. Wait a few seconds. The export always uses your original file. |
 | "Claude is working on this edit" | Wait until Claude is done, or press **Stop** in the Claude tab. Then you can change the edit again. |
 | Rendering is slow | Close other apps, use **Quick preview** while you work, and Draft quality in the editor. |
@@ -455,7 +576,7 @@ The tiers are only a guide: real CPM changes with the niche, the season (higher 
 
 ---
 
-## 14. Updates
+## 15. Updates
 
 The app checks for a new version when it starts. When one is ready, a message shows a **Download** button. You can also click the download arrow at the bottom of the menu.
 

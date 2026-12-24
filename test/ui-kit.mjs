@@ -59,14 +59,14 @@ export async function launch({ tmp, shots, env = {}, args = [], cleanup = () => 
   const tab = t => win.click(`button[data-tab="${t}"]`);
   const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText());
   const stubDialog = files => app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: f }); }, files);
-  // clicks pass through toasts; the app's own questions are answered with OK
+  // clicks pass through toasts; the app's own questions are answered with OK (with Cancel while window.__no is set), and their texts are kept
   await win.waitForLoadState("domcontentloaded");
   await win.addStyleTag({ content: "#toasts, .toast { pointer-events: none !important; }" });
   await win.evaluate(() => {
-    window.__asked = [];
+    window.__asked = []; window.__askedText = [];
     new MutationObserver(() => {
       const ok = document.querySelector("#askOk");
-      if (ok && !ok.dataset.auto) { ok.dataset.auto = "1"; window.__asked.push(ok.closest(".modal").querySelector("h3").textContent); setTimeout(() => ok.click(), 60); }
+      if (ok && !ok.dataset.auto) { ok.dataset.auto = "1"; const m = ok.closest(".modal"); window.__asked.push(m.querySelector("h3").textContent); window.__askedText.push(m.textContent); setTimeout(() => (window.__no ? m.querySelector("#askNo") : ok).click(), 60); }
     }).observe(document.body, { childList: true, subtree: true });
   });
   /** Fails when an error toast, a page error or a native dialog was seen, or when an id is used twice. */

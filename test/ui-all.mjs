@@ -567,6 +567,22 @@ await step("17 Review: monetization check on each video before it can post", asy
   await shot("17-review-safety-check");
 });
 
+await step("17b Review: typed text and the cursor stay when the list changes, and the first click counts", async () => {
+  const [mine, other] = await win.$$eval(".post", l => l.slice(1, 3).map(x => x.dataset.id)), card = win.locator(`.post[data-id="${mine}"]`), text = card.locator('[data-f="caption"]');
+  const focused = () => win.evaluate(() => { const e = document.activeElement; return [e?.closest(".post")?.dataset.id, e?.dataset?.f, e?.value]; }), post = async id => (await win.evaluate(() => window.api.posts.list())).find(p => p.id === id);
+  const must = (ok, what) => { if (!ok) throw new Error(what); };
+  await text.click(); await win.keyboard.press("Control+End"); await win.keyboard.type(" Typed");
+  await win.evaluate(id => window.api.posts.update(id, { title: "Changed meanwhile" }), other);                      // another video changes while the person types
+  await win.waitForFunction(id => document.querySelector(`.post[data-id="${id}"] [data-f="title"]`).value === "Changed meanwhile", other);
+  await win.keyboard.type(" words."); let [id, field, value] = await focused();
+  must(id === mine && field === "caption" && value.endsWith(" Typed words."), `the typed text is lost: ${JSON.stringify([id, field, value?.slice(-40)])}`);
+  await win.keyboard.press("Tab"); await win.waitForTimeout(400); await win.keyboard.type("New title");               // the caption is saved, the cursor is in the next field
+  [id, field, value] = await focused(); must(id === mine && field === "title" && value === "New title", `the cursor is lost: ${JSON.stringify([id, field, value])}`);
+  await card.locator('button[data-act="check"]').click({ delay: 250 });                                              // saving the title must not swallow this click
+  await win.waitForFunction(id => document.querySelectorAll(`.post[data-id="${id}"] .safety .ci`).length >= 5, mine, { timeout: 60_000 });
+  const p = await post(mine); must(p.title === "New title" && p.caption.endsWith(" Typed words."), "not saved: " + JSON.stringify([p.title, p.caption.slice(-40)]));
+});
+
 await step("10 Settings: Connections with Test buttons", async () => {
   await tab("settings");
   await win.click('.conn[data-conn="flow"] button[data-test]');

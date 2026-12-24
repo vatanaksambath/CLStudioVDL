@@ -213,6 +213,7 @@ test("safety: Suno free plan blocks, re-posts and bait are caught, AI label chec
   assert.deepEqual(lv, { disclose: "warn", license: "fail", reuse: "fail", original: "warn", bait: "warn", format: "warn", elsewhere: "info" });
   const good = checkPost({ ...item, caption: "Which line? 🎵 Music and video made with AI. #music" },
     { ...base, discloseAi: true, license: { source: "suno", plan: "premier" }, posted: [], outsideShare: 0, outsideFiles: [], width: 1080, height: 1920, duration: 45 });
+  assert.equal(checkPost({ ...item, caption: "ផ្ទះឫស្សី\n\n🤖 សំឡេងបង្កើតដោយ AI។" }, base).items.find(i => i.id === "disclose")!.level, "ok", "the AI note of a dubbed video, in its own language");
   assert.equal(good.ok, true);
   assert.ok(good.items.filter(i => i.id !== "elsewhere").every(i => i.level === "ok"), JSON.stringify(good.items));
 });

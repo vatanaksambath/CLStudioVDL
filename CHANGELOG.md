@@ -3,6 +3,42 @@
 Every version is published on the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases) with a portable Windows app (no install needed).
 Read the [User guide](docs/USER_GUIDE.md) to get started.
 
+## v1.2.0 (2026-12-24)
+
+### New: Dubbing, your video in another language
+A new page in the menu, **Dubbing**, gives a video new voices in another language, for example English to Khmer, or Khmer to English. The app listens, translates, speaks with new voices and mixes the sound. It is for your own videos and for videos whose owner said yes.
+- **Listen**: the app writes down every sentence with its time and finds out who speaks. This works on your PC, free and without internet (the first time it downloads 285 MB). Khmer, Lao and Burmese videos get their own model.
+- **Translate all** with one click (Gemini or Claude key). The AI knows how much time every sentence has.
+- **New voices**
+  - **Khmer woman and man** from Microsoft Azure, with your own key. The free plan has 0.5 million letters a month. 23 other languages work too.
+  - **30 voices of Google Gemini** with your Gemini key.
+  - **10 free voices in 17 languages** (English, Vietnamese, Indonesian, Japanese, Korean, Hindi, Spanish and more) that work on your PC without internet. Khmer is not one of them. You may use these voices in videos that earn money too.
+- **Does the voice fit?** Every line shows it, for example `2.5s / 2.8s ✓`. When a voice is too long, one click makes the text shorter and speaks it again.
+- **Characters**: every person has a voice, style, pitch, speed, loudness and effect. Add a Hero, Heroine, Narrator or Villain, and give them lines.
+- **Your own voice**: speak a line with the microphone, or use a sound file.
+- **The old voices go, the music stays.** You can also keep the old sound quietly in the background.
+- **Player** with the new voices, the subtitles and the colors as they will be in the finished video. One click plays the original sound.
+- **Subtitles in the picture** in one or two languages, **8 color styles** with brightness, contrast, warmth, dark corners and fades, and your **logo**.
+- **SRT and VTT**: import subtitles, or save them for YouTube.
+- **Export** as MP4 with a progress bar and **Stop**. Then send it to Review & Post or the Video Editor. Nothing is posted by itself.
+- **"Voices made with AI"**: Facebook, YouTube and TikTok want to know this. The app writes the line into your post, in the language of the video.
+- **The check before posting** knows dubbed videos: it looks at your permission, and it tells you when the same video is already on your Page in another language.
+
+How it works, step by step, and how to get the free key for the Khmer voices: [User guide, chapter 7](https://github.com/vatanaksambath/CLStudioVDL/blob/main/docs/USER_GUIDE.md#7-dubbing-your-video-in-another-language).
+
+### New: the menu in Khmer
+Click **ខ្មែរ** at the bottom of the menu. The menu and the Dubbing page are then in Khmer. The other pages are still in English.
+
+### Fixed
+- **Review & Post**: when another video arrived or another post was saved, the text that you were typing got lost and all videos loaded again. Now everything stays, and you see the whole post text.
+- **Repurpose**: a text field that you had emptied stayed empty on the screen when Undo or the AI wrote a new text into it.
+
+### Download
+- `CLStudioVDL-1.2.0-portable.exe`: one file, no install. Double-click to start.
+- `CLStudioVDL-1.2.0-win-x64.zip`: unzip anywhere, then open `CLStudioVDL.exe` (starts faster than the one-file version).
+- Windows 10 or 11, 64-bit. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app is not code-signed yet).
+- Updating from an older version: use the new file instead of the old one. Your settings, keys and projects stay.
+
 ## v1.1.2 (2026-12-24)
 
 Videos from an iPhone, Douyin and many cameras are often saved as "HEVC". Many PCs cannot show such a video inside the app: the export was fine, but the preview stayed black. This version fixes that.

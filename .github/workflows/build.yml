@@ -20,13 +20,13 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y xvfb ffmpeg
       - run: npm run test:e2e
 
-  ui:   # clicks through the real app; three parts at the same time, because each one takes long here
+  ui:   # clicks through the real app; five parts at the same time, because each one takes long here
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        part: [ui-all, ui-studio, ui-studio-clips]
+        part: [ui-all, ui-studio, ui-studio-clips, ui-dub, ui-dub-more]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
