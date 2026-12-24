@@ -154,17 +154,17 @@
       "format": "ULFO",
       "window": {
         "width": 660,
-        "height": 500
+        "height": 476
       },
       "contents": [
         {
           "x": 180,
-          "y": 150,
+          "y": 126,
           "type": "file"
         },
         {
           "x": 480,
-          "y": 150,
+          "y": 126,
           "type": "link",
           "path": "/Applications"
         }

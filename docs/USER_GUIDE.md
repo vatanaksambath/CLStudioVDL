@@ -24,16 +24,33 @@ CLStudioVDL makes AI music videos and story videos, cuts long videos into short 
 ## 1. Download and start
 
 1. Open the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases) and take the newest version.
-2. Download one of these:
-   - **`CLStudioVDL-<version>-portable.exe`**: one file, nothing to install. Double-click it to start.
-   - **`CLStudioVDL-<version>-win-x64.zip`**: unzip it to a folder (for example `D:\CLStudioVDL`), then open `CLStudioVDL.exe`. This one starts faster.
-3. The first time, Windows may say **"Windows protected your PC"** (the app is not code-signed yet). Click **More info → Run anyway**.
+2. Download the file for your computer:
 
-You need Windows 10 or 11 (64-bit) and an internet connection.
+| Computer | File |
+|---|---|
+| **Windows** 10 or 11 (64-bit) | **`CLStudioVDL-<version>-portable.exe`**: one file, nothing to install |
+| Windows, starts faster | **`CLStudioVDL-<version>-win-x64.zip`** |
+| **Mac** with macOS 13 or newer | **`CLStudioVDL-<version>-mac.dmg`**: works on every Mac, Apple M chips and Intel |
+
+You also need an internet connection.
+
+### Windows
+
+1. Double-click the portable `.exe`. Or unzip the `.zip` to a folder (for example `D:\CLStudioVDL`) and open `CLStudioVDL.exe`.
+2. The first time, Windows may say **"Windows protected your PC"** (the app is not code-signed yet). Click **More info → Run anyway**.
+
+### Mac
+
+1. Open the `.dmg` file. Drag **CLStudioVDL** into **Applications**.
+2. Open **CLStudioVDL** in the Applications folder. The first time, macOS says **"CLStudioVDL" Not Opened**, because the app is not registered with Apple yet. Click **Done** (not "Move to Trash").
+3. Open **System Settings → Privacy & Security** and scroll down to **Security**. Next to the line about CLStudioVDL click **Open Anyway**. The button stays there for about one hour after step 2.
+4. Click **Open Anyway** again and type the password of your Mac.
+
+You do this only one time for each version. After that the app opens like every other app.
 
 **Where your work is saved**
-- Your settings and encrypted keys: your Windows user folder (`%APPDATA%\CLStudioVDL`). They stay when you update the app.
-- Your projects and videos: `Documents\CLStudioVDL` (change it in **Settings → Generation → Output folder**). In Music Video, the **Folder** button opens the project's folder.
+- Your settings and encrypted keys: on Windows in `%APPDATA%\CLStudioVDL`, on a Mac in `~/Library/Application Support/CLStudioVDL`. They stay when you update the app.
+- Your projects and videos (the **output folder**): on Windows `Documents\CLStudioVDL`, on a Mac `Movies/CLStudioVDL` (change it in **Settings → Generation → Output folder**). In Music Video, the **Folder** button opens the project's folder.
 
 ---
 
@@ -86,7 +103,7 @@ The setup guide opens the first time you start the app. It takes about two minut
 
 **Drag and drop.** You can drag files from your computer into the app: a song onto Home or Music Video step 2, character pictures onto step 4, videos onto the Video Editor, Repurpose, Dubbing, the post kit or a compilation, a logo or intro clip onto a brand kit.
 
-**Keyboard shortcuts** (press `?` to see them all)
+**Keyboard shortcuts** (press `?` to see them all). On a Mac use `⌘` where this guide says `Ctrl`.
 
 | Keys | What it does |
 |---|---|
@@ -258,7 +275,7 @@ When you are happy:
 
 ![Export](screenshots/20m-export.png)
 
-The files are in `Documents\CLStudioVDL\Studio` (button **Open the folder**).
+The files are in your [output folder](#1-download-and-start), in `Studio` (button **Open the folder**).
 
 ### Auto-fetch: searches that run by themselves
 
@@ -392,7 +409,7 @@ The tabs on the right change the finished video. The player shows every change a
 
 ![Export](screenshots/21o-dubbing-exported.png)
 
-Press **Export video**. You get an MP4 in full quality, and subtitle files for YouTube if you like. The files are in `Documents\CLStudioVDL\Dubbing`. From here you can send the video to **Review & Post** or open it in the **Video Editor**. For Review & Post the app writes a post text with hashtags in the new language, and the line "Voices made with AI". Nothing is posted by itself.
+Press **Export video**. You get an MP4 in full quality, and subtitle files for YouTube if you like. The files are in your [output folder](#1-download-and-start), in `Dubbing`. From here you can send the video to **Review & Post** or open it in the **Video Editor**. For Review & Post the app writes a post text with hashtags in the new language, and the line "Voices made with AI". Nothing is posted by itself.
 
 ![Review & Post](screenshots/21p-dubbing-review.png)
 
@@ -552,6 +569,10 @@ The tiers are only a guide: real CPM changes with the niche, the season (higher 
 | Problem | Fix |
 |---|---|
 | "Windows protected your PC" | Click **More info → Run anyway** (the app is not code-signed yet). |
+| Mac: "CLStudioVDL" Not Opened | Click **Done**. Then **System Settings → Privacy & Security → Open Anyway**. See [Mac](#mac). |
+| Mac: the button **Open Anyway** is not there | Open the app once more, click **Done**, and look again. The button is there for about one hour. |
+| Mac: macOS asks for the password of your keychain after an update | Your keys are saved there. Type the password of your Mac and click **Always Allow**. |
+| Mac: the microphone does not work | **System Settings → Privacy & Security → Microphone**: switch on CLStudioVDL, then open the app again. |
 | Antivirus stops the portable `.exe` | Use the `.zip` version instead. |
 | "No Gemini API key" / "Add a key in Settings" | Settings → Connections: paste the key, press **Test**, then **Save settings**. |
 | "Flow window is closed" or clips do not start | Flow account → **Open Flow window** and sign in with your Google AI Pro/Ultra account. |
@@ -581,4 +602,4 @@ The tiers are only a guide: real CPM changes with the niche, the season (higher 
 
 The app checks for a new version when it starts. When one is ready, a message shows a **Download** button. You can also click the download arrow at the bottom of the menu.
 
-To update: download the new portable `.exe` (or `.zip`) from the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases) and use it instead of the old one. Your settings, keys and projects stay. After an update, the app shows **What's new**. Every change is listed in the [changelog](../CHANGELOG.md).
+To update: download the new file from the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases) and use it instead of the old one. On a Mac, close the app, drag the new one into **Applications** and click **Replace**; then open it like the [first time](#mac). Your settings, keys and projects stay. After an update, the app shows **What's new**. Every change is listed in the [changelog](../CHANGELOG.md).

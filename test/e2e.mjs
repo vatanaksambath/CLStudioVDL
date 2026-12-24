@@ -1,5 +1,5 @@
 // End-to-end test: runs the real Electron app against test/fixtures/fake-flow.html.
-// Checks: new project click, trusted typing + clicking, 2 videos downloaded, 1 failure detected + retried.
+// Checks: new project click, trusted typing + clicking (every prompt replaces the one before), 2 videos downloaded, 1 failure detected + retried.
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,11 +9,13 @@ import { spawn, execFileSync } from "node:child_process";
 const fx = path.resolve("test/fixtures");
 const clip = path.join(fx, "clip.mp4");
 if (!fs.existsSync(clip)) {
-  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=360x640:d=2:r=24", "-pix_fmt", "yuv420p", clip]);
+  execFileSync((await import("ffmpeg-static")).default, ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=360x640:d=2:r=24", "-pix_fmt", "yuv420p", clip]);
 }
 
+const made = [];          // the prompts that the page got
 const server = http.createServer((req, res) => {
-  const p = new URL(req.url, "http://x").pathname;
+  const { pathname: p, searchParams } = new URL(req.url, "http://x");
+  if (p === "/made") { made.push(searchParams.get("prompt")); return void res.writeHead(204).end(); }
   const f = p === "/clip.mp4" ? clip : path.join(fx, "fake-flow.html");
   res.writeHead(200, { "content-type": p === "/clip.mp4" ? "video/mp4" : "text/html" });
   fs.createReadStream(f).pipe(res);
@@ -37,7 +39,9 @@ server.close();
 const result = JSON.parse(fs.readFileSync(out, "utf8"));
 if (!result.ok) { console.error(result.error); process.exit(1); }
 const byName = Object.fromEntries(result.jobs.map(j => [j.name, j]));
+const wanted = ["Drone shot of a bamboo forest at sunrise, a woman walks in.", "Close-up of hands tying bamboo with vine, satisfying.", ...Array(2).fill("FAIL_ME this prompt makes the fake page report an error.")];
 const checks = [
+  ["every prompt arrived alone, without the one before", JSON.stringify(made) === JSON.stringify(wanted) || void console.error(made)],
   ["S1 downloaded", byName.EP01_S1?.status === "done" && fs.statSync(byName.EP01_S1.outputPath).size > 10000],
   ["S2 downloaded", byName.EP01_S2?.status === "done" && fs.statSync(byName.EP01_S2.outputPath).size > 10000],
   ["S1 and S2 got different videos", byName.EP01_S1?.outputPath !== byName.EP01_S2?.outputPath],

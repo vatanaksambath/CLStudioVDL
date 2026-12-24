@@ -94,7 +94,7 @@ export async function thumbnail(m: MediaItem, t: number, out: string, w = 320): 
   return out;
 }
 /** Options for the scale filter that makes a JPG of a video: JPG has the colours of the old standard, the way there goes over RGB. */
-export const jpgScale = (f: Pick<Facts, "hdr" | "still" | "sd">) => (f.still || (f.sd && !f.hdr) ? "" : ":in_color_matrix=bt709,format=rgb24");
+export const jpgScale = (f: Pick<Facts, "hdr" | "still" | "sd">) => (f.still || (f.sd && !f.hdr) ? "" : ":in_color_matrix=bt709,format=rgb24,scale=out_color_matrix=bt601:out_range=pc,format=yuvj420p");
 
 /** Quiet parts of the sound (seconds in the source file); a part without any sound is quiet too. A file can have more than one sound track: every tool uses the first one. */
 export async function detectSilence(file: string, minSec = 0.6, noiseDb = -35): Promise<{ start: number; end: number }[]> {

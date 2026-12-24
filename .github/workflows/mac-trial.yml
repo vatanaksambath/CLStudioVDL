@@ -45,11 +45,12 @@ jobs:
         with: { name: mac-dmg, path: release }
       - run: npm install --no-save playwright@1
       - name: The built app works
+        env: { SHOTS: "${{ runner.temp }}/shots" }
         run: node scripts/ci-run.mjs --minutes=25 "Built app on ${{ matrix.os }}" node test/packaged.mjs
       - name: First opening
         if: always()
         timeout-minutes: 8
-        run: bash .github/trial/first-open.sh "$RUNNER_TEMP/shots" 2>&1
+        run: mkdir -p "$RUNNER_TEMP/shots"; bash .github/trial/first-open.sh "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/shots/log.txt"
       - name: Keep the pictures
         if: always()
         run: |
@@ -69,5 +70,29 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: node scripts/mac-parts.mjs
+      - name: Flow window
+        run: node scripts/ci-run.mjs --minutes=6 "Flow window ${{ matrix.os }}" npm run test:e2e
       - name: Tests
+        if: always()
         run: node scripts/ci-run.mjs --minutes=30 "Tests ${{ matrix.os }}" npm test
+
+  click:   # clicks through the whole app on a Mac
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [ui-all, ui-studio, ui-dub]
+    runs-on: macos-26-intel
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node scripts/mac-parts.mjs && npm install --no-save playwright@1
+      - run: node scripts/ci-run.mjs --minutes=60 "Click test ${{ matrix.part }}" npm run test:ui -- ${{ matrix.part == 'ui-studio' && 'studio' || matrix.part == 'ui-dub' && 'dub' || 'ui-all' }}
+        env: { UI_MINUTES: "40", UI_KEEP_GOING: "1" }
+      - name: Keep the pictures
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/p" && mkdir "$RUNNER_TEMP/p" && cp $(git ls-files -m -o --exclude-standard docs/screenshots) "$RUNNER_TEMP/p/" && cd "$RUNNER_TEMP/p" && git init -q && git add -A && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Pictures of the Mac trial"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/mac-trial-${{ matrix.part }}

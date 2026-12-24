@@ -1,4 +1,4 @@
-// Where the app is published. Releases (portable Windows app + notes) and the user guide live on GitHub.
+// Where the app is published. Releases (Windows app, Mac app, notes) and the user guide live on GitHub.
 export const REPO = "vatanaksambath/CLStudioVDL";
 export const RELEASES_URL = `https://github.com/${REPO}/releases`;
 export const LATEST_API = `https://api.github.com/repos/${REPO}/releases/latest`;

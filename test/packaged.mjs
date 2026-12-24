@@ -97,6 +97,7 @@ try {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close()); await closed;
     await app.evaluate(({ app }) => void app.emit("activate"));
     page = await again; page.on("pageerror", e => errors.push(String(e))); await page.waitForSelector("#tab-home #hNew", { state: "visible" });
+    if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, { recursive: true }); await page.waitForTimeout(800); await page.screenshot({ path: path.join(process.env.SHOTS, "0-app-home.png") }); }
   });
   await step("fonts are unpacked for ffmpeg", async () => {
     const root = await app.evaluate(({ app }) => app.getAppPath());
@@ -193,8 +194,9 @@ try {
       assert.equal(first.language, "en"); assert.ok(miss.length <= all.length * 0.15, `not heard: ${miss.join(", ")} in ${JSON.stringify(first.lines)}`); assert.deepEqual([...first.people].sort(), ["female", "male"]);
     });
     await step("Dubbing: takes the old voices out, speaks French, and the finished video has only the new voices", async () => {
-      const FR = [[/morning/i, "Bonjour à tous."], [/rain|roof/i, "La pluie est finie, on peut faire le toit."], [/news/i, "C'est une bonne nouvelle."], [/bamboo|river/i, "Je coupe le bambou près de la rivière."], [/careful/i, "Fais attention."], [/./, "Les pierres sont très mouillées."]];
-      const text = Object.fromEntries(first.lines.map(l => [l.id, FR.filter(([find]) => find.test(l.text)).slice(0, 2).map(x => x[1]).join(" ")]));
+      const FR = [[/morning/i, "Bonjour à tous."], [/rain|roof/i, "La pluie est finie, on peut faire le toit."], [/news/i, "C'est une bonne nouvelle."], [/bamboo|river/i, "Je coupe le bambou près de la rivière."], [/careful/i, "Fais attention."], [/stone|wet|slippery/i, "Les pierres sont très mouillées."]];
+      // each computer may cut the talk into other lines: every line gets only the French for its own words, else the voices are too long and speak at the same time
+      const text = Object.fromEntries(first.lines.map(l => [l.id, FR.filter(([find]) => find.test(l.text)).map(x => x[1]).join(" ") || "Oui."]));
       const french = await page.evaluate(async ({ id, text }) => {
         const d = window.api.dub; await d.patch(id, { target: "fr" });
         for (const [line, translation] of Object.entries(text)) await d.line(id, line, { translation });
@@ -202,7 +204,7 @@ try {
       }, { id: first.id, text });
       assert.deepEqual(french.made, { made: first.lines.length, failed: 0 }); assert.equal(french.subs.length, 4, JSON.stringify(french));
       const second = await hear(french.file), all = second.lines.map(l => l.text).join(" ").toLowerCase(), found = ["pluie", "toit", "nouvelle", "bambou", "rivière", "attention"].filter(w => all.includes(w));
-      assert.equal(second.language, "fr", all); assert.ok(found.length >= 4, `French words: ${found.join(", ")} in: ${all}`); assert.ok(!/bamboo|river\b|stopped|morning|careful/.test(all), `an old voice is still there: ${all}`);
+      assert.equal(second.language, "fr", all); assert.ok(found.length >= 4, `French words: ${found.join(", ")} in: ${all}, made from ${JSON.stringify(text)}`); assert.ok(!/bamboo|river\b|stopped|morning|careful/.test(all), `an old voice is still there: ${all}`);
     });
   }
   assert.deepEqual(errors, []);

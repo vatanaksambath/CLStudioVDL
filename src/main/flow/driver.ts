@@ -90,8 +90,9 @@ export class FlowDriver {
     await this.clickAt(r);
   }
 
-  private async key(key: string, code: string, keyCode: number, modifiers = 0): Promise<void> {
-    await this.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code, windowsVirtualKeyCode: keyCode, modifiers });
+  /** `command` = what the key does in a text field. A Mac needs it: there ⌘A works through the menu of the app and not through the key alone. */
+  private async key(key: string, code: string, keyCode: number, modifiers = 0, command = ""): Promise<void> {
+    await this.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code, windowsVirtualKeyCode: keyCode, modifiers, ...(command ? { commands: [command] } : {}) });
     await this.cdp("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: keyCode, modifiers });
   }
 
@@ -102,12 +103,12 @@ export class FlowDriver {
     await this.clickAt(pr);
     await this.js(call("focusPrompt", this.sel.promptInput));
     const mod = process.platform === "darwin" ? 4 : 2; // Cmd / Ctrl
-    await this.key("a", "KeyA", 65, mod);
+    await this.key("a", "KeyA", 65, mod, "selectAll");
     await this.key("Backspace", "Backspace", 8);
     await this.cdp("Input.insertText", { text });
     await sleep(300);
-    const val = await this.js<string>(call("promptValue", this.sel.promptInput));
-    if (val.replace(/\s+/g, " ").trim().slice(0, 40) !== text.replace(/\s+/g, " ").trim().slice(0, 40))
+    const plain = (s: string) => s.replace(/\s+/g, " ").trim(), val = plain(await this.js<string>(call("promptValue", this.sel.promptInput))), want = plain(text);
+    if (val.slice(0, 40) !== want.slice(0, 40) || val.length > want.length + 20)          // much longer = the old prompt is still there
       throw new Error("The prompt was not typed correctly into Flow.");
   }
 

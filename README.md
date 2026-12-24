@@ -1,6 +1,6 @@
 # CLStudioVDL
 
-> **Download:** get the newest portable Windows app (no install) on the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases).
+> **Download:** get the newest app for Windows (no install) or Mac (Apple M chips and Intel) on the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases).
 > **How to use it:** read the [User guide](docs/USER_GUIDE.md). **What changed:** see the [changelog](CHANGELOG.md).
 
 Desktop app (Electron) that turns one idea into a batch of videos in **Google Flow**, using the user's **own** Google AI Pro/Ultra account:
@@ -28,13 +28,14 @@ npm test             # all unit + render tests (npm test -- editor  runs only ma
 npm run test:e2e     # real app vs. test/fixtures/fake-flow.html (needs ffmpeg; xvfb on Linux)
 npm run test:ui      # drives every screen of the real app with Playwright, saves docs/screenshots (npm run test:ui -- studio  runs only the Repurpose parts, -- dub  only Dubbing)
 npm run dist:win     # portable .exe + .zip for Windows in release/ (also works on Linux: it gets the Windows ffmpeg and speech engine by itself)
+npm run dist:mac     # one .dmg for Apple M chips and Intel in release/ (only on a Mac)
 node test/packaged.mjs   # the built app: starts, makes videos, and dubs one with the real speech models (gets 415 MB; SPEECH=0 leaves this out; on Linux with xvfb-run -a)
 npm run guide:pdf    # release/CLStudioVDL-User-Guide.pdf from docs/USER_GUIDE.md
 ```
 
 ## Release (every update)
 1. Bump `version` in `package.json` and add a `## vX.Y.Z (date)` section to [`CHANGELOG.md`](CHANGELOG.md) (what's new, in simple words).
-2. Push `main`. The **release** workflow sees a version without a release, tests the app, builds the portable `.exe`, the `.zip` and the user guide PDF on Windows, and publishes the GitHub Release with the changelog section as the notes. (A pushed tag `vX.Y.Z` or "Run workflow" in the Actions tab does the same.)
+2. Push `main`. The **release** workflow sees a version without a release, tests the app, builds the portable `.exe`, the `.zip` and the user guide PDF on Windows and the `.dmg` on a Mac, tries the finished apps on Windows and on both kinds of Mac, and publishes the GitHub Release with the changelog section as the notes. (A pushed tag `vX.Y.Z` or "Run workflow" in the Actions tab does the same.)
 
 The app checks the newest release on start and tells users when an update is ready. Pull requests (and "Run workflow" on **build**) make test copies for Windows and macOS in the run's Artifacts.
 
@@ -177,7 +178,7 @@ A JSON feed is a list (or `{ "videos": [ … ] }`) with `media_url` (or `file`, 
 ### What it needs
 | Dependency | Why | License |
 |---|---|---|
-| FFmpeg (`ffmpeg-static`, already used by the app) | cutting, reframing, sound, captions | GPL (separate program) |
+| FFmpeg (`ffmpeg-static`, already used by the app; in the Mac app the [build of the Jellyfin project](https://github.com/jellyfin/jellyfin-ffmpeg/releases/tag/v7.1.4-3)) | cutting, reframing, sound, captions | GPL (separate program) |
 | `yazl` (new, bundled) | writes the ZIP | MIT |
 | pico face finder (new, `assets/vision/facefinder`, 235 KB) | finds faces offline, no Python or GPU | MIT |
 | Kantumruy Pro (new, `assets/fonts`) | Khmer captions | OFL |
