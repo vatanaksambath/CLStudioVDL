@@ -1,0 +1,127 @@
+// Gemini: the app must ask the address and the models that Google really serves. A small local server plays Google (same addresses, same answer shapes).
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { z } from "zod";
+import { makeAiJson } from "../src/main/grow/ai";
+import { generateImage, pickImageModel } from "../src/main/music/images";
+import { OmniProvider, estimateCost, omniSeconds } from "../src/main/music/videoProviders";
+import { geminiSpeaker, pickVoiceModel, wav } from "../src/main/studio/tts";
+import { DEFAULT_GEN, IMAGE_MODELS, NANO_BANANA_PRO, OMNI, currentModels } from "../src/shared/music";
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gemini Zara's វីដេអូ-"));
+const MODELS = ["gemini-flash-latest", "gemini-3.8-flash", "gemini-2.5-flash-image", "gemini-3.1-flash-image", "gemini-3.1-flash-lite-image", "gemini-3-pro-image", "gemini-nano-banana-2.1", "gemini-nano-banana-3", "gemini-3.8-flash-tts", "gemini-omni-1.2-flash"];
+const seen: { method: string; path: string; body: any }[] = [];
+let answer: (path: string, body: any) => { status?: number; json?: unknown; bytes?: Buffer };
+const server = http.createServer((req, res) => {
+  const chunks: Buffer[] = [];
+  req.on("data", d => chunks.push(d)).on("end", () => {
+    const p = new URL(req.url!, "http://x").pathname, text = Buffer.concat(chunks).toString(), body = text ? JSON.parse(text) : undefined;
+    seen.push({ method: req.method!, path: p, body });
+    const a = !p.startsWith("/v1beta/") ? { status: 404, json: { error: { code: 404, message: `models are not found for API version ${p.split("/")[1]}`, status: "NOT_FOUND" } } }
+      : p === "/v1beta/models" ? { json: { models: MODELS.map(n => ({ name: `models/${n}` })) } } : answer(p, body);
+    res.writeHead(a.status ?? 200, { "Content-Type": a.bytes ? "video/mp4" : "application/json" });
+    res.end(a.bytes ?? JSON.stringify(a.json));
+  });
+});
+before(async () => { await new Promise<void>(r => server.listen(0, "127.0.0.1", r)); process.env.GOOGLE_GEMINI_BASE_URL = `http://127.0.0.1:${(server.address() as { port: number }).port}`; });
+after(() => { delete process.env.GOOGLE_GEMINI_BASE_URL; server.closeAllConnections(); server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+const png = path.join(tmp, "scene 1.png");
+fs.writeFileSync(png, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
+
+test("only one place makes the Gemini client", () => {
+  const files = (fs.readdirSync("src", { recursive: true }) as string[]).filter(f => f.endsWith(".ts") && /new GoogleGenAI\(/.test(fs.readFileSync(path.join("src", f), "utf8")));
+  assert.deepEqual(files.map(f => f.replace(/\\/g, "/")), ["main/gemini.ts"]);
+});
+
+test("texts: the standard model is asked on v1beta, the only place that has it", async () => {
+  seen.length = 0;
+  answer = () => ({ json: { candidates: [{ content: { role: "model", parts: [{ text: '{"words":["bamboo"]}' }] }, finishReason: "STOP" }] } });
+  const ai = makeAiJson({ provider: "gemini", geminiModel: "gemini-flash-latest", claudeModel: "x" }, { geminiKey: "k" });
+  const r = await ai(z.object({ words: z.array(z.string()) }), "You choose words", "bamboo house");
+  assert.deepEqual(r.words, ["bamboo"]);
+  assert.deepEqual(seen.map(x => x.path), ["/v1beta/models/gemini-flash-latest:generateContent"]);
+});
+
+test("pictures: Nano Banana Pro under its current name; auto takes the newest fast model", async () => {
+  seen.length = 0;
+  answer = () => ({ json: { candidates: [{ content: { role: "model", parts: [{ inlineData: { mimeType: "image/png", data: fs.readFileSync(png).toString("base64") } }] }, finishReason: "STOP" }] } });
+  const out = path.join(tmp, "out.png");
+  await generateImage({ apiKey: "k", model: DEFAULT_GEN.imageModel, prompt: "a bamboo house", refs: [png], aspect: "9:16", out });
+  assert.ok(fs.statSync(out).size > 50);
+  assert.deepEqual(seen.map(x => x.path), ["/v1beta/models/gemini-3-pro-image:generateContent"]);
+  assert.equal(seen[0].body.generationConfig.imageConfig.aspectRatio, "9:16");
+  assert.equal(pickImageModel(MODELS), "gemini-nano-banana-2.1");
+  assert.equal(pickImageModel(MODELS.filter(n => !/banana-2/.test(n))), "gemini-3.1-flash-image");
+  assert.equal(pickImageModel(["gemini-3-pro-image", "gemini-nano-banana-3"]), "gemini-nano-banana-3");
+  assert.equal(pickImageModel(["gemini-flash-latest"]), null);
+  for (const [name] of IMAGE_MODELS) assert.ok(name === "auto" || MODELS.includes(name), name);
+});
+
+test("videos: Gemini Omni gets the picture as the first frame; the finished video is saved", async () => {
+  seen.length = 0;
+  const film = Buffer.from("a small film"); let asked = 0, tries = 0;
+  answer = (p) => p === "/v1beta/interactions" ? { json: { id: "it1", status: "in_progress", steps: [] } }
+    : p === "/v1beta/interactions/it1" ? { json: ++asked < 2 ? { id: "it1", status: "in_progress", steps: [] } : { id: "it1", status: "completed", steps: [{ type: "model_output", content: [{ type: "video", mime_type: "video/mp4", uri: "https://generativelanguage.googleapis.com/v1beta/files/abc123:download?alt=media" }] }] } }
+    : ++tries < 2 ? { status: 503, json: { error: { code: 503, message: "try again" } } } : { bytes: film };
+  const out = path.join(tmp, "clips", "scene 1.mp4");
+  await new OmniProvider({ apiKey: "k", model: OMNI, waitMs: 5 }).animate({ image: png, prompt: "She lifts the bamboo pole", seconds: 8, aspect: "9:16", out });
+  assert.deepEqual(fs.readFileSync(out), film);
+  const b = seen[0].body;
+  assert.equal(b.model, "gemini-omni-1.2-flash");
+  assert.deepEqual(b.input.map((x: { type: string }) => x.type), ["image", "text"]);
+  assert.equal(b.input[0].mime_type, "image/png");
+  assert.match(b.input[1].text, /She lifts the bamboo pole/);
+  assert.deepEqual(b.response_format, { type: "video", aspect_ratio: "9:16", duration: "8s", delivery: "uri" });
+  assert.deepEqual(b.generation_config, { video_config: { task: "image_to_video" } });
+  assert.equal(seen.filter(x => x.method === "POST").length, 1);
+});
+
+test("videos: a paid request is never sent twice, and problems are said in plain words", async () => {
+  const run = (o: { model?: string; signal?: AbortSignal } = {}) => new OmniProvider({ apiKey: "k", model: o.model ?? OMNI, waitMs: 5 }).animate({ image: png, prompt: "x", seconds: 8, aspect: "16:9", out: path.join(tmp, "no.mp4"), signal: o.signal });
+  const fail = (status: number, message: string) => { seen.length = 0; answer = () => ({ status, json: { error: { code: status, message } } }); };
+  fail(500, "internal"); await assert.rejects(run(), /Gemini Omni: .*internal/); assert.equal(seen.length, 1);
+  fail(429, "quota"); await assert.rejects(run(), /limit of your Gemini key/); assert.equal(seen.length, 1);
+  fail(403, "billing"); await assert.rejects(run(), /key with billing/);
+  fail(404, "no model"); await assert.rejects(run({ model: "gemini-omni-9" }), /does not know the video model "gemini-omni-9"/);
+  answer = () => ({ json: { id: "it2", status: "failed", errors: [{ message: "The picture shows a child." }], steps: [] } });
+  await assert.rejects(run(), /made no video: The picture shows a child/);
+  answer = () => ({ json: { id: "it3", status: "in_progress", steps: [] } });
+  const stop = new AbortController(); setTimeout(() => stop.abort(), 60);
+  await assert.rejects(run({ signal: stop.signal }), /cancelled/);
+  await assert.rejects(new OmniProvider({ apiKey: "", model: OMNI }).animate({ image: png, prompt: "x", seconds: 8, aspect: "9:16", out: "x" }), /Add your Gemini API key/);
+  assert.ok(!fs.existsSync(path.join(tmp, "no.mp4")));
+});
+
+test("voices: new models get the words and the way to say them apart, older ones together", async () => {
+  const pcm = Buffer.alloc(4800, 7), out = path.join(tmp, "voice", "v1.wav"), sound = (mime_type: string, data: Buffer, more = {}) => ({ json: { id: "v", status: "completed", steps: [{ type: "model_output", content: [{ type: "audio", mime_type, data: data.toString("base64"), ...more }] }] } });
+  assert.equal(pickVoiceModel([...MODELS, "gemini-3.8-flash-lite-tts", "gemini-2.5-pro-preview-tts"]), "gemini-3.8-flash-tts");
+  seen.length = 0; answer = () => sound("audio/wav", wav(pcm, 24000));
+  const auto = geminiSpeaker("key-1", "auto", "a warm voice");
+  await auto("Bamboo is strong.", "Kore", out);
+  assert.deepEqual(seen.map(x => x.path), ["/v1beta/models", "/v1beta/interactions"]);
+  assert.deepEqual(seen[1].body, { model: "gemini-3.8-flash-tts", input: [{ type: "text", text: "Bamboo is strong.", annotations: [{ type: "speech_metadata", style: "a warm voice" }] }], response_format: { type: "audio" }, generation_config: { speech_config: [{ voice: "Kore" }] } });
+  assert.deepEqual(fs.readFileSync(out), wav(pcm, 24000), "a finished sound file is kept as it is");
+  await auto("Again.", "Puck", out); assert.equal(seen.filter(x => x.path === "/v1beta/models").length, 1, "the list is read once per key");
+  answer = () => sound("audio/l16", pcm, { sample_rate: 16000 });
+  await geminiSpeaker("key-1", "gemini-2.5-flash-preview-tts", "a warm voice")("Hello.", "Kore", out);
+  assert.equal(seen.at(-1)!.body.input, "Say in a warm voice: Hello.");
+  assert.deepEqual(fs.readFileSync(out), wav(pcm, 16000), "raw sound becomes a sound file with the right speed");
+  answer = () => ({ status: 429, json: { error: { code: 429, message: "quota" } } });
+  await assert.rejects(geminiSpeaker("key-1", "gemini-3.8-flash-tts", "x")("Hi.", "Kore", out, AbortSignal.timeout(4000)), /voice limit|Stopped/);
+  answer = () => sound("audio/wav", Buffer.alloc(0));
+  await assert.rejects(geminiSpeaker("key-1", "gemini-3.8-flash-tts", "x")("Hi.", "Kore", out), /no sound/);
+});
+
+test("settings from older versions get the models that took the place of the closed ones", () => {
+  const m = (imageModel: string, veoModel: string) => currentModels({ imageModel, veoModel });
+  assert.deepEqual(m("gemini-3-pro-image-preview", "veo-3.1-fast-generate-preview"), { imageModel: NANO_BANANA_PRO, veoModel: OMNI });
+  assert.deepEqual(m("gemini-3.1-flash-image-preview", ""), { imageModel: "gemini-3.1-flash-image", veoModel: OMNI });
+  assert.deepEqual(m("auto", " gemini-omni-1.1-flash "), { imageModel: "auto", veoModel: "gemini-omni-1.1-flash" });
+  assert.deepEqual(m("gemini-nano-banana-3", OMNI), { imageModel: "gemini-nano-banana-3", veoModel: OMNI });
+  assert.deepEqual([omniSeconds(1), omniSeconds(8), omniSeconds(40)], [3, 8, 15]);
+  assert.match(estimateCost("veo", 4, 8, "std"), /4 Gemini Omni clips × 8 s = 32 s/);
+});

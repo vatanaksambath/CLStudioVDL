@@ -3,6 +3,27 @@
 Every version is published on the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases) with a portable Windows app (no install needed).
 Read the [User guide](docs/USER_GUIDE.md) to get started.
 
+## v1.0.2 (2026-12-24)
+
+### Fixed: Gemini works again
+Google changed its Gemini service this year. With a Gemini key, version 1.0.1 could answer with "model not found". This version fixes it. If you use a Gemini key, please update.
+- **Songs, stories, ideas, titles and lyric timing** with the standard Gemini model work again.
+- **Pictures**: Nano Banana Pro has a new name at Google. The app uses the new name now and changes your saved setting by itself.
+- **Paid videos with a Gemini key**: Google closed Veo there and replaced it with **Gemini Omni** (3 to 15 seconds, sound included). Choose it in Settings → Music video → *Animate with* → *Gemini Omni*. A paid video is asked for only once, never twice by itself.
+- Google Flow (Veo) with your Google AI Pro/Ultra account is not changed. It stays the standard way to make the videos.
+
+### New picture models to choose from
+- Nano Banana 3 (the newest), Nano Banana 2.1 (fast) and Nano Banana 2 Lite (lowest cost), in Settings → Music video → *Picture model*.
+
+### Better test button
+- Settings → Connections → Gemini → **Test** now shows if your key has the text model, the picture model and the video model you chose.
+
+### Download
+- `CLStudioVDL-1.0.2-portable.exe`: one file, no install. Double-click to start.
+- `CLStudioVDL-1.0.2-win-x64.zip`: unzip anywhere, then open `CLStudioVDL.exe` (starts faster than the one-file version).
+- Windows 10 or 11, 64-bit. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app is not code-signed yet).
+- Updating from an older version: use the new file instead of the old one. Your settings, keys and projects stay.
+
 ## v1.0.1 (2026-12-23)
 
 ### Fixed

@@ -3,7 +3,7 @@
 import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { GoogleGenAI } from "@google/genai";
+import { gemini } from "../gemini";
 import type { StoryRequest } from "../../shared/types";
 import { templateById } from "./templates";
 
@@ -70,7 +70,7 @@ export function buildUserPrompt(req: StoryRequest, clipSeconds: number): string 
 export interface StoryKeys { geminiKey?: string; claudeKey?: string }
 
 export async function generateWithGemini(req: StoryRequest, clipSeconds: number, apiKey: string, model: string): Promise<StoryPlan> {
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = gemini(apiKey);
   const res = await ai.models.generateContent({
     model,
     contents: buildUserPrompt(req, clipSeconds),

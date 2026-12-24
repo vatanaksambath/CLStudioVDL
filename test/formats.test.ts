@@ -28,7 +28,7 @@ function service() {
 
 test("defaults: Flow video, Nano Banana Pro pictures, portrait + landscape, 8 s clips", () => {
   assert.equal(DEFAULT_GEN.videoProvider, "flow");
-  assert.equal(DEFAULT_GEN.imageModel, "gemini-3-pro-image-preview");
+  assert.equal(DEFAULT_GEN.imageModel, "gemini-3-pro-image");
   assert.deepEqual(DEFAULT_GEN.formats, ["9:16", "16:9"]);
   assert.equal(DEFAULT_GEN.clipSeconds, 8);
   assert.equal(heightFor("16:9", { aspect: "9:16", height: 1920 }), 1080);

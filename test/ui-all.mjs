@@ -523,7 +523,7 @@ await step("10 Settings: Connections with Test buttons", async () => {
   await win.click('.conn[data-conn="trends"] button[data-test]');
   await win.waitForFunction(() => /3 trending searches in US/.test(document.querySelector('.conn[data-conn="trends"] .cst')?.textContent ?? ""));
   const defaults = await win.evaluate(() => ({ prov: document.querySelector("#mvProv").value, img: document.querySelector("#mvImgModel").value, f: document.querySelector("#mvFormats").value }));
-  if (defaults.prov !== "kenburns" || defaults.img !== "gemini-3-pro-image-preview" || defaults.f !== "9:16,16:9") throw new Error("defaults: " + JSON.stringify(defaults));
+  if (defaults.prov !== "kenburns" || defaults.img !== "gemini-3-pro-image" || defaults.f !== "9:16,16:9") throw new Error("defaults: " + JSON.stringify(defaults));
   await win.waitForTimeout(300);
   await shot("10-settings");
 });

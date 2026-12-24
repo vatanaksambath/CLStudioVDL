@@ -18,6 +18,8 @@ function speech(text) {
   return Buffer.concat(all);
 }
 
+const wavFile = pcm => { const h = Buffer.alloc(44); h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVEfmt ", 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(24000, 24); h.writeUInt32LE(48000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(pcm.length, 40); return Buffer.concat([h, pcm]); };
+
 export async function fakeGemini() {
   const state = { chinese: false, calls: [], down: false };
   let base = "";
@@ -31,12 +33,17 @@ export async function fakeGemini() {
       if (u.pathname === "/upload/v1beta/files") return json({}, 200, { "x-goog-upload-url": `${base}/put`, "x-goog-upload-status": "active" });
       if (u.pathname === "/put") return json({ file }, 200, { "x-goog-upload-status": "final" });
       if (u.pathname === "/v1beta/files/a1") return json(file);
-      if (u.pathname === "/v1beta/models") return json({ models: ["gemini-3.1-flash-preview", "gemini-3.1-flash-tts-preview", "gemini-2.5-pro-preview-tts"].map(n => ({ name: `models/${n}`, displayName: n })) });
+      if (u.pathname === "/v1beta/models") return json({ models: ["gemini-flash-latest", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-pro-preview-tts"].map(n => ({ name: `models/${n}`, displayName: n })) });
+      if (u.pathname === "/v1beta/interactions" && req.method === "POST") {          // voices: the new models speak every word of the text, the note beside it says how
+        const b = JSON.parse(Buffer.concat(chunks).toString()), line = typeof b.input === "string" ? b.input : b.input.map(x => x.text).join(" "), style = Array.isArray(b.input) ? b.input[0].annotations?.[0]?.style : undefined;
+        if (!/tts/.test(b.model) || b.response_format?.type !== "audio" || !b.generation_config?.speech_config?.[0]?.voice) return json({ error: { code: 400, message: "not a voice request" } }, 400);
+        state.calls.push({ model: b.model, sys: "voice", user: line, style, voice: b.generation_config.speech_config[0].voice });
+        return json({ id: `v${state.calls.length}`, status: "completed", model: b.model, steps: [{ type: "model_output", content: [{ type: "audio", mime_type: "audio/wav", data: wavFile(speech(line)).toString("base64") }] }] });
+      }
       if (!/:generateContent$/.test(u.pathname)) return json({ error: { code: 404, message: `not faked: ${u.pathname}` } }, 404);
       const b = JSON.parse(Buffer.concat(chunks).toString()), sys = JSON.stringify(b.systemInstruction ?? ""), parts = b.contents.flatMap(c => c.parts), user = parts.map(p => p.text ?? "").join("\n");
       state.calls.push({ model: u.pathname, sys, user });
       const say = p => json({ candidates: [{ content: { role: "model", parts: [p] }, finishReason: "STOP" }] }), text = o => say({ text: JSON.stringify(o) });
-      if (b.generationConfig?.responseModalities?.includes("AUDIO")) return say({ inlineData: { mimeType: "audio/L16;codec=pcm;rate=24000", data: speech(user.replace(/^Say in [^:]*: /, "")).toString("base64") } });
       if (parts.some(p => p.fileData)) {
         const sec = Number(/this (\d+)-second/.exec(user)[1]), lines = state.chinese ? ZH : EN;
         return text({ segments: Array.from({ length: Math.floor(sec / 3.4) }, (_, i) => ({ start: i * 3.4 + 0.2, end: i * 3.4 + 3, text: lines[i % lines.length] })) });

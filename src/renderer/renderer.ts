@@ -181,7 +181,7 @@ async function saveSettings(quiet = false) {
     outputDir: val("outDir"), clipSeconds: num("clipS"), licenseKey: val("lic"),
     queue: { concurrency: num("conc"), maxAttempts: num("att"), delayMinMs: num("dMin") * 1000, delayMaxMs: Math.max(num("dMin"), num("dMax")) * 1000 },
     ai: { provider: val("aiProv") as Settings["ai"]["provider"], geminiModel: val("aiGModel"), claudeModel: val("aiCModel"), hasGeminiKey: false, hasClaudeKey: false },
-    music: { imageModel: val("mvImgModel") || "gemini-3-pro-image-preview", formats: val("mvFormats").split(",") as Settings["music"]["formats"],
+    music: { imageModel: val("mvImgModel") || "gemini-3-pro-image", formats: val("mvFormats").split(",") as Settings["music"]["formats"],
       lipSyncProvider: val("mvLipProv") as Settings["music"]["lipSyncProvider"], falModel: val("mvFal").trim() || "fal-ai/sync-lipsync/v2", hasFalKey: false, videoProvider: val("mvProv") as Settings["music"]["videoProvider"], clipSeconds: num("mvClip"),
       maxScenes: num("mvMax"), concurrency: num("mvConc"), klingModel: val("mvKModel"), klingMode: val("mvKMode") as "std" | "pro",
       klingBaseUrl: val("mvKUrl"), veoModel: val("mvVeo"), lipSync: ($<HTMLInputElement>("mvLip")).checked, hasKlingKeys: false },

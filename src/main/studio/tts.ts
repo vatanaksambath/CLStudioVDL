@@ -1,8 +1,8 @@
 // The voice of a clip: Gemini text-to-speech with the user's own key, or the user's own recording. Makes it fit the clip and times the captions to it.
 import fs from "node:fs";
 import path from "node:path";
-import { GoogleGenAI, Modality } from "@google/genai";
 import type { TimedText } from "../../shared/studio";
+import { gemini } from "../gemini";
 import { ffmpeg, mediaDuration } from "../music/ffmpeg";
 import { detectSilence } from "../editor/media";
 import type { Span } from "./analyze";
@@ -18,8 +18,10 @@ export function pickVoiceModel(names: string[]): string | null {
   const v = (n: string) => Number(/gemini-(\d+(?:\.\d+)?)/.exec(n)?.[1] ?? 0), rank = (n: string) => (/flash/.test(n) && !/lite/.test(n) ? 0 : /lite/.test(n) ? 1 : 2);
   return names.map(n => n.replace(/^models\//, "")).filter(n => /tts/i.test(n)).sort((a, b) => v(b) - v(a) || rank(a) - rank(b) || a.length - b.length || b.localeCompare(a))[0] ?? null;
 }
+/** Since 3.8 the voice models speak every word of the text, so how to say it goes beside the text; the older ones want it in front of the text. */
+const speaksEveryWord = (model: string) => { const v = Number(/gemini-(\d+(?:\.\d+)?)/.exec(model)?.[1] ?? 99); return v >= 3.8; };
 function plainError(e: unknown): StudioError {
-  const m = String((e as Error).message ?? e), s = Number((e as { status?: number }).status ?? /"code":\s*(\d+)/.exec(m)?.[1] ?? 0);
+  const m = String((e as Error).message ?? e), s = Number((e as { status?: number }).status ?? (e as { statusCode?: number }).statusCode ?? /"code":\s*(\d+)/.exec(m)?.[1] ?? 0);
   if (s === 429) return new StudioError("rate_limited", "The voice limit of your Gemini key is used up for now.", { hint: "Wait a while and press Retry, or record your own voice.", retryable: true });
   if (s === 401 || s === 403 || /API key/i.test(m)) return new StudioError("auth", "Gemini did not accept the key for voices.", { hint: "Check the Gemini key in Settings → Connections, or record your own voice.", retryable: true });
   if (s >= 500) return new StudioError("server", "Gemini's voice service has a problem right now.", { hint: "Press Retry later, or record your own voice.", retryable: true });
@@ -34,9 +36,9 @@ export function wav(pcm: Buffer, rate: number, channels = 1): Buffer {
   return Buffer.concat([h, pcm]);
 }
 
-export function geminiSpeaker(apiKey: string, model: string, style: string, baseUrl?: string): Speaker {
+export function geminiSpeaker(apiKey: string, model: string, style: string): Speaker {
   return async (text, voice, out, signal) => {
-    const g = new GoogleGenAI({ apiKey, ...(baseUrl ? { httpOptions: { baseUrl } } : {}) });
+    const g = gemini(apiKey);
     try {
       let name = model && model !== "auto" ? model : known.get(apiKey);
       if (!name) {
@@ -46,13 +48,14 @@ export function geminiSpeaker(apiKey: string, model: string, style: string, base
         if (!name) throw new StudioError("not_supported", "Your Gemini key has no voice model.", { hint: "Record your own voice, or write the name of a voice model in Repurpose → Sources.", retryable: false });
         known.set(apiKey, name);
       }
-      const r = await g.models.generateContent({
-        model: name, contents: [{ role: "user", parts: [{ text: `Say in ${style}: ${text}` }] }],
-        config: { responseModalities: [Modality.AUDIO], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }, abortSignal: signal },
-      });
-      const part = r.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data)?.inlineData;
+      const r = await g.interactions.create({
+        model: name,
+        input: speaksEveryWord(name) ? [{ type: "text", text, annotations: [{ type: "speech_metadata", style }] }] : `Say in ${style}: ${text}`,
+        response_format: { type: "audio" }, generation_config: { speech_config: [{ voice }] },
+      }, { signal });
+      const part = r.output_audio;
       if (!part?.data) throw new StudioError("bad_response", "Gemini sent no sound for this text.", { hint: "Press Retry, or record your own voice.", retryable: true });
-      const data = Buffer.from(part.data, "base64"), rate = Number(/rate=(\d+)/.exec(part.mimeType ?? "")?.[1] ?? 24000);
+      const data = Buffer.from(part.data, "base64"), rate = part.sample_rate ?? Number(/rate=(\d+)/.exec(part.mime_type ?? "")?.[1] ?? 24000);
       fs.mkdirSync(path.dirname(out), { recursive: true });
       fs.writeFileSync(out, data.subarray(0, 4).toString("latin1") === "RIFF" ? data : wav(data, rate));
     } catch (e) {

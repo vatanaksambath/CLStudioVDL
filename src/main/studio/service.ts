@@ -48,7 +48,7 @@ export interface StudioDeps {
   log(msg: string, level?: "info" | "warn" | "error"): void;
   emit(channel: string, data: unknown): void;
   // replaced in tests (and by the UI test's local fake services)
-  fetchImpl?: typeof fetch; bases?: Partial<typeof BASES>; adapters?: SourceAdapter[]; aiJson?: AiJson; listener?: Listener; speaker?: Speaker; geminiBase?: string; wait?: typeof sleep;
+  fetchImpl?: typeof fetch; bases?: Partial<typeof BASES>; adapters?: SourceAdapter[]; aiJson?: AiJson; listener?: Listener; speaker?: Speaker; wait?: typeof sleep;
 }
 
 export interface SourceStatus { id: string; name: string; kind: SourceAdapter["kind"]; platforms: SourcePlatform[]; missing: string | null }
@@ -106,7 +106,7 @@ export class StudioService {
   private speaker(): Speaker | undefined {
     if (this.d.speaker) return this.d.speaker;
     const key = this.d.keys().geminiKey;
-    return key ? geminiSpeaker(key, this.d.settings().studio.ttsModel, "a warm, lively storyteller voice", this.d.geminiBase) : undefined;
+    return key ? geminiSpeaker(key, this.d.settings().studio.ttsModel, "a warm, lively storyteller voice") : undefined;
   }
 
   // ------------------------------------------------------------ overview

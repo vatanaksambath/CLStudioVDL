@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { app, safeStorage } from "electron";
 import type { SecretName, Settings } from "../shared/types";
-import { DEFAULT_GEN, DEFAULT_RENDER } from "../shared/music";
+import { DEFAULT_GEN, DEFAULT_RENDER, currentModels } from "../shared/music";
 import { DEFAULT_GROW } from "../shared/grow";
 import { market } from "../shared/markets";
 import { DEFAULT_STUDIO, SOURCE_PLATFORMS, type StudioSettings } from "../shared/studio";
@@ -46,7 +46,7 @@ function read(): Stored {
   try {
     const j = JSON.parse(fs.readFileSync(file(), "utf8")) as Partial<Stored>;
     cache = { ...d, ...j, queue: { ...d.queue, ...j.queue }, ai: { ...d.ai, ...j.ai },
-      music: { ...d.music, ...j.music }, musicRender: { ...d.musicRender, ...j.musicRender }, facebook: { ...d.facebook, ...j.facebook }, grow: { ...d.grow, ...j.grow },
+      music: currentModels({ ...d.music, ...j.music }), musicRender: { ...d.musicRender, ...j.musicRender }, facebook: { ...d.facebook, ...j.facebook }, grow: { ...d.grow, ...j.grow },
       studio: { ...d.studio, ...j.studio },
       secrets: { ...j.secrets } };
   } catch { cache = d; }
@@ -94,6 +94,7 @@ export function updateSettings(patch: Partial<Settings>): Settings {
     studio: cleanStudio({ ...s.studio, ...(patch.studio ? stripFlag(stripFlag(patch.studio, "hasTikhubKey"), "hasDtkKey") : {}) }),
     secrets: s.secrets,
   };
+  next.music = currentModels(next.music);
   next.music.concurrency = Math.min(4, Math.max(1, Math.round(next.music.concurrency)));
   next.music.maxScenes = Math.min(80, Math.max(1, Math.round(next.music.maxScenes)));
   next.music.formats = (next.music.formats ?? []).filter((a, i, all) => ["9:16", "16:9", "1:1"].includes(a) && all.indexOf(a) === i).slice(0, 2);

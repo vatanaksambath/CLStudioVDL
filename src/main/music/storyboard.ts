@@ -2,7 +2,7 @@
 import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { GoogleGenAI } from "@google/genai";
+import { gemini } from "../gemini";
 import type { AudioAnalysis, LyricLine, MusicRenderSettings, Scene, Shot, SongPlan, SongSection } from "../../shared/music";
 
 /** Section at time t: from the timed lyrics, else from loudness (loud = chorus-like). */
@@ -140,7 +140,7 @@ export async function writeScenePrompts(
     out = ScenePromptsSchema.parse(JSON.parse(text));
   } else {
     if (!keys.geminiKey) throw new Error("Add your Gemini API key in Settings.");
-    const g = new GoogleGenAI({ apiKey: keys.geminiKey });
+    const g = gemini(keys.geminiKey);
     const res = await g.models.generateContent({
       model: ai.geminiModel, contents: input,
       config: { systemInstruction: SCENE_SYSTEM, responseMimeType: "application/json", responseJsonSchema: z.toJSONSchema(ScenePromptsSchema), temperature: 0.9 },

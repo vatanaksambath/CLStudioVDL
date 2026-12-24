@@ -620,7 +620,7 @@
         <p class="muted small">Connect each service with your own account. Keys are encrypted on this computer and sent only to that service. Press <b>Test</b> to check one, then <b>Save</b> at the bottom.</p>
         <div class="conn" data-conn="flow"><div><b>Google Flow (Veo)</b><span class="muted small">Animates the pictures with your Google AI Pro/Ultra account. No key: sign in once in the Flow window.</span></div>
           <div class="cin"><button data-goflow>Open Flow account tab</button></div><span class="cst"></span><button data-test="flow">Test</button></div>
-        <div class="conn" data-conn="gemini"><div><b>Gemini API (Nano Banana Pro, Veo)</b><span class="muted small">Pictures with Nano Banana Pro, Veo clips (if chosen), lyric timing and captions. aistudio.google.com → Get API key.</span></div>
+        <div class="conn" data-conn="gemini"><div><b>Gemini API (texts, Nano Banana Pro)</b><span class="muted small">Songs, stories, ideas, lyric timing and captions, pictures with Nano Banana Pro, and videos with Gemini Omni (if chosen). aistudio.google.com → Get API key.</span></div>
           <div class="cin"><span id="gKeySt" class="muted small"></span><input id="gKey" type="password" placeholder="paste to set / replace" /></div><span class="cst"></span><button data-test="gemini">Test</button></div>
         <div class="conn" data-conn="claude"><div><b>Claude API</b><span class="muted small">Claude in the Video Editor, best stories and songs. platform.claude.com → API keys.</span></div>
           <div class="cin"><span id="cKeySt" class="muted small"></span><input id="cKey" type="password" placeholder="paste to set / replace" /></div><span class="cst"></span><button data-test="claude">Test</button></div>
@@ -657,15 +657,15 @@
       </div>
       <div class="grid2" style="margin-top:16px">
         <fieldset><legend>Music video: pictures and animation</legend>
-          <label>Picture model <input id="mvImgModel" list="imgModels" placeholder="gemini-3-pro-image-preview" />
-            <datalist id="imgModels"><option value="gemini-3-pro-image-preview">Nano Banana Pro (best)</option><option value="gemini-2.5-flash-image">Nano Banana (cheaper)</option><option value="auto">Newest (auto)</option></datalist></label>
+          <label>Picture model <input id="mvImgModel" list="imgModels" placeholder="gemini-3-pro-image" />
+            <datalist id="imgModels"><option value="gemini-3-pro-image">Nano Banana Pro</option><option value="gemini-nano-banana-3">Nano Banana 3 (newest)</option><option value="gemini-nano-banana-2.1">Nano Banana 2.1 (fast)</option><option value="gemini-3.1-flash-lite-image">Nano Banana 2 Lite (lowest cost)</option><option value="auto">Newest fast one (auto)</option></datalist></label>
           <label>Animate with <select id="mvProv">
             <option value="flow">Google Flow / Veo (your Google AI Pro/Ultra account)</option>
-            <option value="veo">Veo (Gemini API, billed per second)</option>
+            <option value="veo">Gemini Omni (Gemini API, paid)</option>
             <option value="kling">Kling (official API, your key)</option>
             <option value="kenburns">No AI video: slow zoom (free)</option></select></label>
           <label>Videos for new projects <select id="mvFormats"><option value="9:16,16:9">Portrait 9:16 + Landscape 16:9 (2 videos)</option><option value="9:16">Portrait 9:16 only (TikTok, Reels, Shorts)</option><option value="16:9">Landscape 16:9 only (YouTube)</option><option value="16:9,9:16">Landscape 16:9 + Portrait 9:16 (2 videos)</option><option value="1:1">Square 1:1 only</option></select></label>
-          <div class="row adv"><label>Clip length (s) <input id="mvClip" type="number" min="4" max="10" /></label>
+          <div class="row adv"><label>Clip length (s) <input id="mvClip" type="number" min="3" max="15" /></label>
             <label>Max scenes <input id="mvMax" type="number" min="1" max="80" /></label>
             <label>At the same time <input id="mvConc" type="number" min="1" max="4" /></label></div>
           <label class="chk"><input id="mvLip" type="checkbox" /> 🎤 Lip-sync: singing close-ups where the character sings with the song</label>
@@ -674,7 +674,7 @@
           <label class="adv">Kling model <input id="mvKModel" /></label>
           <div class="row adv"><label>Kling mode <select id="mvKMode"><option value="std">Standard</option><option value="pro">Pro</option></select></label>
             <label class="grow">Kling API address <input id="mvKUrl" /></label></div>
-          <label class="adv">Veo model <input id="mvVeo" /></label>
+          <label class="adv">Gemini Omni model <input id="mvVeo" /></label>
           <p class="muted small">Flow clips are 8 s. Only official APIs are used.</p>
         </fieldset>
         <fieldset><legend>Facebook Page</legend>
