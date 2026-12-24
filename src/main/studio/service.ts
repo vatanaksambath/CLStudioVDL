@@ -5,13 +5,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import {
-  SOURCE_PLATFORMS, cleanOptions, isChinese, platformName, presetSpec, rightsOk, type ClipPatch, type DiscoveryMode, type DiscoveryResult, type QueuePage, type QueueQuery, type RepurposeOptions, type RightsInput,
+  SOURCE_PLATFORMS, cleanOptions, postText, type ClipPatch, type ClipSource, type DiscoveryResult, type QueuePage, type QueueQuery, type RepurposeOptions, type RightsInput,
   type SourcePlatform, type SourceVideo, type StudioClip, type StudioJob, type StudioSettings, type TrendQuery, type Watch,
 } from "../../shared/studio";
 import type { CheckItem } from "../../shared/grow";
 import type { PostItem } from "../../shared/music";
 import type { SecretName, Settings } from "../../shared/types";
 import { hasAi, makeAiJson, type AiJson, type AiKeys } from "../grow/ai";
+import { ffmpeg, mediaDuration } from "../music/ffmpeg";
 import { transcribeWithGemini } from "../editor/captions";
 import { ADAPTERS, type AdapterContext, type SourceAdapter } from "./adapters/index";
 import { StudioApi, type ApiStatus } from "./api";
@@ -21,7 +22,7 @@ import { Discovery } from "./discover";
 import { StudioError, errorInfo, makeHttp, sleep } from "./http";
 import { JobManager } from "./jobs";
 import { Library } from "./library";
-import { postText, type Listener } from "./localize";
+import type { Listener } from "./localize";
 import { ClipMaker } from "./make";
 import { loadFaceFinder, type FaceFinder } from "./pico";
 import { Scheduler, WatchStore, type WatchInput } from "./schedule";
@@ -138,6 +139,8 @@ export class StudioService {
   async links(text: string): Promise<DiscoveryResult> { const r = await this.discovery.links(text); this.pictures(r.items); return r; }
   topics(p: SourcePlatform | "all", region: string) { return this.discovery.topics(p, region); }
   queue(q: QueueQuery): QueuePage { return this.library.query(q); }
+  /** These videos as they are now. Ids that are not in the list (any more) are left out. */
+  videos(ids: string[]): SourceVideo[] { return ids.filter(id => this.library.has(id)).map(id => this.library.get(id)); }
   saveWatch(w: WatchInput): Watch { return this.watches.upsert(w); }
   removeWatch(id: string): Watch[] { return this.watches.remove(id); }
   runWatch(id: string): Promise<DiscoveryResult> { return this.scheduler.runNow(this.watches.get(id)); }
@@ -180,15 +183,21 @@ export class StudioService {
   patchClip(clipId: string, p: ClipPatch): Promise<StudioClip> {
     return this.jobs.onClip(clipId, false, (x, clip) => this.maker.change(this.library.requireRights(x.item.source_id), this.optionsOf(x.job), clip, p, x.job));
   }
+  /** The source file and its facts, for trimming and moving the picture. */
+  clipSource(clipId: string): Promise<ClipSource> { const { job, item, clip } = this.jobs.findClip(clipId); return this.maker.sourceOf(this.library.get(item.source_id), this.optionsOf(job), clip); }
   renderClip(clipId: string): Promise<StudioClip> {
     return this.jobs.onClip(clipId, true, async (x, clip) => { await this.maker.render(this.library.requireRights(x.item.source_id), this.optionsOf(x.job), clip, x.item.clips.indexOf(clip), x.job, x.signal, pct => x.stage("rendering_clips", pct), x.item.notes); clip.status = "ready"; clip.progress_pct = 100; });
   }
-  /** Own voice recorded in the window (webm / wav) -> a file next to the clip. */
-  saveRecording(clipId: string, data: Uint8Array, ext: string): string {
-    const { job, clip } = this.jobs.findClip(clipId), f = path.join(this.maker.clipsDir(job), "data", `${clip.clip_id}-own-${Date.now()}.${/^(webm|wav|ogg|mp4|m4a)$/.test(ext) ? ext : "webm"}`);
-    if (data.byteLength < 1000) throw new StudioError("bad_request", "The recording is empty. Check the microphone.", { retryable: false });
+  /** Own voice recorded in the window -> a file next to the clip. The window's recorder writes no length into the file, so it is copied once with ffmpeg. */
+  async saveRecording(clipId: string, data: Uint8Array, ext: string): Promise<string> {
+    const { job, clip } = this.jobs.findClip(clipId), kind = /^(webm|wav|ogg|mp4|m4a)$/.test(ext) ? ext : "webm", f = path.join(this.maker.clipsDir(job), "data", `${clip.clip_id}-own-${Date.now()}.${kind}`), raw = `${f}.raw`;
+    const empty = new StudioError("bad_request", "The recording is empty. Check the microphone.", { retryable: false });
+    if (data.byteLength < 1000) throw empty;
     fs.mkdirSync(path.dirname(f), { recursive: true });
-    fs.writeFileSync(f, data);
+    fs.writeFileSync(raw, data);
+    try { await ffmpeg(["-i", raw, "-map", "0:a", "-c", "copy", f]); if ((await mediaDuration(f)) < 0.5) throw empty; }
+    catch (e) { fs.rmSync(f, { force: true }); throw e instanceof StudioError ? e : new StudioError("corrupt_file", "The recording cannot be read.", { retryable: false, hint: "Record it again, or choose a sound file." }); }
+    finally { fs.rmSync(raw, { force: true }); }
     return f;
   }
 
@@ -214,7 +223,7 @@ export class StudioService {
   /** Adds the clip to Review & Post (Facebook file first). It is posted only after the user approves it there. */
   toReview(clipId: string): PostItem {
     const { clip } = this.ready(clipId), o = clip.outputs.find(x => x.preset === "facebook_reels_9_16") ?? clip.outputs.find(x => x.preset === "all_9_16") ?? clip.outputs[0];
-    return this.d.queueFile(o.file, clip.hook_title || "Clip", postText({ caption: clip.caption_draft, attribution: clip.attribution, hashtags: clip.hashtags, ...clip.disclosure }), "9:16", clip.duration_sec, `studio:${clip.clip_id}`, "repurpose");
+    return this.d.queueFile(o.file, clip.hook_title || "Clip", postText(clip), "9:16", clip.duration_sec, `studio:${clip.clip_id}`, "repurpose");
   }
   async toEditor(clipId: string): Promise<string> {
     if (!this.d.editor) throw new StudioError("not_supported", "The Video Editor is not available.");
@@ -246,4 +255,3 @@ export class StudioService {
     return this.api.status();
   }
 }
-export { rightsOk, isChinese, platformName, presetSpec, type DiscoveryMode };

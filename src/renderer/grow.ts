@@ -7,16 +7,12 @@ import type { MusicProject } from "../shared/music";
 import { projectFormats } from "../shared/music";
 import { openMusic } from "./music";
 import { CPM_LABEL, clock, marketLanguages, marketsOf, zonedTime } from "../shared/markets";
-import { IMAGE_EXT, VIDEO_EXT, ask, dropFiles, emptyState, icon, showError, toast } from "./ui";
+import { IMAGE_EXT, VIDEO_EXT, ask, copyText as copy, dropFiles, emptyState, errMsg, esc, fileUrl as fileLink, fmtNum, icon, mmss, showError, toast } from "./ui";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const inp = (id: string) => $<HTMLInputElement>(id);
-const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-const errMsg = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
-const fileUrl = (p?: string) => (p ? "file:///" + encodeURI(p.replace(/\\/g, "/").replace(/^\//, "")).replace(/#/g, "%23") + `?v=${Date.now() % 1e7}` : "");
-const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-const fmtNum = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(Math.round(n)));
+const fileUrl = (p?: string) => fileLink(p, true);
 const mainTz = () => marketsOf(settings.grow.markets)[0]?.tz ?? "America/New_York";
 const mainCity = () => marketsOf(settings.grow.markets)[0]?.city ?? "New York";
 const dayIn = (t: string) => new Intl.DateTimeFormat("en-US", { timeZone: mainTz(), weekday: "short", month: "short", day: "numeric" }).format(new Date(t));
@@ -28,11 +24,6 @@ async function run<T>(label: string, fn: () => Promise<T>): Promise<T | undefine
 async function withBtn<T>(b: HTMLButtonElement, label: string, fn: () => Promise<T>) {
   const t = b.textContent; b.disabled = true; b.textContent = "⏳ " + (t ?? "").replace(/^\S+\s/, "");
   try { return await run(label, fn); } finally { b.disabled = false; b.textContent = t; }
-}
-async function copy(text: string, b?: HTMLElement) {
-  try { await navigator.clipboard.writeText(text); }
-  catch { const t = document.createElement("textarea"); t.value = text; document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); }
-  if (b) { const o = b.textContent; b.textContent = "✅"; setTimeout(() => (b.textContent = o), 1000); }
 }
 // copy buttons anywhere in the tab: data-copy = id of an input/textarea, or data-copytext = the text
 $("tab-grow").addEventListener("click", e => {

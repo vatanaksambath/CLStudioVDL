@@ -138,11 +138,3 @@ export async function partPictures(file: string, spans: Span[], work: string, ma
   }
   return out;
 }
-
-// ------------------------------------------------------------ post text
-export interface PostParts { caption: string; attribution: string; hashtags: string[]; ai_voice: boolean; ai_edited: boolean; paid_partnership: boolean }
-/** The whole text to paste into the post: caption, credit, honest notes about AI and ads, hashtags. */
-export function postText(p: PostParts): string {
-  const notes = [p.attribution && !p.caption.includes(p.attribution) ? `🎥 ${p.attribution}` : "", p.ai_voice && p.ai_edited ? "🤖 Made with AI: voice and pictures" : p.ai_voice ? "🤖 Voice made with AI" : p.ai_edited ? "🤖 Contains pictures made with AI" : "", p.paid_partnership ? "💼 Paid partnership" : ""].filter(Boolean);
-  return [p.caption.trim(), notes.join("\n"), p.hashtags.join(" ")].filter(Boolean).join("\n\n");
-}

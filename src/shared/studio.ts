@@ -258,8 +258,24 @@ export interface StudioClip {
   thumbnail_file: string | null;
   error: string | null;
 }
+/** The whole text to paste into the post: caption, credit, honest notes about AI and ads, hashtags. */
+export function postText(c: Pick<StudioClip, "caption_draft" | "attribution" | "hashtags" | "disclosure">): string {
+  const d = c.disclosure, credit = c.attribution.trim();
+  const notes = [credit && !c.caption_draft.includes(credit) ? `🎥 ${credit}` : "", d.ai_voice && d.ai_edited ? "🤖 Made with AI: voice and pictures" : d.ai_voice ? "🤖 Voice made with AI" : d.ai_edited ? "🤖 Contains pictures made with AI" : "", d.paid_partnership ? "💼 Paid partnership" : ""].filter(Boolean);
+  return [c.caption_draft.trim(), notes.join("\n"), c.hashtags.join(" ")].filter(Boolean).join("\n\n");
+}
 /** What the user may change on a finished clip before the export. Post text and ticks are saved at once; the rest needs a new render. */
 export type ClipPatch = Partial<Pick<StudioClip, "start_sec" | "end_sec" | "hook_title" | "caption_draft" | "hashtags" | "focus" | "captions" | "narration_text" | "narration_file" | "attribution" | "disclosure" | "reviewed">> & { layout?: ClipLayout | "auto" };
+
+/** What the window needs to trim and reframe a clip. */
+export interface ClipSource {
+  file: string;
+  duration: number; width: number; height: number; fps: number; sound: boolean;
+  picture: { x: number; y: number; w: number; h: number };     // the part without black bars
+  crop: number;                  // width of a 9:16 window as a part of the picture's width; 1 = nothing to move
+  max_sec: number;               // longest clip the chosen platforms take
+  voice_sec: number;             // time a voice-over has in this clip
+}
 
 // ------------------------------------------------------------ jobs
 export type StudioJobType = "download" | "batch_download" | "download_and_repurpose" | "batch_download_and_repurpose" | "repurpose";

@@ -7,9 +7,8 @@ const pkgVersion = JSON.parse(fs.readFileSync(new URL("../package.json", import.
 import os from "node:os";
 import path from "node:path";
 import http from "node:http";
-import { execFileSync, spawn } from "node:child_process";
-import { createRequire } from "node:module";
-const { _electron } = createRequire(import.meta.url)("playwright");
+import { execFileSync } from "node:child_process";
+import { launch } from "./ui-kit.mjs";
 
 const shots = path.resolve(process.argv[2] ?? "test-results/ui-all");
 fs.mkdirSync(shots, { recursive: true });
@@ -144,41 +143,8 @@ await new Promise(r => fake.listen(0, "127.0.0.1", r));
 const fakeUrl = `http://127.0.0.1:${fake.address().port}`;
 
 // ---------- launch ----------
-let xvfb = null;
-const env = { ...process.env, HOME: tmp, XDG_CONFIG_HOME: path.join(tmp, ".config"), ANTHROPIC_BASE_URL: fakeUrl, ANTHROPIC_API_KEY: "test-key",
-  YOUTUBE_API_KEY: "test-yt-key", FAS_YT_BASE: `${fakeUrl}/youtube/v3`, FAS_TRENDS_URL: `${fakeUrl}/trends/rss`, FAS_UPDATE_URL: `${fakeUrl}/gh/releases/latest`,
-  NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" };
-if (process.platform === "linux" && !process.env.DISPLAY) {
-  xvfb = spawn("Xvfb", [":96", "-screen", "0", "1700x1100x24"], { stdio: "ignore" });
-  env.DISPLAY = ":96";
-  await new Promise(r => setTimeout(r, 800));
-}
-const electronPath = (await import("electron")).default;
-const app = await _electron.launch({ executablePath: electronPath, args: [".", "--no-sandbox"], env });
-const errors = [];
-const win = await app.firstWindow();
-win.on("pageerror", e => errors.push(String(e)));
-win.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
-win.on("dialog", d => { errors.push(`NATIVE ${d.type()}: ${d.message()}`); d.accept(); });   // the app uses its own dialogs now
-await win.setViewportSize({ width: 1600, height: 1000 });
-const finish = async code => { await app.close().catch(() => {}); xvfb?.kill(); fake.close(); process.exit(code); };
-const step = async (name, fn) => {
-  process.stdout.write(`• ${name} … `);
-  try { await fn(); console.log("ok"); }
-  catch (e) { console.log("FAILED"); console.error(e); await win.screenshot({ path: path.join(shots, "failure.png") }).catch(() => {}); console.error(errors.join("\n")); await finish(1); }
-};
-const shot = (name, sel) => (sel ? win.locator(sel) : win).screenshot({ path: path.join(shots, `${name}.png`) });
-const tab = t => win.click(`button[data-tab="${t}"]`);
-// answer the app's own confirm dialogs (OK) and let clicks pass through toasts
-await win.waitForLoadState("domcontentloaded");
-await win.addStyleTag({ content: "#toasts, .toast { pointer-events: none !important; }" });
-await win.evaluate(() => {
-  window.__asked = [];
-  new MutationObserver(() => {
-    const ok = document.querySelector("#askOk");
-    if (ok && !ok.dataset.auto) { ok.dataset.auto = "1"; window.__asked.push(ok.closest(".modal").querySelector("h3").textContent); setTimeout(() => ok.click(), 60); }
-  }).observe(document.body, { childList: true, subtree: true });
-});
+const { win, step, shot, tab, stubDialog, end } = await launch({ tmp, shots, cleanup: () => fake.close(), env: { ANTHROPIC_BASE_URL: fakeUrl, ANTHROPIC_API_KEY: "test-key",
+  YOUTUBE_API_KEY: "test-yt-key", FAS_YT_BASE: `${fakeUrl}/youtube/v3`, FAS_TRENDS_URL: `${fakeUrl}/trends/rss`, FAS_UPDATE_URL: `${fakeUrl}/gh/releases/latest` } });
 let postTimes = [];
 const ampm = t => { const [h, m] = t.split(":").map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 
@@ -393,7 +359,6 @@ await step("09 Review & Post (nothing posts without approval)", async () => {
 
 
 // ---------------------------------------------------------------- 🚀 Grow
-const stubDialog = files => app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: f }); }, files);
 await step("12 Grow: trends from YouTube + Google + TikTok paste, AI ideas, idea → new song", async () => {
   await win.evaluate(async () => { const s = await window.api.getSettings();
     await window.api.setSettings({ ai: { ...s.ai, provider: "claude" }, grow: { ...s.grow, niche: "bamboo house jungle", youtubeChannelId: "UCbambooZara12345", artist: "Bamboo Zara" } }); });
@@ -584,9 +549,4 @@ await step("18 Home with projects, plan and setup progress; keyboard shortcuts",
   await win.waitForFunction(() => [...document.querySelectorAll(".toast")].some(t => /newest version/.test(t.textContent ?? "")));
 });
 
-errors.push(...(await win.evaluate(() => window.__uiErrors ?? [])).map(e => "ERROR TOAST: " + e));
-console.log("In-app questions answered OK:", (await win.evaluate(() => window.__asked)).join(" | ") || "none");
-const real = errors.filter(e => !/Autofill|devtools|Electron Security Warning/i.test(e));
-if (real.length) { console.error("Page errors:\n" + real.join("\n")); await finish(1); }
-console.log(`UI test passed. Screenshots in ${shots}`);
-await finish(0);
+await end("UI test");

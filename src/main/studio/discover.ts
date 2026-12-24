@@ -141,7 +141,8 @@ export class Discovery {
   /** Small local copies of the preview pictures: the app's window loads nothing from the internet. */
   async thumbs(items: SourceVideo[], signal?: AbortSignal): Promise<number> {
     const dir = path.join(this.d.dir, "thumbs"), todo = items.filter(v => v.thumbnail_url && !(v.thumbnail_file && fs.existsSync(v.thumbnail_file)));
-    let done = 0, i = 0;
+    let done = 0, i = 0, got = new Map<string, string>();
+    const keep = () => { const g = got; got = new Map(); done += this.d.library.setThumbnails(g); };
     await Promise.all(Array.from({ length: 4 }, async () => {
       while (i < todo.length && !signal?.aborted) {
         const v = todo[i++];
@@ -154,10 +155,12 @@ export class Discovery {
           const f = path.join(dir, `${v.id.replace(/[^\w.-]+/g, "_").slice(0, 120)}.${ext}`);
           fs.mkdirSync(dir, { recursive: true });
           fs.writeFileSync(f, buf);
-          if (this.d.library.has(v.id)) { this.d.library.patch(v.id, { thumbnail_file: f }); done++; }
+          got.set(v.id, f);
+          if (got.size >= 8) keep();
         } catch { /* no picture: the list shows an icon */ }
       }
     }));
+    keep();
     return done;
   }
 }

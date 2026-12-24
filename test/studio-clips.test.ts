@@ -11,7 +11,7 @@ import { inspect, listen, planClips, tighten, type Span } from "../src/main/stud
 import { clipAss, H, lettersOf, places, rows, shortCaptions, tidyTimes, timingProblems, W, words } from "../src/main/studio/captions.ts";
 import { blocking, checkClip } from "../src/main/studio/checklist.ts";
 import { csvCell } from "../src/main/studio/bundle.ts";
-import { cleanTags, hear, hearingParts, pickMoments, postText, translate, writeWords, type Listener } from "../src/main/studio/localize.ts";
+import { cleanTags, hear, hearingParts, pickMoments, translate, writeWords, type Listener } from "../src/main/studio/localize.ts";
 import { recut } from "../src/main/studio/make.ts";
 import { loadFaceFinder } from "../src/main/studio/pico.ts";
 import { mapLines, measureLoudness, renderClip, timeline, toClip, toSource, type ClipJob } from "../src/main/studio/render.ts";
@@ -19,7 +19,7 @@ import { StudioService } from "../src/main/studio/service.ts";
 import { chooseLayout, grayFrames, lookAt } from "../src/main/studio/track.ts";
 import { pickVoiceModel, shorten, voiceCaptions, voiceThatFits, wav, type Speaker } from "../src/main/studio/tts.ts";
 import { makeSource } from "../src/main/studio/adapters/normalize.ts";
-import { DEFAULT_REPURPOSE, DEFAULT_STUDIO, LOUDNESS, PRESETS, cleanOptions, presetSpec, type CaptionLook, type ClipLayout, type StudioClip } from "../src/shared/studio.ts";
+import { DEFAULT_REPURPOSE, DEFAULT_STUDIO, LOUDNESS, PRESETS, cleanOptions, postText, presetSpec, type CaptionLook, type ClipLayout, type StudioClip } from "../src/shared/studio.ts";
 import type { Settings } from "../src/shared/types.ts";
 import type { AiJson } from "../src/main/grow/ai.ts";
 
@@ -213,7 +213,7 @@ test("hearing, translation and texts from the AI are checked before they are use
   assert.deepEqual(w[0], { hook: "This bamboo house has no nails", caption: "She builds it alone. What would you add?", hashtags: ["#Bamboo", "#house", "#ឫស្សី"], narration: "Listen. It is strong." });
   assert.match(w[1].hook, /竹屋/, "the AI forgot one clip: simple texts"); assert.match(asked[2], /used with permission/); assert.match(asked[2], /Picture|Pictures 1-1/); assert.match(asked[2], /\[1 pictures\]/); assert.match(asked[2], /at most \d+ characters/);
   assert.deepEqual(cleanTags(["#a b", "A", "c-d", ""]), ["#a", "#b", "#cd"]);
-  assert.equal(postText({ caption: "Hi.", attribution: "Video: @m (Douyin)", hashtags: ["#a", "#b"], ai_voice: true, ai_edited: false, paid_partnership: true }), "Hi.\n\n🎥 Video: @m (Douyin)\n🤖 Voice made with AI\n💼 Paid partnership\n\n#a #b");
+  assert.equal(postText({ caption_draft: "Hi.", attribution: "Video: @m (Douyin)", hashtags: ["#a", "#b"], disclosure: { ai_voice: true, ai_edited: false, paid_partnership: true } }), "Hi.\n\n🎥 Video: @m (Douyin)\n🤖 Voice made with AI\n💼 Paid partnership\n\n#a #b");
 });
 
 // ------------------------------------------------------------ the whole way, with a stand-in for the AI

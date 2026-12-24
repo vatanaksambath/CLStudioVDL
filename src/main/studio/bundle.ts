@@ -3,13 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { ZipFile } from "yazl";
-import { platformName, presetSpec, type SourceVideo, type StudioClip, type StudioJob } from "../../shared/studio";
+import { platformName, postText, presetSpec, type SourceVideo, type StudioClip, type StudioJob } from "../../shared/studio";
 import { toSrt } from "../music/render";
-import { postText } from "./localize";
 import { StudioError } from "./http";
 
 export interface BundleClip { clip: StudioClip; source: SourceVideo | null; item_id: string }
-const textOfPost = (c: StudioClip) => postText({ caption: c.caption_draft, attribution: c.attribution, hashtags: c.hashtags, ...c.disclosure });
 const srt = (c: StudioClip) => toSrt(c.captions.map(l => ({ ...l, section: "verse" as const })));
 
 export interface ManifestRow {
@@ -27,7 +25,7 @@ export function manifestOf(job: StudioJob, clips: BundleClip[], version: string,
     app: "CLStudioVDL", version, job_id: job.job_id, created_at: now.toISOString(),
     clips: clips.map(({ clip: c, source: v, item_id }) => ({
       clip_id: c.clip_id, item_id, files: c.outputs.map(o => ({ preset: o.preset, path: `clips/${path.basename(o.file)}`, size_mb: o.size_mb })), subtitles: c.captions.length ? `captions/${c.clip_id}.srt` : null, post: `posts/${c.clip_id}.txt`,
-      hook_title: c.hook_title, caption_draft: c.caption_draft, hashtags: c.hashtags, post_text: textOfPost(c),
+      hook_title: c.hook_title, caption_draft: c.caption_draft, hashtags: c.hashtags, post_text: postText(c),
       duration_sec: Math.round(c.duration_sec * 100) / 100, aspect_ratio: c.aspect_ratio, resolution: c.resolution, start_sec: c.start_sec, end_sec: c.end_sec, layout: c.layout,
       source: v ? { source_id: v.id, platform: v.platform, title: v.title, author: v.author.name, source_url: v.source_url, rights_status: v.rights_status, proof: v.rights?.proof ?? "", attribution: v.rights?.attribution ?? "", expires_on: v.rights?.expires_on ?? null, confirmed_at: v.rights?.confirmed_at ?? null } : null,
       attribution: c.attribution, ai_voice: c.disclosure.ai_voice, ai_edited: c.disclosure.ai_edited, paid_partnership: c.disclosure.paid_partnership, reviewed: c.reviewed,
@@ -65,7 +63,7 @@ export async function writeBundle(job: StudioJob, clips: BundleClip[], out: stri
   for (const { clip: c } of clips) {
     for (const o of c.outputs) z.addFile(o.file, `clips/${path.basename(o.file)}`, { compress: false });
     if (c.captions.length) z.addBuffer(Buffer.from(srt(c), "utf8"), `captions/${c.clip_id}.srt`, at);
-    z.addBuffer(Buffer.from(textOfPost(c), "utf8"), `posts/${c.clip_id}.txt`, at);
+    z.addBuffer(Buffer.from(postText(c), "utf8"), `posts/${c.clip_id}.txt`, at);
   }
   z.addBuffer(Buffer.from(JSON.stringify(m, null, 2), "utf8"), "manifest.json", at);
   z.addBuffer(Buffer.from(manifestCsv(m), "utf8"), "manifest.csv", at);

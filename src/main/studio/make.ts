@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { orientationOf, presetSpec, type ClipPatch, type ClipPreset, type RepurposeOptions, type SourceVideo, type StudioClip, type StudioJob, type StudioSettings, type TimedText } from "../../shared/studio";
+import { orientationOf, presetSpec, type ClipPatch, type ClipPreset, type ClipSource, type RepurposeOptions, type SourceVideo, type StudioClip, type StudioJob, type StudioSettings, type TimedText } from "../../shared/studio";
 import type { MediaItem } from "../../shared/editor";
 import type { AiJson } from "../grow/ai";
 import { frameHashes, similarity } from "../grow/safety";
@@ -20,7 +20,7 @@ import { readJson, sha256, writeJson, type Library } from "./library";
 import { hear, partPictures, pickMoments, simpleWords, translate, writeWords, type Listener } from "./localize";
 import type { FaceFinder } from "./pico";
 import { HOOK_CARD, OUTRO, mapLines, outFps, renderClip, timeline, toSource, voiceRoom, type Timeline } from "./render";
-import { chooseLayout, grayFrames, lookAt, type Look } from "./track";
+import { chooseLayout, cropWidth, grayFrames, lookAt, type Look } from "./track";
 import { voiceCaptions, voiceThatFits, type Speaker } from "./tts";
 
 export interface MakerDeps {
@@ -277,7 +277,7 @@ export class ClipMaker implements JobWork {
     if (own) {
       await ffmpeg(["-i", own, "-vn", "-af", "highpass=f=70,loudnorm=I=-16:TP=-2:LRA=9,aresample=48000", "-ac", "1", "-t", room.seconds.toFixed(3), "-c:a", "pcm_s16le", out], { signal }).catch(e => { if (signal?.aborted) throw e; throw new StudioError("corrupt_file", "Your voice recording cannot be read.", { retryable: false, hint: "Record it again or use an mp3, wav or m4a file." }); });
       seconds = await mediaDuration(out);
-      const full = await mediaDuration(own);
+      const full = await mediaDuration(own).catch(() => seconds);
       if (full > room.seconds + 0.5) notes.push(`${clip.clip_id}: your recording is ${full.toFixed(0)} s long, the clip has room for ${room.seconds.toFixed(0)} s. The end is cut.`);
       const ear = this.d.listener();
       if (text) caps = await voiceCaptions(text, out, room.at);
@@ -303,10 +303,10 @@ export class ClipMaker implements JobWork {
     pct(10);
     if (!clip.layout_reason) { const c = chooseLayout(info, look, main.safe); clip.layout = c.layout; clip.layout_reason = c.reason; }
     const file = this.dataFile(job, clip), data = readJson<ClipData>(file, { facts: NO_FACTS, voice: null });
-    const tl = timeline(span, signals.silences, o, outFps(info.fps, Math.min(...o.presets.map(p => presetSpec(p).fps))), !!hook), narration = await this.voice(clip, o, tl, job, data, notes, signal);
+    const tl = this.line(clip, o, info, signals), narration = await this.voice(clip, o, tl, job, data, notes, signal);
     writeJson(file, data);
     pct(20);
-    clip.captions = o.captions ? tidyTimes(clip.captions, tl.total - tl.outro) : [];
+    clip.captions = tidyTimes(clip.captions, tl.total - tl.outro);
     // a quiet source is meant for clips with a voice or music; without them it plays at full volume
     const volume = narration || o.music || o.source_volume === 0 ? o.source_volume : 1, handle = this.d.studio().handle, own = v.rights_status === "owned";
     const dir = this.clipsDir(job), version = Math.max(0, ...clip.outputs.map(x => Number(/_v(\d+)(?:-\w+)?\.mp4$/.exec(x.file)?.[1] ?? 1))) + 1, old = clip.outputs;
@@ -334,10 +334,20 @@ export class ClipMaker implements JobWork {
     return c;
   }
 
+  private line(clip: StudioClip, o: RepurposeOptions, info: SourceInfo, signals: Signals): Timeline {
+    return timeline({ start: clip.start_sec, end: Math.min(info.duration, clip.end_sec) }, signals.silences, o, outFps(info.fps, Math.min(...o.presets.map(p => presetSpec(p).fps))), o.hook !== "none" && !!clip.hook_title.trim());
+  }
+  async sourceOf(v: SourceVideo, o: RepurposeOptions, clip: StudioClip): Promise<ClipSource> {
+    const { info, signals } = await this.facts(await this.key(v), v.file!);
+    return {
+      file: v.file!, duration: info.duration, width: info.width, height: info.height, fps: info.fps, sound: info.hasAudio, picture: info.picture, crop: cropWidth(info),
+      max_sec: Math.min(...o.presets.map(p => presetSpec(p).maxSec)), voice_sec: voiceRoom(this.line(clip, o, info, signals)).seconds,
+    };
+  }
+
   /** Changes a clip. Post text and ticks are done at once; `needs_render` says that the video has to be made again. */
   async change(v: SourceVideo, o: RepurposeOptions, clip: StudioClip, p: ClipPatch, job: StudioJob): Promise<void> {
-    const key = await this.key(v), { info, signals } = await this.facts(key, v.file!), fps = outFps(info.fps, Math.min(...o.presets.map(x => presetSpec(x).fps)));
-    const line = () => timeline({ start: clip.start_sec, end: clip.end_sec }, signals.silences, o, fps, o.hook !== "none" && !!clip.hook_title.trim()), before = line(), was = JSON.stringify([clip.start_sec, clip.end_sec, clip.hook_title, clip.layout, clip.layout_reason, clip.focus, clip.captions, clip.narration_text, clip.narration_file, o.credit ? clip.attribution : ""]);
+    const key = await this.key(v), { info, signals } = await this.facts(key, v.file!), line = () => this.line(clip, o, info, signals), before = line(), was = JSON.stringify([clip.start_sec, clip.end_sec, clip.hook_title, clip.layout, clip.layout_reason, clip.focus, clip.captions, clip.narration_text, clip.narration_file, o.credit ? clip.attribution : ""]);
     const num = (n: unknown, d: number) => (Number.isFinite(Number(n)) ? Math.round(Number(n) * 1000) / 1000 : d), str = (s: unknown, max: number) => String(s ?? "").slice(0, max);
     if (p.start_sec !== undefined || p.end_sec !== undefined) {
       const a = Math.max(0, num(p.start_sec, clip.start_sec)), b = Math.min(info.duration, num(p.end_sec, clip.end_sec)), most = Math.min(...o.presets.map(x => presetSpec(x).maxSec));

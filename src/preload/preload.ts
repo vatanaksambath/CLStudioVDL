@@ -8,7 +8,7 @@ import type { BrandKit, CalendarItem, CompilationItem, Insight, Platform, PostPa
 
 export type GrowSource = { kind: "music"; id: string; variant?: 0 | 1 } | { kind: "file"; file: string; title?: string };
 import type { EditOp } from "../main/editor/ops";
-import type { ClipPatch, DiscoveryResult, HotTopic, QueuePage, QueueQuery, RepurposeOptions, RightsInput, SourcePlatform, SourceVideo, StudioClip, StudioJob, TrendQuery, Watch } from "../shared/studio";
+import type { ClipPatch, ClipSource, DiscoveryResult, HotTopic, QueuePage, QueueQuery, RepurposeOptions, RightsInput, SourcePlatform, SourceVideo, StudioClip, StudioJob, TrendQuery, Watch } from "../shared/studio";
 import type { DownloadRequest, StudioState } from "../main/studio/service";
 import type { ApiStatus } from "../main/studio/api";
 import type { WatchInput } from "../main/studio/schedule";
@@ -150,6 +150,7 @@ const api = {
     links: (text: string): Promise<DiscoveryResult> => ipcRenderer.invoke("studio:links", text),
     topics: (p: SourcePlatform | "all", region: string): Promise<{ topics: HotTopic[]; notes: DiscoveryResult["notes"] }> => ipcRenderer.invoke("studio:topics", p, region),
     queue: (q: QueueQuery): Promise<QueuePage> => ipcRenderer.invoke("studio:queue", q),
+    videos: (ids: string[]): Promise<SourceVideo[]> => ipcRenderer.invoke("studio:videos", ids),
     rights: (ids: string[], r: RightsInput): Promise<{ done: string[]; errors: { id: string; title: string; message: string }[] }> => ipcRenderer.invoke("studio:rights", ids, r),
     upload: (files: string[]): Promise<{ added: SourceVideo[]; known: SourceVideo[]; errors: string[] }> => ipcRenderer.invoke("studio:upload", files),
     attach: (id: string, file: string): Promise<SourceVideo> => ipcRenderer.invoke("studio:attach", id, file),
@@ -164,6 +165,7 @@ const api = {
     retryJob: (id: string): Promise<StudioJob> => ipcRenderer.invoke("studio:retryJob", id),
     removeJob: (id: string): Promise<void> => ipcRenderer.invoke("studio:removeJob", id),
     patchClip: (id: string, p: ClipPatch): Promise<StudioClip> => ipcRenderer.invoke("studio:patchClip", id, p),
+    clipSource: (id: string): Promise<ClipSource> => ipcRenderer.invoke("studio:clipSource", id),
     renderClip: (id: string): Promise<StudioClip> => ipcRenderer.invoke("studio:renderClip", id),
     cancelClip: (id: string): Promise<void> => ipcRenderer.invoke("studio:cancelClip", id),
     recording: (id: string, data: Uint8Array, ext: string): Promise<string> => ipcRenderer.invoke("studio:recording", id, data, ext),
@@ -178,7 +180,7 @@ const api = {
     onWatches: (cb: (w: Watch[]) => void) => ipcRenderer.on("studio:watches", (_e, w) => cb(w)),
     onJob: (cb: (j: StudioJob) => void) => ipcRenderer.on("studio:job", (_e, j) => cb(j)),
   },
-  testConnection: (which: "flow" | "gemini" | "claude" | "kling" | "fal" | "facebook" | "youtube" | "trends" | "tikhub" | "dtk"): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke("conn:test", which),
+  testConnection: (which: "flow" | "gemini" | "claude" | "kling" | "fal" | "facebook" | "youtube" | "trends"): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke("conn:test", which),
   posts: {
     list: (): Promise<PostItem[]> => ipcRenderer.invoke("posts:list"),
     update: (id: string, p: Partial<PostItem>): Promise<PostItem[]> => ipcRenderer.invoke("posts:update", id, p),

@@ -3,9 +3,9 @@
 import type { Api } from "../preload/preload";
 import {
   ArrowRight, AudioLines, BookOpen, Bot, CalendarDays, Captions, ChartColumn, Check, ChevronLeft, ChevronRight, CircleCheck, CircleHelp, CircleX, Clapperboard,
-  Clock, Copy, Disc3, Download, Eye, Film, Flame, FolderOpen, Globe, House, Image, Info, Keyboard, KeyRound, Languages, Layers, Lightbulb, Link, ListChecks,
-  LogIn, Mic, Monitor, Moon, Music, Package, Palette, PartyPopper, Pause, Play, Plus, RefreshCw, Rocket, ScrollText, Scissors, Search, Send, Settings,
-  ShieldCheck, SlidersHorizontal, Smartphone, Sparkles, Sun, Target, Trash2, TrendingUp, TriangleAlert, Type, Upload, WandSparkles, X, Zap,
+  Clock, Copy, Crop, Disc3, Download, Eye, Film, Flame, FolderOpen, Globe, House, Image, Info, Keyboard, KeyRound, Languages, Layers, Lightbulb, Link, ListChecks,
+  LogIn, Mic, Monitor, Moon, Music, Package, Palette, Paperclip, PartyPopper, Pause, Play, Plus, RefreshCw, Rocket, ScrollText, Scissors, Search, Send, Settings,
+  ShieldCheck, SlidersHorizontal, Smartphone, Sparkles, Square, Sun, Target, Trash2, TrendingUp, TriangleAlert, Type, Upload, WandSparkles, X, Zap,
   type IconNode,
 } from "lucide";
 
@@ -14,14 +14,24 @@ export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.g
 export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 export const errMsg = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 
+/** A file on this computer as a link for <video>, <img> and <audio>. `fresh`: load it again although the name is the same. */
+export const fileUrl = (p?: string | null, fresh = false) => (p ? "file:///" + encodeURI(p.replace(/\\/g, "/").replace(/^\//, "")).replace(/#/g, "%23").replace(/\?/g, "%3F") + (fresh ? `?v=${Date.now() % 1e7}` : "") : "");
+export const fmtNum = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(Math.round(n)));
+export const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+export async function copyText(text: string, b?: HTMLElement) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const t = document.createElement("textarea"); t.value = text; document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); }
+  if (b) { const o = b.innerHTML; b.textContent = "✅"; setTimeout(() => (b.innerHTML = o), 1000); }
+}
+
 // ------------------------------------------------------------ icons (Lucide, ISC license)
 const ICONS: Record<string, IconNode> = {
   "arrow-right": ArrowRight, audio: AudioLines, book: BookOpen, bot: Bot, calendar: CalendarDays, captions: Captions, chart: ChartColumn, check: Check,
-  "chevron-left": ChevronLeft, "chevron-right": ChevronRight, ok: CircleCheck, help: CircleHelp, fail: CircleX, clapper: Clapperboard, clock: Clock, copy: Copy,
+  "chevron-left": ChevronLeft, "chevron-right": ChevronRight, ok: CircleCheck, help: CircleHelp, fail: CircleX, clapper: Clapperboard, clock: Clock, copy: Copy, crop: Crop,
   disc: Disc3, download: Download, eye: Eye, film: Film, flame: Flame, folder: FolderOpen, globe: Globe, home: House, image: Image, info: Info, keyboard: Keyboard,
   key: KeyRound, languages: Languages, layers: Layers, bulb: Lightbulb, link: Link, list: ListChecks, login: LogIn, mic: Mic, monitor: Monitor, moon: Moon,
-  music: Music, package: Package, palette: Palette, party: PartyPopper, pause: Pause, play: Play, plus: Plus, refresh: RefreshCw, rocket: Rocket, log: ScrollText,
-  scissors: Scissors, search: Search, send: Send, settings: Settings, shield: ShieldCheck, sliders: SlidersHorizontal, phone: Smartphone, sparkles: Sparkles,
+  music: Music, package: Package, palette: Palette, clip: Paperclip, party: PartyPopper, pause: Pause, play: Play, plus: Plus, refresh: RefreshCw, rocket: Rocket, log: ScrollText,
+  scissors: Scissors, search: Search, send: Send, settings: Settings, shield: ShieldCheck, sliders: SlidersHorizontal, phone: Smartphone, sparkles: Sparkles, stop: Square,
   sun: Sun, target: Target, trash: Trash2, trending: TrendingUp, warn: TriangleAlert, type: Type, upload: Upload, wand: WandSparkles, x: X, zap: Zap,
 };
 /** SVG markup of an icon, for HTML strings. */
@@ -109,6 +119,40 @@ export function ask(title: string, body = "", o: { ok?: string; cancel?: string;
     document.body.append(d);
     d.querySelector<HTMLButtonElement>("#askOk")!.focus();
   });
+}
+
+/** Window over the page. Closes with Esc, or a click beside it. A field that is still being edited is saved first. */
+export function modal(html: string, cls = "", onClose?: () => void): { el: HTMLElement; close: () => void } {
+  const back = document.createElement("div");
+  back.className = "modal-back";
+  back.innerHTML = `<div class="modal ${cls}" role="dialog" aria-modal="true">${html}</div>`;
+  const close = () => { (document.activeElement as HTMLElement | null)?.blur(); back.remove(); document.removeEventListener("keydown", key, true); onClose?.(); };
+  const key = (e: KeyboardEvent) => { if (e.key === "Escape" && [...document.querySelectorAll(".modal-back")].pop() === back) { e.stopPropagation(); close(); } };
+  back.addEventListener("mousedown", e => { if (e.target === back) close(); });
+  document.addEventListener("keydown", key, true);
+  document.body.append(back);
+  return { el: back.firstElementChild as HTMLElement, close };
+}
+
+let painting = false;
+/** Draws a part of the page again. The field the user is typing in (found by data-k) keeps its text and cursor. */
+export function redraw(el: HTMLElement, html: string) {
+  const a = document.activeElement as HTMLInputElement | null, k = a && el.contains(a) ? a.dataset.k : undefined;
+  const text = !!k && (a!.tagName === "TEXTAREA" || /^(text|search|number|password)$/.test(a!.type)), typed = text && a!.value !== a!.defaultValue ? a!.value : null, pos = text && a!.type !== "number" ? [a!.selectionStart, a!.selectionEnd] : null;
+  painting = true;
+  el.innerHTML = html;
+  painting = false;
+  const n = k ? el.querySelector<HTMLInputElement>(`[data-k="${CSS.escape(k)}"]`) : null;
+  if (!n) return;
+  if (typed !== null) { n.value = typed; n.dataset.kept = "1"; }
+  n.focus();
+  if (pos) n.setSelectionRange(pos[0], pos[1]);
+}
+/** Calls `fn` when the user has changed a field, also when the field was drawn again while they were typing. */
+export function onEdit(root: HTMLElement, fn: (t: HTMLInputElement) => void) {
+  const run = (t: HTMLInputElement) => { delete t.dataset.kept; fn(t); };
+  root.addEventListener("change", e => { if (!painting) run(e.target as HTMLInputElement); });
+  root.addEventListener("focusout", e => { const t = e.target as HTMLInputElement; if (!painting && t.dataset.kept) run(t); });
 }
 
 // ------------------------------------------------------------ empty states

@@ -14,6 +14,7 @@
     <button class="tab" data-tab="music"><i data-icon="music"></i>Music Video</button>
     <button class="tab" data-tab="story"><i data-icon="book"></i>Story Studio</button>
     <button class="tab" data-tab="edit"><i data-icon="scissors"></i>Video Editor</button>
+    <button class="tab" data-tab="repurpose"><i data-icon="phone"></i>Repurpose <span id="rNav" class="badge"></span></button>
     <div class="ngroup">Grow &amp; publish</div>
     <button class="tab" data-tab="grow"><i data-icon="rocket"></i>Grow</button>
     <button class="tab" data-tab="review"><i data-icon="send"></i>Review &amp; Post <span id="rbadge" class="badge"></span></button>
@@ -48,7 +49,7 @@
             <button data-go="edit"><i data-icon="scissors"></i>Edit a video<span>Timeline, text, music, Claude does the edit</span></button>
             <button data-go="grow" data-sub="kit"><i data-icon="package"></i>Post kit<span>Titles, tags, thumbnails, Shorts, subtitles</span></button>
             <button data-go="grow" data-sub="cal"><i data-icon="calendar"></i>Plan the week<span>Calendar at the best times for your markets</span></button>
-            <button data-go="grow" data-sub="comp"><i data-icon="layers"></i>Compilation<span>30–60 min playlist video with chapters</span></button>
+            <button data-go="repurpose" data-sub="find"><i data-icon="phone"></i>Repurpose<span>One long video into many 9:16 clips</span></button>
             <button data-go="grow" data-sub="stats"><i data-icon="chart"></i>Analytics<span>Views, goals for monetization, what works</span></button>
           </div></div>
         <div class="card" id="hSetupCard"><div class="chead"><h3><i data-icon="list"></i>Get set up</h3><span id="hSetupN" class="muted small"></span></div>
@@ -390,6 +391,59 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- REPURPOSE -->
+    <section id="tab-repurpose" class="panel">
+      <h1>Repurpose</h1>
+      <p class="muted">Turn one long or wide video into several 9:16 clips for TikTok, Instagram Reels and Facebook Reels. For your own videos, licensed videos, and videos whose creator said yes. Nothing is posted by itself.</p>
+      <div class="subtabs" id="rSubs">
+        <button data-sub="find" class="active"><span class="num">1</span>Find videos</button>
+        <button data-sub="rights"><span class="num">2</span>Check rights<span id="rTodo" class="badge"></span></button>
+        <button data-sub="make"><span class="num">3</span>Make clips</button>
+        <button data-sub="jobs"><span class="num">4</span>Jobs &amp; export<span id="rRun" class="badge"></span></button>
+        <button data-sub="auto"><i data-icon="clock"></i>Auto-fetch</button>
+        <button data-sub="sources"><i data-icon="link"></i>Sources</button>
+      </div>
+
+      <div id="rsub-find" class="sub active">
+        <div class="grid2">
+          <div class="card"><div class="chead"><h3><i data-icon="upload"></i>Your own videos</h3></div>
+            <div id="rDrop" class="hdrop" role="button" tabindex="0"><i data-icon="upload"></i><b>Drop videos here</b><span>Wide or portrait: mp4, mov, webm, mkv, m4v. Or click to choose.</span></div></div>
+          <div class="card"><div class="chead"><h3><i data-icon="link"></i>Paste links</h3></div>
+            <textarea id="rLinks" rows="5" placeholder="Video or creator links from Douyin, Kuaishou, Xiaohongshu, Bilibili, TikTok, Instagram, Facebook or YouTube. One per line. The whole share text is fine too."></textarea>
+            <div class="row" style="margin-bottom:0"><button id="rAddLinks"><i data-icon="plus"></i>Add to my list</button></div></div>
+        </div>
+        <div class="card" style="margin-top:16px"><div class="chead"><h3><i data-icon="trending"></i>Find trending videos</h3><button class="ghost" id="rHot"><i data-icon="flame"></i>Show hot topics</button></div>
+          <div class="row wrap" style="align-items:flex-end">
+            <label>Look for <select id="rMode"></select></label>
+            <label>Where <select id="rPlat"></select></label>
+            <label class="grow" id="rKwL"><span id="rKwT">Words</span><input id="rKw" /></label>
+            <label>How many <input id="rLimit" type="number" min="5" max="50" value="20" /></label>
+            <button id="rFind" class="primary"><i data-icon="search"></i>Find videos</button>
+          </div>
+          <div id="rConn" class="small muted"></div>
+          <details class="rmore"><summary>Filters</summary><div id="rFilters"></div></details>
+          <div id="rTopics" class="chips"></div>
+          <div id="rNotes"></div>
+          <div id="rFound" class="vgrid"></div>
+        </div>
+      </div>
+
+      <div id="rsub-rights" class="sub">
+        <div class="hint"><i data-icon="shield"></i><span>You may use a video when it is <b>your own</b>, you have a <b>license</b>, the <b>creator said yes</b>, or it is <b>public domain</b>. Giving credit alone is not a permission. Until you confirm one of these, the app does not download or edit the video.</span></div>
+        <div class="row wrap"><div id="rChips" class="chips"></div><span class="grow"></span>
+          <input id="rQ" type="search" placeholder="Search title, creator or tag" /><select id="rQPlat" title="Platform"></select>
+          <select id="rSort" title="Order"><option value="new">Newest first</option><option value="views">Most views</option><option value="likes">Most likes</option><option value="published">Posted last</option></select></div>
+        <div id="rBulk" class="bulk" hidden></div>
+        <div id="rList" class="vgrid"></div>
+        <div id="rPages" class="row" style="justify-content:center"></div>
+      </div>
+
+      <div id="rsub-make" class="sub"></div>
+      <div id="rsub-jobs" class="sub"></div>
+      <div id="rsub-auto" class="sub"></div>
+      <div id="rsub-sources" class="sub"></div>
     </section>
 
     <!-- GROW -->

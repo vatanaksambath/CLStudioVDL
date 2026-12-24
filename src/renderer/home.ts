@@ -256,7 +256,7 @@ export async function initHome() {
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-go]");
     if (b) {
       openTab(b.dataset.go!, b.dataset.scroll);
-      if (b.dataset.sub) document.querySelector<HTMLButtonElement>(`#gSubs [data-sub="${b.dataset.sub}"]`)?.click();
+      if (b.dataset.sub) document.querySelector<HTMLButtonElement>(`#tab-${b.dataset.go} .subtabs [data-sub="${b.dataset.sub}"]`)?.click();
       return;
     }
     if ((e.target as HTMLElement).closest("[data-new]")) void newProject();

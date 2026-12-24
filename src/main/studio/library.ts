@@ -89,6 +89,12 @@ export class Library {
     this.save();
     return v;
   }
+  setThumbnails(files: Map<string, string>): number {
+    let n = 0;
+    for (const [id, f] of files) { const v = this.items.get(id); if (v) { v.thumbnail_file = f; n++; } }
+    if (n) this.save();
+    return n;
+  }
   remove(ids: string[]): void { for (const id of ids) this.items.delete(id); this.save(); }
 
   /** Another video with exactly the same file. */

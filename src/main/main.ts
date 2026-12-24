@@ -202,7 +202,7 @@ function registerIpc(): void {
   ipcMain.handle("music:estimate", (_e, id: string) => music.estimate(id));
   ipcMain.handle("music:render", (_e, id: string, q: "draft" | "final", which?: "all" | "main" | "alt") => music.render(id, q, which));
   ipcMain.handle("music:queuePost", (_e, id: string, kind: "full" | "hook" | "alt") => music.queuePost(id, kind));
-  ipcMain.handle("conn:test", (_e, which: ConnectionId) => testConnection(which, { music, flow: () => driver.status(), source: id => studio.testSource(id) }));
+  ipcMain.handle("conn:test", (_e, which: ConnectionId) => testConnection(which, { music, flow: () => driver.status() }));
   ipcMain.handle("posts:list", () => music.posts());
   ipcMain.handle("posts:update", (_e, id: string, patch: Partial<PostItem>) => music.updatePost(id, patch));
   // approve = safety check first; a failed check blocks, warnings need the user's OK (acceptWarnings)
@@ -255,6 +255,7 @@ function registerIpc(): void {
   st("links", (text: string) => studio.links(text));
   st("topics", (p: SourcePlatform | "all", region: string) => studio.topics(p, region));
   st("queue", (q: QueueQuery) => studio.queue(q));
+  st("videos", (ids: string[]) => studio.videos(ids));
   st("rights", (ids: string[], r: RightsInput) => studio.setRights(ids, r));
   st("upload", (files: string[]) => studio.upload(files));
   st("attach", (id: string, file: string) => studio.attach(id, file));
@@ -269,6 +270,7 @@ function registerIpc(): void {
   st("retryJob", (id: string) => studio.jobs.retry(id));
   st("removeJob", (id: string) => studio.jobs.remove(id));
   st("patchClip", (id: string, p: ClipPatch) => studio.patchClip(id, p));
+  st("clipSource", (id: string) => studio.clipSource(id));
   st("renderClip", (id: string) => studio.renderClip(id));
   st("cancelClip", (id: string) => studio.jobs.cancelClip(id));
   st("recording", (id: string, data: Uint8Array, ext: string) => studio.saveRecording(id, data, ext));
