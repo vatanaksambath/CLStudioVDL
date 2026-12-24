@@ -133,6 +133,7 @@ export class FlowBrowser {
       if (browser) { this.port = port; this.plain = false; fs.writeFileSync(this.file(), JSON.stringify({ port, browser }), { mode: 0o600 }); return; }
       await sleep(150);
     }
+    if (!this.holder()) throw new Error(`${b.name} did not start. ${process.platform === "darwin" ? `If your Mac asks whether you want to open ${b.name}, click Open. Then` : `Open ${b.name} once yourself to see what it says. Then`} click Open Google Flow again.`);
     throw new Error(`${b.name} opened, but the app cannot reach it. Close the ${b.name} window of Flow and try again. If it stays like this, a company rule or a security program on this computer blocks it.`);
   }
 
