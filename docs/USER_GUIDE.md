@@ -48,9 +48,9 @@ You also need an internet connection.
 2. Open **CLStudioVDL** in the Applications folder. macOS first checks the app; this can take a minute or two. Then it says **"CLStudioVDL" Not Opened**, because the app is not registered with Apple yet. Click **Done** (not "Move to Trash").
 3. Open **System Settings → Privacy & Security** and scroll down to **Security**. Next to *"CLStudioVDL" was blocked to protect your Mac* click **Open Anyway**. The button stays there for about one hour after step 2.
 
-   ![Click Done, then Open Anyway](screenshots/00h-mac-first-opening.png)
+4. macOS asks one more time. Click **Open Anyway** again (not the blue button "Move to Trash") and type the password of your Mac.
 
-4. Click **Open Anyway** again and type the password of your Mac.
+   ![Click Done, then Open Anyway, then Open Anyway again](screenshots/00h-mac-first-opening.png)
 
 You do this only one time for each version. After that the app opens like every other app.
 
