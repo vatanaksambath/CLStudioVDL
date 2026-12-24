@@ -125,7 +125,7 @@ export interface DubSubs { on: boolean; text: SubText; size: number; y: number; 
 export type LogoCorner = "tl" | "tr" | "bl" | "br";
 export interface DubLogo { file: string; corner: LogoCorner; size: number; opacity: number }          // size = % of the picture width
 export type LookId = "none" | "warm" | "cool" | "cinematic" | "vivid" | "noir" | "vintage" | "soft";
-export const LOOKS: { id: LookId; name: string }[] = [{ id: "none", name: "Original" }, { id: "warm", name: "Warm" }, { id: "cool", name: "Cool" }, { id: "cinematic", name: "Cinematic" }, { id: "vivid", name: "Vivid" }, { id: "noir", name: "Noir" }, { id: "vintage", name: "Vintage" }, { id: "soft", name: "Soft" }];
+export const LOOKS: { id: LookId; name: string }[] = [{ id: "none", name: "Original" }, { id: "warm", name: "Warm" }, { id: "cool", name: "Cool" }, { id: "cinematic", name: "Cinema" }, { id: "vivid", name: "Vivid" }, { id: "noir", name: "Noir" }, { id: "vintage", name: "Vintage" }, { id: "soft", name: "Soft" }];
 export interface DubLook { id: LookId; brightness: number; contrast: number; saturation: number; warm: number; vignette: number; fadeIn: number; fadeOut: number }      // brightness, warm: -1…1 (0 = no change); contrast, saturation: 0…2 (1); vignette 0…1; fades in seconds
 
 export interface DubRights { kind: "own" | "permission"; note: string; at: number }

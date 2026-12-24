@@ -242,6 +242,13 @@ test("Review gate: failed check blocks posting, warnings need OK, a re-post is c
   c = await look((await edit(theirs)).id); assert.deepEqual([c.original.level, c.rights.detail], ["warn", "The creator said yes, confirmed 2026-12-24."]); assert.match(c.original.detail, /^100% of this video is from "Bamboo raft", which is not marked as your own/);
   c = await look((await edit(mine)).id); assert.deepEqual([c.rights.level, c.credit, c.original.level], ["ok", undefined, "ok"], "an own video needs no credit");
   c = await look((await edit(desktop, mine)).id); assert.match(c.original.detail, /^50% |^Some clips were not made in this app \(from-desktop\.mp4\)/);
+  // a dubbed video: the rights that were confirmed in Dubbing count; the same pictures in another language are a question, the same video again is a problem
+  const before2 = uses[theirs]; uses[theirs] = { ...before2, credit: "", names: [] };
+  const dubbed = async (n: string, project: string) => { const file = f(n); fs.copyFileSync(theirs, file); return music.queueFile(file, "Raft, in Khmer", "How long would you need?", "9:16", 6, project, "dub", theirs); };
+  const km = await dubbed("raft_km.mp4", "dub-raft"); c = await look(km.id); assert.deepEqual([c.rights.level, c.original.level, c.reuse.level], ["ok", "warn", "ok"], JSON.stringify(c));
+  assert.equal((await grow3.approve(km.id, true)).posted, true); const en = await dubbed("raft_en.mp4", "dub-raft-en"); c = await look(en.id); assert.equal(c.reuse.level, "warn"); assert.match(c.reuse.detail, /another language this is fine on another Page/);
+  c = await look((await dubbed("raft_km2.mp4", "dub-raft")).id); assert.equal(c.reuse.level, "fail", "the same dubbing twice");
+  ok = false; await assert.rejects(grow3.approve(en.id, true), /The permission ended/); ok = true; uses[theirs] = before2;
   // a Short cut from a file remembers that file
   c = await look((await grow3.queueClip(theirs, "Raft", { kind: "file", file: theirs })).id); assert.deepEqual([c.rights.level, c.credit.level, c.original.level], ["ok", "warn", "warn"]);
   c = await look((await grow3.queueClip(desktop, "Desk", { kind: "file", file: desktop })).id); assert.deepEqual([c.rights, c.original.level], [undefined, "warn"]); assert.match(c.original.detail, /from-desktop\.mp4/);

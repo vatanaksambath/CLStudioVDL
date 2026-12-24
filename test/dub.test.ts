@@ -146,6 +146,8 @@ test("subtitles: when, which text, long lines in parts, both languages, Khmer le
   const both = subViews({ ...p, subs: { ...p.subs, text: "both" } }); assert.equal(both[0].small, "original 1"); assert.equal(both[2].text, "original 3"); assert.equal(both[2].small, undefined);
   const ass = dubAss({ subs: { ...p.subs, color: "#FFCC00", y: 80 } }, v, 1080, 1920);
   assert.match(ass, /PlayResX: 1080\nPlayResY: 1920/); assert.match(ass, /&H0000CCFF/); assert.match(ass, /\\pos\(540,1536\)/); assert.match(ass, /Dialogue: 1,0:00:01\.00,0:00:03\.00/);
+  // the dark box: one box behind all rows (BorderStyle 4), a little bigger than the text; without it the letters have an edge
+  const boxed = dubAss({ subs: { ...p.subs, box: true, size: 10 } }, both, 1080, 1920); assert.match(boxed, /^Style: Sub,.*,4,0,1,2,\d+,\d+,0,1$/m); assert.match(boxed, /\\xshad32\.4\\yshad13\.0\}/); assert.match(ass, /^Style: Sub,.*,1,\d+,\d+,2,\d+,\d+,0,1$/m); assert.ok(!ass.includes("shad"));
   // a voice that speaks into the pause keeps its subtitle; the next line ends it
   const long = project([line("1", 1, 2, "ក", { voice: voice(1.8) }), line("2", 4, 5, "ខ")]); assert.deepEqual(subTimes(long, plan(long)).map(x => [x.start, x.end]), [[1, 2.8], [4, 5]]);
 });
@@ -196,10 +198,11 @@ test("translation: 40 lines per request, only what is asked, missing lines are a
 const settings: Settings = { outputDir: at("out"), ai: { provider: "gemini", geminiModel: "gemini-flash-latest", claudeModel: "c" }, dub: { ...DEFAULT_DUB, hasAzureKey: true } } as Settings;
 const events: { ch: string; data: any }[] = [], queued: unknown[][] = [], logs: string[] = [];
 const all: DubService[] = [];
+let busy = "";                 // the page that still needs the finished video
 after(() => { for (const s of all) s.stop(); });
 const service = (o: { key?: string | null; ai?: unknown; gemini?: string; dub?: Partial<DubSettings>; data?: string } = {}) => { const s = new DubService({
   settings: () => ({ ...settings, dub: { ...settings.dub, ...o.dub } }), keys: () => ({ geminiKey: o.gemini }), azureKey: () => (o.key === null ? undefined : o.key ?? azure.key), dataDir: at(o.data ?? "data"), speechFile: at("speech.js"), vadFile: VAD, fontsDir: FONTS,
-  editor: { create: (name: string, aspect: string) => ({ id: `edit-${name}-${aspect}` }), importMedia: async (_id: string, f: string[]) => { queued.push(["editor", ...f]); } } as never, queueFile: (...a) => { queued.push(a); }, log: m => logs.push(m), emit: (ch, data) => events.push({ ch, data }),
+  editor: { create: (name: string, aspect: string) => ({ id: `edit-${name}-${aspect}` }), importMedia: async (_id: string, f: string[]) => { queued.push(["editor", ...f]); } } as never, queueFile: (...a) => { queued.push(a); }, inUse: () => busy, log: m => logs.push(m), emit: (ch, data) => events.push({ ch, data }),
   ai: o.ai === null ? undefined : (o.ai ?? (async (_s: unknown, sys: string, user: string) => (/post text/.test(sys) ? { caption: "ផ្ទះឫស្សី", hashtags: ["ឫស្សី", "#bamboo"] } : { lines: [...user.split(/^LINES \(\d+\):$/m)[1].matchAll(/^(\d+)\. \[[^\]]*\] (.*)$/gm)].map(m => ({ n: Number(m[1]), text: KM[m[2]] ?? "ខ្លី" })) }))) as never,
   test: { azureBase: azure.base, modelHome: models.base, modelSums: models.sums },
 }); all.push(s); return s; };
@@ -232,12 +235,16 @@ test("from a video to the dubbed video: listen, translate, voices, export, Revie
   const l = await measureLoudness(e.file); near(l!.i, -14, 1, "loudness"); assert.ok(l!.tp < -0.8, `peak ${l!.tp}`);
   assert.deepEqual(e.subs.map(f => path.extname(f) + path.extname(path.basename(f, path.extname(f)))), [".srt.km", ".vtt.km", ".srt.en", ".vtt.en"]); assert.deepEqual(readSubs(fs.readFileSync(e.subs[0], "utf8")).map(x => x.text), TALK.map(t => KM[t.text]));
   assert.ok(!fs.existsSync(path.join(p.dir, "work")), "nothing is left behind"); assert.equal(s.view(p.id).lastExport!.file, e.file);
-  assert.deepEqual(await s.toReview(p.id), { caption: true }); assert.deepEqual(queued.at(-1), [e.file, p.name, "ផ្ទះឫស្សី\n\n#ឫស្សី #bamboo", "16:9", 12, p.id].map((x, i) => (i === 4 ? e.seconds : x)));
+  assert.deepEqual(await s.toReview(p.id), { caption: true }); assert.deepEqual(queued.at(-1), [e.file, p.name, "ផ្ទះឫស្សី\n\n#ឫស្សី #bamboo", "16:9", e.seconds, p.id, "dub", video]);
+  // the check before posting asks whose video it is: for the finished video, also when it is used in an edit, and for the video itself
+  for (const f of [e.file, video]) { const o = s.origin(f)!; assert.deepEqual([o.video, o.use.file, o.use.own, o.use.rights.level], [video, f, false, "ok"]); assert.match(o.use.rights.detail, /^You said on \d+ \w+ \d{4} that you have the permission of the owner: from Dara$/); }
+  assert.equal(s.origin(logo), null);
   assert.equal(await s.toEditor(p.id), `edit-${p.name}-16:9`); assert.deepEqual(queued.at(-1), ["editor", e.file]);
   assert.deepEqual(s.list().map(x => [x.id, x.lines, x.voices, x.exported]), [[p.id, 4, 4, true]]); assert.ok(s.uses(video)); assert.ok(!s.uses(logo));
   // another language: old translations and voices go, "Undo" brings them back
   p = s.patch(p.id, { target: "en" }); assert.ok(p.lines.every(x => !x.translation && x.state === "none")); assert.equal(p.used[woman]?.id, "en-US-JennyNeural"); assert.equal(spoken(p, p.lines[0]), "Good morning.", "same language: the words of the video are spoken");
   p = s.undoStep(p.id); assert.equal(p.target, "km"); assert.ok(p.lines.every(x => x.translation && x.state === "ok"));
+  busy = "Review & Post"; assert.throws(() => s.remove(p.id), /still in Review & Post\. Remove it there first/); assert.ok(fs.existsSync(e.file)); busy = "";
   s.remove(p.id); assert.ok(!fs.existsSync(p.dir)); assert.ok(fs.existsSync(video), "the video of the user is never touched"); s.stop();
 });
 

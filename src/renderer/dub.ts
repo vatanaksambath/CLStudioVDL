@@ -311,7 +311,7 @@ async function listen(o: DubListenOptions, then: boolean) {
 /** "It is done": only when the user looks at something else, because the page itself shows it. */
 const tell = (text: string) => { if (!tab.classList.contains("active") || !cur || document.hidden) toast(text, "ok", { title: title(), action: { label: t("Open"), run: () => openTab("dub") } }); };
 function voicesDone(r: { made: number; failed: number }) {
-  if (r.failed) toast(t("{a} voices are ready, {b} did not work. The lines say why.", { a: r.made, b: r.failed }), "warn", { title: title() });
+  if (r.failed) toast(t("Voices ready: {a}. Did not work: {b}. The lines say why.", { a: r.made, b: r.failed }), "warn", { title: title() });
   else if (r.made) tell(many(r.made, "1 voice is ready. Listen to the video, then export it.", "{n} voices are ready. Listen to the video, then export it."));
 }
 const missingLeft = (r: { done: number; missing: number }) => { if (r.missing) toast(t("{n} lines have no translation. Press “Translate all” again, or write them yourself.", { n: r.missing }), "warn", { title: title() }); };

@@ -76,6 +76,7 @@ export interface CheckContext {
   isMusic: boolean;
   hashes: string[];                          // of the video in Review
   posted: Fingerprint[];                     // videos already posted
+  sameProject?: string[];                    // the posts among them that were made from the same project
   outsideShare: number;                      // 0..1 of the edit's length that uses clips not made in the app
   outsideFiles: string[];
   repurposed?: RepurposeUse[];               // videos from Repurpose in this edit or Short
@@ -102,6 +103,8 @@ export function checkPost(item: PostItem, c: CheckContext): SafetyReport {
   let best = 0, match: Fingerprint | undefined;
   for (const p of c.posted) { if (p.postId === item.id) continue; const s = similarity(c.hashes, p.hashes); if (s > best) { best = s; match = p; } }
   if (!c.hashes.length) items.push({ id: "reuse", label: "Already posted?", level: "info", detail: "Could not read the video to compare." });
+  else if (best >= 0.6 && match && item.from === "dub" && !c.sameProject?.includes(match.postId ?? "")) items.push({ id: "reuse", label: "Already posted?", level: "warn",
+    detail: `The pictures are like "${match.title}", posted ${new Date(match.at).toLocaleDateString()}. In another language this is fine on another Page. On the same Page it counts as repeated content and can stop monetization.` });
   else if (best >= 0.6 && match) items.push({ id: "reuse", label: "Already posted?", level: best >= 0.9 ? "fail" : "warn",
     detail: `${Math.round(best * 100)}% the same as "${match.title}" posted ${new Date(match.at).toLocaleDateString()}. Posting the same video again counts as unoriginal/repetitive content and can stop monetization.${best >= 0.9 ? " Make a new cut (different scenes, Short or compilation) instead." : ""}` });
   else items.push({ id: "reuse", label: "Already posted?", level: "ok", detail: "Not like any video you posted before." });

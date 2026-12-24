@@ -8,6 +8,7 @@ import {
   COLORS, DEFAULT_LOOK, DEFAULT_SOUND, DEFAULT_SUBS, dubLangName, dubLanguage, plan, preset, readSubs, ROLES, spoken, subTimes, toSrt, toVtt,
   type DubCharacter, type DubExport, type DubExportOptions, type DubLine, type DubListenOptions, type DubListItem, type DubProgress, type DubProject, type DubRights, type DubSoundFile, type DubState, type DubView, type Gender, type ModelInfo, type SpeechModelId, type VoiceEngine, type VoiceInfo, type VoiceRef,
 } from "../../shared/dub";
+import type { RepurposeUse } from "../../shared/grow";
 import type { Settings } from "../../shared/types";
 import type { EditorService } from "../editor/service";
 import { facts, probe } from "../editor/media";
@@ -33,7 +34,9 @@ export interface DubDeps {
   speechFile: string;            // the built speech process (dist/speech.js, not inside app.asar)
   vadFile: string; fontsDir: string;
   editor: Pick<EditorService, "create" | "importMedia">;
-  queueFile(video: string, title: string, caption: string, aspect: string, seconds: number, project: string): unknown;
+  queueFile(video: string, title: string, caption: string, aspect: string, seconds: number, project: string, from: "dub", source: string): unknown;
+  /** The page of the app that still needs a file of this folder ("" = none). */
+  inUse?(dir: string): string;
   log(msg: string, level?: "info" | "warn" | "error"): void;
   emit(channel: string, data: unknown): void;
   ai?: AiJson;                   // tests
@@ -73,6 +76,15 @@ export class DubService {
     return fs.readdirSync(this.root()).flatMap(id => {
       try { const p = this.get(id); return [{ id, name: p.name, updatedAt: p.updatedAt, duration: p.media.duration, lines: p.lines.length, target: p.target, voices: p.lines.filter(l => l.voice).length, exported: !!p.lastExport && fs.existsSync(p.lastExport.file) }]; } catch { return []; }
     }).sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+  /** For the check before posting: a finished video of this page, or a video that was dubbed. Whose is it, and what did the person say about the rights? */
+  origin(file: string): { video: string; use: RepurposeUse } | null {
+    const f = path.resolve(file), root = path.resolve(this.root()) + path.sep;
+    const p = this.list().map(x => { try { return this.get(x.id); } catch { return null; } }).find(x => x && (f.startsWith(root) ? f.startsWith(path.resolve(x.dir) + path.sep) : path.resolve(x.video) === f));
+    if (!p) return null;
+    const { kind, note, at } = p.rights, on = new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }), own = kind === "own", rights = { id: "rights", label: "Rights" };
+    return { video: p.video, use: { file: f, title: p.name, own, credit: "", names: [], rights: own ? { ...rights, level: "ok", detail: `You said on ${on} that this is your own video.` }
+      : note.trim() ? { ...rights, level: "ok", detail: `You said on ${on} that you have the permission of the owner: ${note.trim()}` } : { ...rights, level: "warn", detail: `You said on ${on} that the owner gave you permission, but not who and how. Keep a proof, for example a contract or a message.` } } };
   }
   uses(file: string): boolean { const f = path.resolve(file); return this.list().some(x => { try { return path.resolve(this.get(x.id).video) === f; } catch { return false; } }); }
 
@@ -127,7 +139,8 @@ export class DubService {
   }
   remove(id: string): void {
     if (this.running.has(id)) throw new Error("This project is still working. Press Stop first.");
-    const p = this.get(id);
+    const p = this.get(id), page = this.d.inUse?.(p.dir);
+    if (page) throw new Error(`A finished video of this project is still in ${page}. Remove it there first.`);
     fs.rmSync(p.dir, { recursive: true, force: true }); this.undo.delete(id); this.redo.delete(id);
   }
   /** The video was moved: use this file. */
@@ -589,7 +602,7 @@ export class DubService {
     const { p, e } = this.exported(id), r = p.media.width / p.media.height, aspect = r > 1.2 ? "16:9" : r < 0.72 ? "9:16" : r < 0.9 ? "4:5" : "1:1";
     let caption = "";
     try { caption = await postText(p, this.ai()); } catch (x) { this.d.log(`No post text was written: ${(x as Error).message}`, "warn"); }
-    this.d.queueFile(e.file, p.name, caption, aspect, e.seconds, p.id);
+    this.d.queueFile(e.file, p.name, caption, aspect, e.seconds, p.id, "dub", p.video);
     return { caption: !!caption };
   }
   /** Opens the finished video as a new project of the Video Editor. */

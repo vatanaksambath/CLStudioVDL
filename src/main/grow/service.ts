@@ -485,7 +485,7 @@ export class GrowService {
     const outsideFiles = [...parts.keys()].filter(f => !known.has(f) && !f.startsWith(out) && !this.prints.isMade(f)), share = (files: string[]) => Math.min(1, files.reduce((a, f) => a + (parts.get(f) ?? 0), 0));
     const [m, hashes] = await Promise.all([probe(item.video).catch(() => undefined), frameHashes(item.video).catch(() => [])]);
     const rep = checkPost(item, { discloseAi: s.facebook.discloseAi, license: project?.license, isMusic: !!project, hashes,
-      posted: this.prints.all().filter(x => x.kind === "posted"), outsideShare: share(outsideFiles), outsideFiles, repurposed, othersShare: share(repurposed.filter(u => !u.own).map(u => u.file)), width: m?.width ?? 0, height: m?.height ?? 0, duration: m?.duration ?? item.duration ?? 0 });
+      posted: this.prints.all().filter(x => x.kind === "posted"), sameProject: this.d.music.posts().filter(x => x.project === item.project).map(x => x.id), outsideShare: share(outsideFiles), outsideFiles, repurposed, othersShare: share(repurposed.filter(u => !u.own).map(u => u.file)), width: m?.width ?? 0, height: m?.height ?? 0, duration: m?.duration ?? item.duration ?? 0 });
     const own = item.from === "repurpose" ? this.d.clipChecks?.(item.project, item.video) : null;      // Repurpose knows more about its clips than the general check
     if (own) { rep.items = [...own, ...rep.items.filter(i => !["disclose", "license", "original"].includes(i.id))]; rep.ok = !rep.items.some(i => i.level === "fail"); }
     const file = path.join(this.d.dataDir, "safety.json");

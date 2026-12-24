@@ -32,15 +32,16 @@ const time = (t: number) => { const cs = Math.max(0, Math.round(t * 100)); retur
 const FONT = "Montserrat Bold";
 export function dubAss(p: Pick<DubProject, "subs">, views: DubCaption[], W: number, H: number): string {
   const s = p.subs, { size, width } = measure(s, W, H), margin = Math.round((W - width) / 2), y = Math.round((H * s.y) / 100);
-  const line = Math.max(2, Math.round(size * 0.075)), box = Math.max(4, Math.round(size * 0.22));
-  const st = (name: string, border: number, outline: number, edge: string) => `Style: ${name},${FONT},${size},${color(s.color)},${color(s.color)},${edge},&H80000000,0,0,0,0,100,100,0,0,${border},${outline},${border === 1 ? Math.max(1, Math.round(line / 2)) : 0},2,${margin},${margin},0,1`;
+  const line = Math.max(2, Math.round(size * 0.075)), n = (x: number) => (size * x).toFixed(1);
+  // the dark box: BorderStyle 4 of libass draws one box behind all rows of a text (with 3, the boxes of two rows lie on top of each other). Its size around the text = the "shadow". The page draws the same box (.dsub.box in styles.css).
+  const st = (name: string, border: number, outline: number, shadow: number, back: string) => `Style: ${name},${FONT},${size},${color(s.color)},${color(s.color)},&H00000000,${back},0,0,0,0,100,100,0,0,${border},${outline},${shadow},2,${margin},${margin},0,1`;
   const row = (r: string[]) => r.map(styled).join("\\N");
   return `${["[Script Info]", "ScriptType: v4.00+", `PlayResX: ${W}`, `PlayResY: ${H}`, "WrapStyle: 0", "ScaledBorderAndShadow: yes", "YCbCr Matrix: TV.709", "",
     "[V4+ Styles]", "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    s.box ? st("Sub", 3, box, "&H50000000") : st("Sub", 1, line, "&H00000000"), "",
+    s.box ? st("Sub", 4, 0, 1, "&H50000000") : st("Sub", 1, line, Math.max(1, Math.round(line / 2)), "&H80000000"), "",
     "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ...views.map(v => {
-      return `Dialogue: 1,${time(v.start)},${time(v.end)},Sub,,0,0,0,,{\\an2\\pos(${W / 2},${y})\\fs${Math.round(size * v.scale)}}${row(v.rows)}${v.smallRows ? `\\N{\\fs${Math.round(size * SMALL)}\\c${color("#DDE3EA")}}${row(v.smallRows)}` : ""}`;
+      return `Dialogue: 1,${time(v.start)},${time(v.end)},Sub,,0,0,0,,{\\an2\\pos(${W / 2},${y})\\fs${Math.round(size * v.scale)}${s.box ? `\\xshad${n(0.3)}\\yshad${n(0.12)}` : ""}}${row(v.rows)}${v.smallRows ? `\\N{\\fs${Math.round(size * SMALL)}\\c${color("#DDE3EA")}}${row(v.smallRows)}` : ""}`;
     })].join("\n")}\n`;
 }
 

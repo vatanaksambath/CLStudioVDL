@@ -373,7 +373,7 @@ app.whenReady().then(async () => {
     emit: (ch, data) => ui?.webContents.send(ch, data),
     // test-only endpoints (the UI test runs local fake servers); unset in normal use
     youtubeBase: process.env.FAS_YT_BASE, trendsUrl: process.env.FAS_TRENDS_URL, graphBase: process.env.FAS_GRAPH_BASE,
-    clipChecks: (project, video) => studio.postChecks(project, video), repurposed: files => studio.usedIn(files),
+    clipChecks: (project, video) => studio.postChecks(project, video), repurposed: files => files.flatMap(file => { const d = dub.origin(file), known = studio.usedIn([d?.video ?? file]); return known.length ? known.map(u => ({ ...u, file: path.resolve(file) })) : d ? [d.use] : []; }),
   });
   const fake = process.env.FAS_STUDIO_BASE;       // test only: one local server that plays all platforms
   studio = new StudioService({
@@ -385,7 +385,11 @@ app.whenReady().then(async () => {
   dub = new DubService({
     settings: getSettings, keys: getApiKeys, azureKey: () => getSecret("azure"), dataDir: app.getPath("userData"), fontsDir: FONTS_DIR(),
     speechFile: outside("dist", "speech.js"), vadFile: outside("assets", "speech", "silero_vad.onnx"),
-    editor, queueFile: (video, title, caption, aspect, seconds, project) => music.queueFile(video, title, caption, aspect, seconds, project), log, emit: (ch, data) => ui?.webContents.send(ch, data),
+    editor, queueFile: (...a) => music.queueFile(...a), log, emit: (ch, data) => ui?.webContents.send(ch, data),
+    inUse: dir => {
+      const files = (fs.readdirSync(dir, { recursive: true }) as string[]).filter(f => /\.mp4$/i.test(f)).map(f => path.resolve(dir, f)), waits = (f: string) => music.posts().some(p => path.resolve(p.video) === f && p.status !== "posted" && p.status !== "rejected");
+      return files.some(waits) ? "Review & Post" : files.some(f => editor.uses(f)) ? "the Video Editor" : "";
+    },
     // test only: local servers instead of Microsoft and GitHub
     test: { azureBase: process.env.FAS_AZURE_BASE, modelHome: process.env.FAS_SPEECH_BASE, modelSums: process.env.FAS_SPEECH_SUMS ? JSON.parse(process.env.FAS_SPEECH_SUMS) as Record<string, string> : undefined },
   });
