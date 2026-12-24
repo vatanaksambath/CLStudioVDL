@@ -1,0 +1,56 @@
+assessments enabled
+15.8.3
+System Integrity Protection status: disabled.
+-rw-r--r--@ 1 runner  staff  294253348 Dec 24 12:12 release/CLStudioVDL-1.3.0-mac.dmg
+com.apple.diskimages.recentcksum: i:3600121 on F304E646-AC23-4DAB-B02F-5846F48D80F8 @ 1798114371 - CRC32:$57500DD9
+com.apple.quarantine: 0081;6b2d0cd2;Safari;1037FFE2-A31F-4B15-AD9D-9739B864C762
+picture 1-dmg
+total 2416
+drwxr-xr-x@ 7 runner  staff     306 Dec 24 12:08 .
+drwxr-xr-x  4 root    wheel     128 Dec 24 12:15 ..
+-rw-r--r--  1 runner  staff  372244 Dec 24 12:08 .background.tiff
+-rw-r--r--  1 runner  staff   16388 Dec 24 12:08 .DS_Store
+-rw-r--r--  1 runner  staff  837311 Dec 24 12:07 .VolumeIcon.icns
+lrwxr-xr-x  1 runner  staff      13 Dec 24 12:08 Applications -> /Applications
+drwxr-xr-x  3 runner  staff     102 Dec 24 12:05 CLStudioVDL.app
+application file CLStudioVDL.app of folder Applications of startup disk
+com.apple.quarantine: 0081;6b2d0cd2;Safari;1037FFE2-A31F-4B15-AD9D-9739B864C762
+Executable=/Applications/CLStudioVDL.app/Contents/MacOS/CLStudioVDL
+Identifier=com.clstudiovdl.app
+Format=app bundle with Mach-O universal (x86_64 arm64)
+CodeDirectory v=20400 size=428 flags=0x2(adhoc) hashes=3+7 location=embedded
+Signature=adhoc
+Info.plist entries=37
+TeamIdentifier=not set
+Sealed Resources version=2 rules=13 files=61
+Internal requirements count=0 size=12
+/Applications/CLStudioVDL.app: rejected
+689M	/Applications/CLStudioVDL.app
+
+the message came after 18 s; buttons: missing value, Done, Move to Trash
+picture 2-first-open
+“CLStudioVDL” Not Opened, Apple could not verify “CLStudioVDL” is free of malware that may harm your Mac or compromise your privacy.
+button Done of window 1 of application process CoreServicesUIAgent
+_LSOpenURLsWithCompletionHandler() failed with error -128.
+picture 3-settings
+ static text “CLStudioVDL” was blocked to protect your Mac. of group 8 of scroll area 1 of group 1 of group 2 of splitter group 1 of group 1 of window Privacy & Security of application process System Settings
+ button “CLStudioVDL” was blocked to protect your Mac. of group 8 of scroll area 1 of group 1 of group 2 of splitter group 1 of group 1 of window Privacy & Security of application process System Settings
+picture 4-open-anyway
+Finder
+ System Settings
+ missing value
+ missing value
+ missing value
+left by the test before:
+ls: /Users/runner/Library/Application Support/CLStudioVDL: No such file or directory
+picture 5-app
+5400 /Applications/CLStudioVDL.app/Contents/MacOS/CLStudioVDL
+5408 /Applications/CLStudioVDL.app/Contents/Frameworks/CLStudioVDL Helper.app/Contents/MacOS/CLStudioVDL Helper --type=gpu-process --gpu-recent-crash-count=0 --
+5409 /Applications/CLStudioVDL.app/Contents/Frameworks/CLStudioVDL Helper.app/Contents/MacOS/CLStudioVDL Helper --type=utility --utility-sub-type=network.mojom.
+5410 /Applications/CLStudioVDL.app/Contents/Frameworks/CLStudioVDL Helper (Renderer).app/Contents/MacOS/CLStudioVDL Helper (Renderer) --type=renderer --user-dat
+drwx------  22 runner  staff   704 Dec 24 12:16 CLStudioVDL
+TV
+Apple, CLStudioVDL, File, Edit, View, Window, Help
+picture 6-dmg-dark
+"disk5" ejected.
+ended
