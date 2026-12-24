@@ -31,3 +31,39 @@ built dist/
 [ui-dub] Downloading Electron binary...
 [ui-dub] • 50 Test videos … ok
 [ui-dub] • 51 Home -> Dubbing: what is needed; the key for the Khmer voices in Settings (wrong key, right key) … ok
+[ui-dub] • 52 A new video: first the question whose it is … ok
+[ui-dub] • 53 Listen: choose a model, Stop, listen again; then it translates and makes the voices by itself … FAILED
+[ui-dub] page.screenshot: Timeout 12000ms exceeded.
+[ui-dub] Call log:
+[ui-dub]   - taking page screenshot
+[ui-dub]   - waiting for fonts to load...
+[ui-dub]   - fonts loaded
+[ui-dub] 
+[ui-dub]     at Object.shot (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-kit.mjs:65:62)
+[ui-dub]     at shot (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/dub-kit.mjs:45:174)
+[ui-dub]     at async file:///Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:46:136
+[ui-dub]     at async Object.step (/Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-kit.mjs:57:11)
+[ui-dub]     at async file:///Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:43:1 {
+[ui-dub]   log: [
+[ui-dub]     '  - taking page screenshot',
+[ui-dub]     '  - waiting for fonts to load...',
+[ui-dub]     '  - fonts loaded'
+[ui-dub]   ],
+[ui-dub]   name: 'TimeoutError'
+[ui-dub] }
+[ui-dub] 
+[ui-dub] • 54 A voice that is too long: one click makes the text shorter, and only this voice is made again … FAILED
+[ui-dub] Error: which voices fit: [], expected ["fits","fits","fits","long","fits","fits","fits","fits","fits","fits"]
+[ui-dub]     at must (file:///Users/runner/work/CLStudioVDL/CLStudioVDL/test/dub-kit.mjs:11:52)
+[ui-dub]     at same (file:///Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:13:74)
+[ui-dub]     at file:///Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:67:3
+[ui-dub]     at async Object.step (file:///Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-kit.mjs:57:11)
+[ui-dub]     at async file:///Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:66:1
+[ui-dub] 
+[ui-dub] • 55 The player: new voices, original sound, subtitles, keys … FAILED
+[ui-dub] Error: no subtitle in the player
+[ui-dub]     at must (file:///Users/runner/work/CLStudioVDL/CLStudioVDL/test/dub-kit.mjs:11:52)
+[ui-dub]     at file:///Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:75:3
+[ui-dub]     at async Object.step (file:///Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-kit.mjs:57:11)
+[ui-dub]     at async file:///Users/runner/work/CLStudioVDL/CLStudioVDL/test/ui-dub.mjs:73:1
+[ui-dub] 
