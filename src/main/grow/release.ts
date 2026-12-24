@@ -40,7 +40,7 @@ export async function exportRelease(p: MusicProject, meta: ReleaseMeta, license:
   const files: string[] = [];
   // audio: 16-bit / 44.1 kHz stereo WAV is accepted everywhere
   const wav = path.join(dir, `${safe}.wav`);
-  await ffmpeg(["-i", p.audio, "-vn", "-ac", "2", "-ar", "44100", "-sample_fmt", "s16", wav], { signal: o.signal });
+  await ffmpeg(["-i", p.audio, "-map", "0:a:0", "-ac", "2", "-ar", "44100", "-sample_fmt", "s16", wav], { signal: o.signal });
   files.push(wav);
   // cover: 3000x3000 RGB JPEG, no text/handles (stores reject social handles and URLs on covers)
   let src = o.cover && fs.existsSync(o.cover) ? o.cover : p.scenes.find(s => s.sing && s.image && fs.existsSync(s.image))?.image ?? p.scenes.find(s => s.image && fs.existsSync(s.image))?.image;

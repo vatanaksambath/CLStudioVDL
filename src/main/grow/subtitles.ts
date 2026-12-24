@@ -82,8 +82,8 @@ export async function burnDual(video: string, orig: TimedLine[], tr: string[], c
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(ass, dualAss(orig, tr, v.width, v.height, r));
   const know = await facts(video), even = (x: number) => Math.max(2, Math.round(x / 2) * 2), W = even(v.width), H = even(v.height);
-  await ffmpeg(["-i", video, "-vf", [...firstSteps(know, W, H), `scale=${W}:${H}${hdScale(know)}`, `subtitles=${filterPath(ass)}:fontsdir=${filterPath(fontsDir)}`, hdEnd()].join(","), "-c:v", "libx264", "-preset", "medium", "-crf", "19",
-    "-c:a", "copy", "-movflags", "+faststart", out], { signal });
+  await ffmpeg(["-i", video, "-map", "0:v:0", "-map", "0:a:0?", "-vf", [...firstSteps(know, W, H), `scale=${W}:${H}${hdScale(know)}`, `subtitles=${filterPath(ass)}:fontsdir=${filterPath(fontsDir)}`, hdEnd()].join(","), "-c:v", "libx264", "-preset", "medium", "-crf", "19",
+    ...(/^(aac|mp3)$/.test(know.soundCodec) ? ["-c:a", "copy"] : ["-c:a", "aac", "-b:a", "192k"]), "-movflags", "+faststart", out], { signal });
   fs.rmSync(ass, { force: true });
   return out;
 }

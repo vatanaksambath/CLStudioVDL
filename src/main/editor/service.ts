@@ -28,7 +28,12 @@ export class EditorService {
   private undo = new Map<string, string[]>();
   private redo = new Map<string, string[]>();
   private running = new Map<string, AbortController>();
+  private held = new Set<string>();
   constructor(private d: EditorDeps) {}
+
+  /** Claude works on its own copy of an edit. Until that copy is saved no other change is taken: it would be lost. */
+  hold(id: string, on: boolean): void { if (on) this.held.add(id); else this.held.delete(id); }
+  private free(id: string): void { if (this.held.has(id)) throw new Error("Claude is working on this edit. Wait until it is done, or press Stop."); }
 
   root(): string { return path.join(this.d.settings().outputDir, "Edits"); }
 
@@ -69,11 +74,12 @@ export class EditorService {
     });
   }
 
-  rename(id: string, name: string): EditProject { const p = this.get(id); p.name = name.trim() || p.name; return this.write(p); }
-  remove(id: string): void { fs.rmSync(path.join(this.root(), id), { recursive: true, force: true }); this.undo.delete(id); this.redo.delete(id); }
+  rename(id: string, name: string): EditProject { this.free(id); const p = this.get(id); p.name = name.trim() || p.name; return this.write(p); }
+  remove(id: string): void { this.free(id); fs.rmSync(path.join(this.root(), id), { recursive: true, force: true }); this.undo.delete(id); this.redo.delete(id); }
 
   /** Runs operations as ONE undo step. If any fails, nothing is changed. */
   apply(id: string, ops: EditOp[]): { project: EditProject; results: string[] } {
+    this.free(id);
     const p = this.get(id);
     const before = JSON.stringify(p);
     const results = ops.map(op => applyOp(p, op));         // throws -> nothing saved
@@ -91,12 +97,14 @@ export class EditorService {
   replace(id: string, next: EditProject, before: string): EditProject { this.pushUndo(id, before); return this.write(next); }
 
   undoStep(id: string): EditProject {
+    this.free(id);
     const u = this.undo.get(id); if (!u?.length) throw new Error("Nothing to undo.");
     const cur = this.get(id);
     (this.redo.get(id) ?? this.redo.set(id, []).get(id)!).push(JSON.stringify(cur));
     return this.write({ ...(JSON.parse(u.pop()!) as EditProject), dir: cur.dir });
   }
   redoStep(id: string): EditProject {
+    this.free(id);
     const r = this.redo.get(id); if (!r?.length) throw new Error("Nothing to redo.");
     const cur = this.get(id);
     (this.undo.get(id) ?? this.undo.set(id, []).get(id)!).push(JSON.stringify(cur));
@@ -106,26 +114,24 @@ export class EditorService {
   // ------------------------------------------------------------ media
   /** Adds files. `problems` names the files that cannot be used; when none can be used, nothing changes and the error says why. */
   async importMedia(id: string, files: string[], addToTimeline = true): Promise<EditProject & { problems: string[] }> {
-    const p = this.get(id);
-    const before = JSON.stringify(p);
-    const problems: string[] = [];
+    this.free(id);
+    const { dir } = this.get(id), found: MediaItem[] = [], problems: string[] = [];
+    const failed = (f: string, e: unknown) => { const why = (e as Error).message, name = path.basename(f); problems.push(why.includes(name) ? why : `${name}: ${why}`); };
     for (const f of files) {
-      try {
-        const m = await probe(f);
-        p.media.push(m);
-        await this.thumb(p, m).catch(() => undefined);
-        if (addToTimeline) {
-          if (m.kind === "audio") T.addAudio(p, m.id, 0, { role: "music", fadeOut: 2 });
-          else T.addClip(p, m.id);
-        }
-      } catch (e) { const why = (e as Error).message, name = path.basename(f); problems.push(why.includes(name) ? why : `${name}: ${why}`); }
+      try { const m = await probe(f); await this.thumb({ dir }, m).catch(() => undefined); found.push(m); } catch (e) { failed(f, e); }
+    }
+    this.free(id);
+    const p = this.get(id), before = JSON.stringify(p), first = !p.media.length;            // read now, not before: big files take time, and the person goes on with the edit
+    for (const m of found) {
+      p.media.push(m);
+      try { if (addToTimeline) { if (m.kind === "audio") T.addAudio(p, m.id, 0, { role: "music", fadeOut: 2 }); else T.addClip(p, m.id); } } catch (e) { failed(m.path, e); }
     }
     if (problems.length) this.d.log(`Could not import: ${problems.join("; ")}`, "warn");
     if (files.length && problems.length === files.length) throw new Error(problems.join(" "));
     if (p.clips.length && p.audio.some(a => a.role === "music")) T.fitMusicToVideo(p);
     // a first video sets the canvas shape
     const firstV = p.media.find(m => m.kind === "video" && m.width);
-    if (firstV && JSON.parse(before).media.length === 0) {
+    if (firstV && first) {
       const r = firstV.width / firstV.height;
       p.canvas.aspect = r > 1.3 ? "16:9" : r < 0.7 ? "9:16" : r < 0.9 ? "4:5" : "1:1";
       p.canvas.height = p.canvas.aspect === "16:9" ? Math.min(1080, firstV.height || 1080) : 1920;
@@ -134,7 +140,7 @@ export class EditorService {
     return { ...this.write(p), problems };
   }
 
-  private async thumb(p: EditProject, m: MediaItem): Promise<string | undefined> {
+  private async thumb(p: Pick<EditProject, "dir">, m: MediaItem): Promise<string | undefined> {
     const out = path.join(p.dir, "thumbs", `${m.id}.jpg`);
     if (fs.existsSync(out)) return out;
     if (m.kind === "audio") {
@@ -209,12 +215,15 @@ export class EditorService {
   }
   cancel(id: string) { this.running.get(id)?.abort(); }
 
-  async autoCaptions(id: string, style: CaptionStyle = "bold-pop", maxWords = 4, language?: string): Promise<{ project: EditProject; count: number }> {
+  /** `moved`: the clips were changed while the AI was listening, so the captions may not fit any more. */
+  async autoCaptions(id: string, style: CaptionStyle = "bold-pop", maxWords = 4, language?: string): Promise<{ project: EditProject; count: number; moved: boolean }> {
+    this.free(id);
     return this.task(id, "Making captions", async signal => {
-      const before = JSON.stringify(this.get(id));
-      const q = this.get(id);
-      const count = await this.captionsFor(q, style, maxWords, language, signal);
-      return { project: this.replace(id, q, before), count };
+      const q = this.get(id), count = await this.captionsFor(q, style, maxWords, language, signal);
+      this.free(id);
+      const p = this.get(id), before = JSON.stringify(p), moved = JSON.stringify(p.clips) !== JSON.stringify(q.clips);        // with all changes that were made in the meantime
+      p.texts = [...p.texts.filter(t => t.kind !== "caption"), ...q.texts.filter(t => t.kind === "caption")].sort((a, b) => a.start - b.start);
+      return { project: this.replace(id, p, before), count, moved };
     });
   }
 

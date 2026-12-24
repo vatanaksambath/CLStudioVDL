@@ -88,6 +88,7 @@ export class EditAssistant {
     const ctl = new AbortController();
     this.busy.set(id, ctl);
     const ed = this.d.editor;
+    ed.hold(id, true);
     let before = JSON.stringify(ed.get(id));
     let p: EditProject = JSON.parse(before);
     p.dir = ed.get(id).dir;
@@ -245,6 +246,6 @@ export class EditAssistant {
             : ctl.signal.aborted ? "Stopped." : err.message;
       onEvent({ kind: "error", text: msg });
       throw new Error(msg);
-    } finally { this.busy.delete(id); }
+    } finally { this.busy.delete(id); ed.hold(id, false); }
   }
 }

@@ -4,7 +4,7 @@ import { openEdit } from "./editor";
 import type { Aspect, LyricLine, MusicProject, MusicRenderSettings, PostItem, Scene, SceneMedia } from "../shared/music";
 import type { SafetyReport } from "../shared/grow";
 import { projectFormats } from "../shared/music";
-import { AUDIO_EXT, IMAGE_EXT, ask, dropFiles, emptyState, icon, showError, toast } from "./ui";
+import { AUDIO_EXT, IMAGE_EXT, ask as askAny, askAbout, dropFiles, emptyState, icon, showError, toast } from "./ui";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -20,6 +20,7 @@ let settingsCache: Awaited<ReturnType<Api["getSettings"]>> | null = null;
 let busy = false;
 let lyr: LyricLine[] = [];
 let view: 0 | 1 = 0;                 // which video shape the scene cards show
+const ask = askAbout(() => cur?.id);
 const media = (s: Scene, v: 0 | 1): SceneMedia => (v === 0 ? s : s.alt ?? { imageStatus: "todo", clipStatus: "todo" });
 
 async function run<T>(label: string, fn: () => Promise<T>): Promise<T | undefined> {
@@ -501,7 +502,7 @@ $("rvList").addEventListener("click", async e => {
   if (b.dataset.act === "approve") {
     await savePostFields(card);
     const when = card.querySelector<HTMLInputElement>('[data-f="scheduledAt"]')!.value;
-    if (!(await ask(when ? "Schedule on Facebook?" : "Post on Facebook now?", when ? `This video will be published on your Facebook Page at ${new Date(when).toLocaleString()}.` : "This video will be posted on your Facebook Page now.", { ok: when ? "Schedule" : "Post now" }))) return;
+    if (!(await askAny(when ? "Schedule on Facebook?" : "Post on Facebook now?", when ? `This video will be published on your Facebook Page at ${new Date(when).toLocaleString()}.` : "This video will be posted on your Facebook Page now.", { ok: when ? "Schedule" : "Post now" }))) return;
     b.disabled = true;
     // the safety check runs first: a ⛔ blocks, ⚠ warnings need a second OK
     const r = await run("Facebook", () => api.posts.approve(id, false));
@@ -509,7 +510,7 @@ $("rvList").addEventListener("click", async e => {
       reports[id] = r.report;
       if (!r.posted) {
         const w = r.report.items.filter(i => i.level === "warn").map(i => `⚠ ${i.label}: ${i.detail}`).join("\n\n");
-        if (await ask("Before posting, please read", `${w}\n\nPost anyway?`, { ok: "Post anyway" })) { const r2 = await run("Facebook", () => api.posts.approve(id, true)); if (r2) reports[id] = r2.report; }
+        if (await askAny("Before posting, please read", `${w}\n\nPost anyway?`, { ok: "Post anyway" })) { const r2 = await run("Facebook", () => api.posts.approve(id, true)); if (r2) reports[id] = r2.report; }
         renderPosts(await api.posts.list());
       }
     } else { reports = await api.posts.safetyAll(); renderPosts(await api.posts.list()); }
@@ -517,7 +518,7 @@ $("rvList").addEventListener("click", async e => {
   }
   if (b.dataset.act === "check") { b.disabled = true; await savePostFields(card); const r = await run("Check", () => api.posts.safety(id)); if (r) reports[id] = r; renderPosts(await api.posts.list()); }
   if (b.dataset.act === "reject") await api.posts.reject(id);
-  if (b.dataset.act === "remove" && (await ask("Remove from the list?", "The video file is kept.", { ok: "Remove" }))) await api.posts.remove(id);
+  if (b.dataset.act === "remove" && (await askAny("Remove from the list?", "The video file is kept.", { ok: "Remove" }))) await api.posts.remove(id);
 });
 api.posts.onChange(renderPosts);
 

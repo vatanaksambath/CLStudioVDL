@@ -121,6 +121,9 @@ export function ask(title: string, body = "", o: { ok?: string; cancel?: string;
   });
 }
 
+/** Questions about the project that is open on a page. When another project was opened before the answer, the answer is no: it was not meant for that one. */
+export const askAbout = (open: () => string | undefined) => async (...q: Parameters<typeof ask>): Promise<boolean> => { const id = open(); return (await ask(...q)) && open() === id; };
+
 /** Window over the page. Closes with Esc, or a click beside it. A field that is still being edited is saved first. */
 export function modal(html: string, cls = "", onClose?: () => void): { el: HTMLElement; close: () => void } {
   const back = document.createElement("div");

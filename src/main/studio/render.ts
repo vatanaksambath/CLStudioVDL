@@ -7,7 +7,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { LOUDNESS, presetSpec, type ClipLayout, type ClipPreset, type RepurposeOptions, type TimedText } from "../../shared/studio";
 import { ffmpeg, ffmpegPath } from "../music/ffmpeg";
-import { HD, HDR, facts, firstSteps, hdEnd, hdScale, hold, probe, stillInput, thumbnail } from "../editor/media";
+import { HD, HDR, WHOLE, facts, firstSteps, hdEnd, hdScale, hold, probe, stillInput, thumbnail } from "../editor/media";
 import { pictureAspect, tighten, type Signals, type SourceInfo, type Span } from "./analyze";
 import { clipAss, H, hookClearOfFaces, places, W, type Places } from "./captions";
 import { StudioError } from "./http";
@@ -77,7 +77,7 @@ export interface View { layout: ClipLayout; keys: Key[]; zoom: Key[] | null; loo
 export function viewGraph(info: SourceInfo, view: View, place: Places, fps: number, off: number): string {
   const b = info.picture, ar = pictureAspect(info), full = b.w === info.width && b.h === info.height;
   const colors = hdScale({ hdr: info.hdr, still: false, sd: info.sdColors });
-  const pre = [full ? "" : `crop=${b.w}:${b.h}:${b.x}:${b.y}`, `fps=${fps}:start_time=0`, "tpad=stop_mode=clone:stop_duration=3", info.hdr ? HDR : ""].filter(Boolean).join(",");
+  const pre = [info.fields ? WHOLE : "", full ? "" : `crop=${b.w}:${b.h}:${b.x}:${b.y}`, `fps=${fps}:start_time=0`, "tpad=stop_mode=clone:stop_duration=3", info.hdr ? HDR : ""].filter(Boolean).join(",");
   const post = hdEnd();
   if (view.layout === "blur" || view.layout === "safe-pad") {
     const p = place.picture!;

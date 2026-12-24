@@ -276,7 +276,7 @@ export class ClipMaker implements JobWork {
     let caps: TimedText[] = [], seconds: number;
     fs.mkdirSync(path.dirname(out), { recursive: true });
     if (own) {
-      await ffmpeg(["-i", own, "-vn", "-af", `highpass=f=70,${loudness(0, "I=-16:TP=-2:LRA=9")},aresample=48000`, "-ac", "1", "-t", room.seconds.toFixed(3), "-c:a", "pcm_s16le", out], { signal }).catch(e => { if (signal?.aborted) throw e; throw new StudioError("corrupt_file", "Your voice recording cannot be read.", { retryable: false, hint: "Record it again or use an mp3, wav or m4a file." }); });
+      await ffmpeg(["-i", own, "-map", "0:a:0", "-af", `highpass=f=70,${loudness(0, "I=-16:TP=-2:LRA=9")},aresample=48000`, "-ac", "1", "-t", room.seconds.toFixed(3), "-c:a", "pcm_s16le", out], { signal }).catch(e => { if (signal?.aborted) throw e; throw new StudioError("corrupt_file", "Your voice recording cannot be read.", { retryable: false, hint: "Record it again or use an mp3, wav or m4a file." }); });
       seconds = await mediaDuration(out);
       const full = await mediaDuration(own).catch(() => seconds);
       if (full > room.seconds + 0.5) notes.push(`${clip.clip_id}: your recording is ${full.toFixed(0)} s long, the clip has room for ${room.seconds.toFixed(0)} s. The end is cut.`);

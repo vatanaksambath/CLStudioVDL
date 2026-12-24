@@ -5,7 +5,8 @@ import type { AudioClip, Clip, EditProject, MediaItem, TextItem } from "../share
 import { TRANSITIONS, FILTERS, NO_ADJUST } from "../shared/editor";
 import type { EditOp } from "../main/editor/ops";
 import { at, clipLen, duration, layout } from "../main/editor/timeline";
-import { AUDIO_EXT, VIDEO_EXT, VIDEO_IMAGE_EXT, ask, dropFiles, openTab, showError, showShortcuts, toast } from "./ui";
+import { AUDIO_EXT, VIDEO_EXT, VIDEO_IMAGE_EXT, askAbout, dropFiles, openTab, showError, showShortcuts, toast } from "./ui";
+import { onCopy, playUrl, watchPlayer } from "./player";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -27,6 +28,7 @@ async function run<T>(label: string, fn: () => Promise<T>): Promise<T | undefine
   try { return await fn(); } catch (e) { showError(label, e); return undefined; }
 }
 const dur = () => (cur ? duration(cur) : 0);
+const ask = askAbout(() => cur?.id);
 
 // ------------------------------------------------------------ projects
 async function refreshList(select?: string) {
@@ -40,12 +42,16 @@ async function load(id: string) {
   cur = await api.editor.get(id);
   thumbs = await api.editor.thumbs(id);
   sel = null; t = clamp(t, 0, dur()); stop();
-  show();
+  show(); morePreviews();
 }
+/** When this window cannot show one kind of file, the small copies for the other clips are made in the background too. */
+function morePreviews() { if (cur?.media.length) void api.preview.more(cur.media.map(m => m.path)).catch(() => undefined); }
+onCopy(morePreviews);
 async function op(...ops: EditOp[]) {
   if (!cur) return;
   const r = await run("Edit", () => api.editor.apply(cur!.id, ops));
-  if (r) { cur = { ...r.project, canUndo: true, canRedo: false }; show(); }
+  if (r && r.project.id === cur?.id) cur = { ...r.project, canUndo: true, canRedo: false };
+  show();                                                                    // also after an error: the fields show what is saved
 }
 
 // ------------------------------------------------------------ rendering the UI
@@ -264,7 +270,7 @@ function paint() {
       if (im.dataset.src !== m.path) { im.src = fileUrl(m.path); im.dataset.src = m.path; }
       v.pause();
     } else {
-      if (v.dataset.src !== m.path) { v.src = fileUrl(m.path); v.dataset.src = m.path; }
+      if (v.dataset.src !== m.path) { v.src = playUrl(m.path); v.dataset.src = m.path; }
       const want = hit.source;
       v.muted = c.muted || cur.master.clipAudio === 0;
       v.volume = clamp(c.volume * cur.master.clipAudio * cur.master.volume, 0, 1);
@@ -301,7 +307,7 @@ function syncAudio() {
   for (const a of p.audio) {
     const m = p.media.find(x => x.id === a.mediaId); if (!m) continue;
     let el = audios.get(a.id);
-    if (!el) { el = new Audio(fileUrl(m.path)); audios.set(a.id, el); }
+    if (!el) { el = watchPlayer(new Audio(playUrl(m.path))); audios.set(a.id, el); }
     const local = t - a.start, len = a.out - a.in;
     const on = playing && local >= 0 && local < len;
     const fade = Math.min(1, a.fadeIn ? local / a.fadeIn : 1, a.fadeOut ? (len - local) / a.fadeOut : 1);
@@ -457,18 +463,19 @@ for (const el of [document.querySelector<HTMLElement>(".ebin")!, document.queryS
   dropFiles(el, [...VIDEO_EXT, ...VIDEO_IMAGE_EXT, ...AUDIO_EXT], f => void importFiles(f), "videos, pictures or songs");
 const importFiles = (given?: string[]) => run("Import", async () => {
   if (!cur) { const p = await api.editor.create("New edit", gv("eNewAspect") as EditProject["canvas"]["aspect"]); await refreshList(p.id); }
-  const files = given ?? await api.pickMedia();
+  const { id } = cur!, files = given ?? await api.pickMedia();
   if (!files.length) return;
   status("Importing…");
-  const { problems, ...p } = await api.editor.importMedia(cur!.id, files).finally(() => status(""));
-  cur = p;
-  thumbs = await api.editor.thumbs(cur.id); fitZoom(); show();
+  const { problems, ...p } = await api.editor.importMedia(id, files).finally(() => status(""));
+  if (cur?.id === id) { cur = p; thumbs = await api.editor.thumbs(id); fitZoom(); show(); morePreviews(); }        // or another edit was opened in the meantime
   if (problems.length) toast(problems.slice(0, 3).join(" ") + (problems.length > 3 ? ` And ${problems.length - 3} more.` : ""), "warn", { title: problems.length === 1 ? "One file was not added" : `${problems.length} files were not added`, ms: 12000 });
 });
 $("eAddText").onclick = () => cur && op({ type: "add_text", text: { text: "YOUR TEXT", start: t, end: Math.min(t + 3, Math.max(dur(), t + 3)), y: 0.2, size: 7, kind: "title", anim: "pop" } }).then(() => { const x = cur!.texts.reduce((a, b) => (Math.abs(b.start - t) < Math.abs(a.start - t) ? b : a)); sel = { kind: "text", id: x.id }; showInspectorTab(); show(); });
 $("eSil").onclick = () => cur && run("Silences", async () => {
+  const { id } = cur!;
   status("Finding silences…");
-  const s = await api.editor.silences(cur!.id); status("");
+  const s = await api.editor.silences(id).finally(() => status(""));
+  if (cur?.id !== id) return;                                                // another edit was opened in the meantime
   if (!s.length) { toast("No silences found.", "info"); return; }
   const total = s.reduce((a, r) => a + r.end - r.start, 0);
   if (await ask(`Cut out ${s.length} quiet parts?`, `Together they are ${total.toFixed(1)} seconds.`, { ok: "Cut them" })) await op({ type: "remove_ranges", ranges: s });
@@ -476,7 +483,8 @@ $("eSil").onclick = () => cur && run("Silences", async () => {
 $("eCaps").onclick = () => cur && run("Captions", async () => {
   if (cur!.texts.some(x => x.kind === "caption") && !(await ask("Replace the existing captions?", "", { ok: "Replace" }))) return;
   const r = await api.editor.captions(cur!.id, gv("eCapStyle"));
-  cur = { ...r.project, canUndo: true }; show();
+  if (r.project.id === cur?.id) { cur = { ...r.project, canUndo: true }; show(); }
+  if (r.moved) toast("You changed the clips while the captions were being made. Please check the times of the captions, or make them again.", "warn", { ms: 12000 });
 });
 $("eFitMusic").onclick = () => op({ type: "fit_music" });
 $("eTransAll").onclick = () => op({ type: "set_transition", clipId: "all", transition: "fade", duration: 0.5 });

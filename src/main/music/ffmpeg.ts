@@ -1,6 +1,7 @@
 // ffmpeg helpers. Uses the ffmpeg bundled with the app (ffmpeg-static), or FAS_FFMPEG / system ffmpeg.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 
 let cached: string | null = null;
 
@@ -32,12 +33,14 @@ export const loudness = (seconds: number, target = "I=-14:TP=-1.5:LRA=11") => `l
 /** Sound from the first moment on: sound that starts later than the picture, or has holes, stays in its place. */
 export const steady = (rate = 48000) => `aresample=${rate}:async=1:first_pts=0`;
 
-export interface RunOpts { signal?: AbortSignal; onProgress?: (sec: number) => void; cwd?: string }
+/** `low`: work in the background that must not slow down the rest of the computer. */
+export interface RunOpts { signal?: AbortSignal; onProgress?: (sec: number) => void; cwd?: string; low?: boolean }
 
 /** Runs ffmpeg; rejects with the last lines of stderr on failure. */
 export function ffmpeg(args: string[], opts: RunOpts = {}): Promise<void> {
   return new Promise((resolve, reject) => {
     const p = spawn(ffmpegPath(), ["-hide_banner", "-y", ...args], { stdio: ["ignore", "ignore", "pipe"], cwd: opts.cwd });
+    if (opts.low && p.pid) try { os.setPriority(p.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* only slower for the others */ }
     let err = "";
     p.stderr.on("data", (d: Buffer) => {
       const s = d.toString(); err = (err + s).slice(-4000);
@@ -59,7 +62,7 @@ export function ffmpeg(args: string[], opts: RunOpts = {}): Promise<void> {
 /** Decodes any audio file to mono float32 PCM at `rate` Hz. */
 export function decodeAudio(file: string, rate = 22050): Promise<Float32Array> {
   return new Promise((resolve, reject) => {
-    const p = spawn(ffmpegPath(), ["-hide_banner", "-v", "error", "-i", file, "-vn", "-af", steady(rate), "-ac", "1", "-ar", String(rate), "-f", "f32le", "-"],
+    const p = spawn(ffmpegPath(), ["-hide_banner", "-v", "error", "-i", file, "-map", "0:a:0", "-af", steady(rate), "-ac", "1", "-ar", String(rate), "-f", "f32le", "-"],
       { stdio: ["ignore", "pipe", "pipe"] });
     const chunks: Buffer[] = []; let err = "";
     p.stdout.on("data", (d: Buffer) => chunks.push(d));
@@ -74,17 +77,33 @@ export function decodeAudio(file: string, rate = 22050): Promise<Float32Array> {
   });
 }
 
-/** Duration in seconds of a media file (parsed from ffmpeg's header output). */
-export function mediaDuration(file: string): Promise<number> {
+/** All that ffmpeg says while it runs. For reading facts from a file; how it ends does not matter. */
+export function ffmpegSays(args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    const p = spawn(ffmpegPath(), ["-hide_banner", "-i", file], { stdio: ["ignore", "ignore", "pipe"] });
+    const p = spawn(ffmpegPath(), ["-hide_banner", ...args], { stdio: ["ignore", "ignore", "pipe"] });
     let err = "";
     p.stderr.on("data", (d: Buffer) => (err += d.toString()));
     p.on("error", reject);
-    p.on("close", () => {
-      const m = /Duration: (\d+):(\d+):(\d+\.\d+)/.exec(err);
-      if (!m) return reject(new Error(`Could not read the length of ${file}`));
-      resolve(+m[1] * 3600 + +m[2] * 60 + +m[3]);
-    });
+    p.on("close", () => resolve(err));
   });
+}
+
+const clock = (m: RegExpMatchArray | null | undefined) => (m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 0);
+/** The length in seconds that the header of a file gives (0 = none). `says` = what ffmpeg says about the file. */
+export const headerLength = (says: string) => clock(/Duration: (\d+):(\d+):(\d+\.\d+)/.exec(says));
+/**
+ * The real length in seconds (0 = not known). Recordings of a browser, raw AAC and some MP3 do not say how long they are, or ffmpeg only
+ * guesses it from the size (often much too long): these are read once to the end.
+ */
+export async function realLength(file: string, says: string): Promise<number> {
+  const header = headerLength(says);
+  if (header && !/Estimating duration from bitrate/.test(says)) return header;
+  return clock([...(await ffmpegSays(["-i", file, "-c", "copy", "-f", "null", "-"])).matchAll(/time=(\d+):(\d+):(\d+\.\d+)/g)].pop()) || header;
+}
+
+/** Length of a media file in seconds. */
+export async function mediaDuration(file: string): Promise<number> {
+  const sec = await realLength(file, await ffmpegSays(["-i", file]));
+  if (!sec) throw new Error(`Could not read the length of ${file}`);
+  return sec;
 }

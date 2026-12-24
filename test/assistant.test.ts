@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import Anthropic from "@anthropic-ai/sdk";
 import { EditorService } from "../src/main/editor/service.ts";
 import { EditAssistant, type AssistantEvent } from "../src/main/editor/assistant.ts";
+import * as T from "../src/main/editor/timeline.ts";
 import { ffmpegPath } from "../src/main/music/ffmpeg.ts";
 import type { Settings } from "../src/shared/types.ts";
 
@@ -134,4 +135,41 @@ test("assistant turns API errors into plain messages and keeps the project safe"
   const asst = new EditAssistant({ editor, client: () => client, model: () => "claude-opus-5-5", log: () => {} });
   await assert.rejects(asst.send(p0.id, "cut it", () => {}), /API key is not valid/);
   assert.equal(editor.get(p0.id).clips.length, 1);
+});
+
+test("nothing gets lost: changes that are made while Claude, the captions or an import are still at work", async () => {
+  const p = editor.create("Busy", "9:16"), texts = () => editor.get(p.id).texts.map(t => t.text), add = (text: string) => editor.apply(p.id, [{ type: "add_text", text: { text, start: 0, end: 1 } }]);
+  // an import reads the file for a while: the text that was added in the meantime stays
+  const work = editor.importMedia(p.id, [vid]);
+  add("during the import"); await work;
+  assert.deepEqual([texts(), editor.get(p.id).clips.length, editor.get(p.id).canvas.aspect], [["during the import"], 1, "9:16"]);
+
+  // the same for captions; the person hears about it when the clips were changed
+  const real = editor.captionsFor;
+  const listen = (meanwhile: () => void) => { editor.captionsFor = async q => { meanwhile(); q.texts = q.texts.filter(t => t.kind !== "caption"); T.addText(q, { text: "Hello", start: 0, end: 1, kind: "caption" }); return 1; }; return editor.autoCaptions(p.id); };
+  assert.equal((await listen(() => add("during the captions"))).moved, false);
+  assert.deepEqual(texts(), ["during the import", "during the captions", "Hello"]);
+  assert.equal((await listen(() => void editor.apply(p.id, [{ type: "split", time: 4 }]))).moved, true);
+  assert.deepEqual([texts(), editor.get(p.id).clips.length], [["during the import", "during the captions", "Hello"], 2], "the old captions are replaced, the cut stays");
+  editor.captionsFor = real;
+
+  // Claude works on its own copy: other changes have to wait, and say so
+  const wait = /Claude is working on this edit\. Wait until it is done, or press Stop\./, tried: string[] = [], other = editor.create("Other edit");
+  const fake = fakeClaude([
+    () => ({ stop_reason: "tool_use", content: [tool("t1", "add_text", { text: "By Claude", start: 2, end: 3 })] }),
+    () => {
+      for (const [name, f] of Object.entries({ apply: () => add("lost"), undo: () => editor.undoStep(p.id), redo: () => editor.redoStep(p.id), rename: () => editor.rename(p.id, "x"), remove: () => editor.remove(p.id) }))
+        try { f(); tried.push(`${name} was taken`); } catch (e) { tried.push(wait.test((e as Error).message) ? name : `${name}: ${(e as Error).message}`); }
+      editor.rename(other.id, "Still free");
+      return { stop_reason: "end_turn", content: [{ type: "text", text: "Done." }] };
+    },
+  ]);
+  const asst = new EditAssistant({ editor, client: () => fake.client, model: () => "claude-opus-5-5", log: () => {} });
+  const turn = asst.send(p.id, "Add a text", () => {});
+  await Promise.all([assert.rejects(editor.importMedia(p.id, [vid]), wait), assert.rejects(editor.autoCaptions(p.id), wait), turn]);
+  assert.deepEqual(tried, ["apply", "undo", "redo", "rename", "remove"]);
+  assert.deepEqual([texts().at(-1), texts().length, editor.get(other.id).name], ["By Claude", 4, "Still free"]);
+  add("after Claude"); assert.equal(texts().at(-1), "after Claude");                       // free again
+  (asst as any).d.client = () => { throw new Error("no key"); };
+  await assert.rejects(asst.send(p.id, "again", () => {})); add("after an error"); assert.equal(texts().at(-1), "after an error");
 });

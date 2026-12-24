@@ -328,6 +328,13 @@ await step("06 Video Editor: new edit, import, split, trim, text, inspector", as
   await win.waitForFunction(n => document.querySelectorAll("#eTrackV .eclip").length === n, before);
 });
 
+/** Deletes the open edit and goes back to the main one (three clips). */
+async function deleteEdit(id, main) {
+  await win.click("#eDel");
+  await win.waitForFunction(id => ![...document.querySelector("#eProject").options].some(o => o.value === id), id);
+  await win.selectOption("#eProject", main);
+  await win.waitForFunction(() => document.querySelectorAll("#eTrackV .eclip").length === 3);
+}
 await step("06c Import button: a GIF with a strange name, and a clear message for a broken file", async () => {
   const main = await win.$eval("#eProject", s => s.value), gif = path.join(tmp, "Zara's 100% bamboo #1.gif"), broken = path.join(tmp, "broken clip.mp4");
   run("-f", "lavfi", "-i", "testsrc2=s=320x180:r=10:d=1", gif); fs.writeFileSync(broken, "not a video");
@@ -344,10 +351,40 @@ await step("06c Import button: a GIF with a strange name, and a clear message fo
   await win.waitForFunction(() => [...document.querySelectorAll(".toast.error")].some(t => /Import/.test(t.textContent) && /broken clip\.mp4/.test(t.textContent)));
   await win.evaluate(() => { window.__uiErrors.splice(0); document.querySelectorAll(".toast .tx").forEach(b => b.click()); });
   if ((await win.locator("#eTrackV .eclip").count()) !== 1) throw new Error("The edit changed.");
-  await win.click("#eDel");
-  await win.waitForFunction(m => [...document.querySelector("#eProject").options].some(o => o.value === m), main);
-  await win.selectOption("#eProject", main);
-  await win.waitForFunction(() => document.querySelectorAll("#eTrackV .eclip").length === 3);
+  // another edit is opened before the question is answered: nothing is deleted
+  const mine = await win.$eval("#eProject", s => s.value);
+  await win.evaluate(async main => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), s = document.querySelector("#eProject");
+    document.querySelector("#eDel").click(); await wait(50); s.value = main; s.dispatchEvent(new Event("change", { bubbles: true })); await wait(400); document.querySelector("#askOk")?.click(); await wait(400);
+  }, main);
+  const left = await win.evaluate(async () => (await window.api.editor.list()).map(p => p.id));
+  if (!left.includes(main) || !left.includes(mine)) throw new Error(`A question about one edit deleted another one: ${left}`);
+  await win.selectOption("#eProject", mine);
+  await win.waitForFunction(() => document.querySelectorAll("#eTrackV .eclip").length === 1);
+  await deleteEdit(mine, main);
+});
+
+await step("06d Phone videos (HEVC) on a PC that cannot show them: a note, then the picture; the edit keeps the original files", async () => {
+  const main = await win.$eval("#eProject", s => s.value), phone = path.join(tmp, "IMG_1234 #1.MOV"), silent = path.join(tmp, "silent 100%.mp4"), dolby = path.join(tmp, "dolby.mp4");
+  const hevc = ["-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=error", "-tag:v", "hvc1", "-pix_fmt", "yuv420p"];
+  run("-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=6", "-f", "lavfi", "-i", "sine=f=400:d=6", ...hevc, "-c:a", "aac", phone);          // the player gives no error for this one: only the picture is missing
+  run("-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=6", ...hevc, silent);
+  run("-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=6", "-f", "lavfi", "-i", "sine=f=400:d=6", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "ac3", dolby);
+  await win.click("#eNew");
+  await win.waitForFunction(m => document.querySelector("#eProject").value !== m && !document.querySelector("#eTrackV .eclip"), main);
+  await stubDialog([phone, silent, dolby]);
+  await win.click("#eImport");
+  await win.waitForFunction(() => /cannot show HEVC videos here.*small copy.*original file/.test(document.querySelector("#eVideo + .pvnote")?.textContent ?? ""));
+  const shown = (w, h) => win.waitForFunction(([w, h]) => { const v = document.querySelector("#eVideo"); return v.videoWidth === w && v.videoHeight === h && v.readyState >= 2 && !v.nextElementSibling?.matches(".pvnote"); }, [w, h], { timeout: 60_000 });
+  await shown(540, 960);
+  const go = sec => win.evaluate(sec => { const r = document.querySelector("#eRuler"), a = document.querySelector("#eTrackV").getBoundingClientRect().left, last = [...document.querySelectorAll("#eTrackV .eclip")].pop().getBoundingClientRect(), y = r.getBoundingClientRect().top + 6;
+    r.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, clientX: a + ((last.right - a) * sec) / 18, clientY: y })); document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true })); }, sec);
+  await go(9); await shown(960, 540);                                                       // the second one was made in the background
+  await go(13); await shown(640, 360);
+  await win.click("#ePlay"); await win.waitForFunction(() => document.querySelector("#eVideo").webkitAudioDecodedByteCount > 0, null, { timeout: 30_000 }); await win.click("#ePlay");      // Dolby sound
+  const media = await win.evaluate(async () => (await window.api.editor.get(document.querySelector("#eProject").value)).media.map(m => m.path));
+  if (media.length !== 3 || media[0] !== phone || media[1] !== silent || media[2] !== dolby) throw new Error(`The edit must keep the original files: ${media}`);
+  await deleteEdit(await win.$eval("#eProject", s => s.value), main);
 });
 
 await step("07 Claude in the editor: one request, it cuts pauses, adds a title, look and fades", async () => {

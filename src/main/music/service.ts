@@ -483,7 +483,7 @@ export class MusicService {
         const len = Math.max(0.5, Math.min(sc.end - sc.start, maxLen));
         // the part of the song sung in this scene (vocals stem if there is one), from the scene start
         const audio = path.join(dir, `${tag}.mp3`);
-        await ffmpeg(["-ss", sc.start.toFixed(3), "-t", len.toFixed(3), "-i", p.vocals ?? p.audio!, "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "128k", audio], { signal });
+        await ffmpeg(["-ss", sc.start.toFixed(3), "-t", len.toFixed(3), "-i", p.vocals ?? p.audio!, "-map", "0:a:0", "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "128k", audio], { signal });
         const out = path.join(dir, `${tag}_${Date.now() % 100000}.mp4`);
         if (useKling) {
           await kling!.lipSync({ videoId: m.klingVideoId!, audio, out, signal, log: msg => this.d.log(msg) });

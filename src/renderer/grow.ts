@@ -6,6 +6,7 @@ import { LANGUAGES } from "../shared/grow";
 import type { MusicProject } from "../shared/music";
 import { projectFormats } from "../shared/music";
 import { openMusic } from "./music";
+import { playUrl } from "./player";
 import { CPM_LABEL, clock, marketLanguages, marketsOf, zonedTime } from "../shared/markets";
 import { IMAGE_EXT, VIDEO_EXT, ask, copyText as copy, dropFiles, emptyState, errMsg, esc, fileUrl as fileLink, fmtNum, icon, mmss, showError, toast } from "./ui";
 
@@ -147,7 +148,7 @@ function showSource() {
   const s = src(), p = curProject();
   const file = s?.kind === "file" ? s.file : p ? (s?.kind === "music" && s.variant === 1 ? p.outputs.alt : p.outputs.full) : undefined;
   const v = $<HTMLVideoElement>("kPrev");
-  if (file) v.src = fileUrl(file); else v.removeAttribute("src");
+  if (file) v.src = playUrl(file); else v.removeAttribute("src");
   $("kMusicOnly").hidden = !p;
   $("kPackOut").innerHTML = ""; $("kThumbOut").innerHTML = ""; $("kMomentList").innerHTML = ""; $("kShortOut").innerHTML = ""; $("kSubOut").innerHTML = ""; $("kRelOut").innerHTML = "";
   $("kShortOpts").hidden = true; $("kPackShow").hidden = true;

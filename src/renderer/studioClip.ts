@@ -4,6 +4,7 @@ import type { Api } from "../preload/preload";
 import type { CheckItem } from "../shared/grow";
 import { LAYOUTS, postText, presetSpec, type ClipLayout, type ClipPatch, type ClipPreset, type ClipSource, type StudioClip, type StudioJob, type TimedText } from "../shared/studio";
 import { copyText, errMsg, esc, fileUrl, icon, mmss, modal, redraw, taken, toast } from "./ui";
+import { playUrl } from "./player";
 import { act, fail, showSub, toEditor, toReview } from "./studio";
 
 const api = (window as unknown as { api: Api }).api;
@@ -159,7 +160,7 @@ function cutPage() {
   const { src: s, srcError, clip: c } = win!, el = q("#cwBody");
   if (!s) { el.innerHTML = srcError ? `<div class="hint">${icon("warn")}<span>${esc(srcError)}</span></div>` : `<p class="muted">Opening the source video…</p>`; return; }
   if (el.querySelector<HTMLElement>("#cwBox")?.dataset.clip !== c.clip_id) {
-    el.innerHTML = `<div class="srcbox" id="cwBox" data-clip="${esc(c.clip_id)}"><video id="cwSrc" preload="auto" src="${fileUrl(s.file)}"></video><div id="cwWin" class="cropwin" title="Drag it to the left or right"></div><button class="vplay" data-c="srcplay" title="Play / stop">${icon("play")}</button></div>
+    el.innerHTML = `<div class="srcbox" id="cwBox" data-clip="${esc(c.clip_id)}"><video id="cwSrc" preload="auto" src="${playUrl(s.file)}"></video><div id="cwWin" class="cropwin" title="Drag it to the left or right"></div><button class="vplay" data-c="srcplay" title="Play / stop">${icon("play")}</button></div>
       <div class="trim"><div class="tbar" title="Click to look at this moment"><div id="cwSel"></div><div id="cwHead"></div></div><input type="range" id="cwA" step="0.1" title="Start of the clip"><input type="range" id="cwB" step="0.1" title="End of the clip"></div>
       <div class="row wrap trow2"><label>Start <input id="cwAt" class="mono t"></label><button data-c="seta" title="Use the moment you see now">Start here</button><label>End <input id="cwBt" class="mono t"></label><button data-c="setb" title="Use the moment you see now">End here</button><button data-c="part">${icon("play")} Play this part</button><span id="cwLen" class="small muted"></span></div>
       <div class="row wrap"><label>Picture <select id="cwLay">${LAYOUTS.map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join("")}</select></label><span class="small muted grow" id="cwWhy"></span></div>
@@ -169,7 +170,6 @@ function cutPage() {
     v.addEventListener("loadedmetadata", () => { v.currentTime = win?.clip.start_sec ?? 0; });
     v.addEventListener("timeupdate", () => { if (!v.paused && v.dataset.until && v.currentTime >= Number(v.dataset.until)) { v.pause(); delete v.dataset.until; } head(); });
     for (const n of ["play", "pause"]) v.addEventListener(n, () => { const b = win?.el.querySelector<HTMLElement>('[data-c="srcplay"]'); if (b) b.innerHTML = icon(v.paused ? "play" : "pause"); });
-    v.addEventListener("error", () => { const b = win?.el.querySelector("#cwBox"); if (b && !b.querySelector(".nosrc")) b.insertAdjacentHTML("beforeend", `<div class="nosrc">This window cannot play this kind of file. Trimming with the numbers works.</div>`); });
     q(".tbar").addEventListener("click", e => { const r = q(".tbar").getBoundingClientRect(); look(cut.lo + ((e.clientX - r.left) / r.width) * (cut.hi - cut.lo)); });
     dragPicture(q("#cwWin"));
   }

@@ -290,7 +290,7 @@ export async function mixdownAudio(p: EditProject, out: string, signal?: AbortSi
     const sound = m.kind === "video" && m.hasAudio && !c.muted;
     const chain = [steady(16000), c.reverse ? `apad,atrim=end=${(c.out - c.in).toFixed(3)},areverse` : "", c.speed !== 1 ? atempo(c.speed) : "", "aformat=sample_fmts=s16:channel_layouts=mono", "apad", `atrim=end=${len.toFixed(3)}`].filter(Boolean).join(",");
     await ffmpeg(sound
-      ? ["-ss", c.in.toFixed(3), "-t", (c.out - c.in + 0.1).toFixed(3), "-i", m.path, "-vn", "-af", chain, "-c:a", "pcm_s16le", f]
+      ? ["-ss", c.in.toFixed(3), "-t", (c.out - c.in + 0.1).toFixed(3), "-i", m.path, "-map", "0:a:0", "-af", chain, "-c:a", "pcm_s16le", f]
       : ["-f", "lavfi", "-t", len.toFixed(3), "-i", "anullsrc=r=16000:cl=mono", "-c:a", "pcm_s16le", f], { signal });
     parts.push(path.basename(f));
   }

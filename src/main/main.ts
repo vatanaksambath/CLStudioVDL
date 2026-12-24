@@ -18,13 +18,14 @@ import type { ExportOptions } from "../shared/editor";
 import { lyricStats, SUNO_STEPS } from "./music/songwriter";
 import { bestPostTimes, upcomingSlots } from "../shared/markets";
 import { JobQueue } from "./queue";
+import { PreviewCopies } from "./preview";
 import { FlowDriver } from "./flow/driver";
 import { loadSelectors } from "./flow/selectors";
 import { getApiKeys, getSecret, getSettings, setApiKey, updateSettings } from "./settings";
 import { generateStory, planToJobs, type StoryPlan } from "./story/story";
 import { TEMPLATES } from "./story/templates";
 import { machineId, verifyLicense } from "./license";
-import type { Job, LogLine, NewJob, SecretName, Settings, StoryRequest } from "../shared/types";
+import type { Job, LogLine, NewJob, PlayerProblem, SecretName, Settings, StoryRequest } from "../shared/types";
 import type { LyricLine, MusicProject, PostItem } from "../shared/music";
 
 // fonts for ffmpeg (lyrics, titles). In the installed app they are unpacked next to app.asar, because ffmpeg cannot read inside it.
@@ -38,6 +39,7 @@ let editor: EditorService;
 let assistant: EditAssistant;
 let grow: GrowService;
 let studio: StudioService;
+let previews: PreviewCopies;
 const logs: LogLine[] = [];
 
 function log(msg: string, level: LogLine["level"] = "info"): void {
@@ -117,12 +119,16 @@ function registerIpc(): void {
   ipcMain.handle("dialog:audio", pick("Audio", ["mp3", "wav", "m4a", "flac", "ogg"]));
   ipcMain.handle("dialog:media", pick("Video, pictures, sound", ["mp4", "mov", "webm", "mkv", "m4v", "png", "jpg", "jpeg", "webp", "gif", "bmp", "jfif", "avif", "mp3", "wav", "m4a", "aac", "flac", "ogg"], true));
 
+  // small copies of files that a player in the window cannot show
+  ipcMain.handle("preview:get", (_e, file: string, problem: PlayerProblem) => previews.get(file, problem));
+  ipcMain.handle("preview:more", (_e, files: string[]) => previews.more(files));
+
   // ---------- video editor ----------
   ipcMain.handle("editor:list", () => editor.list());
   ipcMain.handle("editor:get", (_e, id: string) => editor.get(id));
   ipcMain.handle("editor:create", (_e, name: string, aspect: "9:16" | "16:9" | "1:1" | "4:5") => editor.create(name, aspect));
   ipcMain.handle("editor:rename", (_e, id: string, name: string) => editor.rename(id, name));
-  ipcMain.handle("editor:remove", (_e, id: string) => { assistant.reset(id); editor.remove(id); });
+  ipcMain.handle("editor:remove", (_e, id: string) => { editor.remove(id); assistant.reset(id); });
   ipcMain.handle("editor:apply", (_e, id: string, ops: EditOp[]) => editor.apply(id, ops));
   ipcMain.handle("editor:undo", (_e, id: string) => editor.undoStep(id));
   ipcMain.handle("editor:redo", (_e, id: string) => editor.redoStep(id));
@@ -326,6 +332,8 @@ app.whenReady().then(async () => {
     queueFile: (...a) => music.queueFile(...a), fileInUse: f => music.posts().some(p => path.resolve(p.video) === path.resolve(f)) || editor.uses(f), editor, log, emit: (ch, data) => ui?.webContents.send(ch, data),
     ...(fake ? { bases: { youtube: `${fake}/yt`, graph: `${fake}/graph`, bilibili: `${fake}/bili`, bilibiliSearch: `${fake}/bilisearch`, tiktokWeb: `${fake}/ttweb`, youtubeWeb: `${fake}/ytweb` } } : {}),
   });
+  previews = new PreviewCopies(path.join(app.getPath("userData"), "preview"), p => ui?.webContents.send("preview:progress", p), m => log(m, "warn"));
+  previews.clean();
   registerIpc();
   if (process.env.FAS_E2E) {
     const { runE2E } = await import("./e2e");
@@ -341,7 +349,7 @@ app.whenReady().then(async () => {
 let stopping = false;
 app.on("before-quit", e => {
   if (stopping || !studio) return;
-  e.preventDefault(); stopping = true;
+  e.preventDefault(); stopping = true; previews.stop();
   void Promise.race([studio.stop(), new Promise(r => setTimeout(r, 4000))]).catch(() => undefined).then(() => app.quit());
 });
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });

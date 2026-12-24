@@ -77,3 +77,8 @@ export interface StoryRequest {
 }
 
 export interface LogLine { t: number; level: "info" | "warn" | "error"; msg: string }
+
+/** What is wrong with a player in the window: it stopped with an error, shows no picture, or plays no sound. */
+export type PlayerProblem = "error" | "no-picture" | "no-sound";
+/** The app makes a small copy of a file that the window cannot play. `copy` = it is ready. */
+export interface PreviewProgress { file: string; kind: "picture" | "sound"; name: string; pct: number; copy?: string; failed?: boolean }

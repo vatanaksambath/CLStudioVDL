@@ -1,7 +1,7 @@
 // The only bridge between the UI and the main process. API keys never cross it in plain text
 // (the UI can set a key, but can only read whether one is set).
 import { contextBridge, ipcRenderer, webUtils } from "electron";
-import type { Job, LogLine, NewJob, SecretName, Settings, StoryRequest } from "../shared/types";
+import type { Job, LogLine, NewJob, PlayerProblem, PreviewProgress, SecretName, Settings, StoryRequest } from "../shared/types";
 import type { LyricLine, MusicProject, PostItem } from "../shared/music";
 import type { EditProject, ExportOptions } from "../shared/editor";
 import type { BrandKit, CalendarItem, CompilationItem, Insight, Platform, PostPack, ReleaseMeta, SafetyReport, ShortMoment, StatsSnapshot, TrendItem, VideoIdea, ChannelStat } from "../shared/grow";
@@ -85,6 +85,11 @@ const api = {
     onProgress: (cb: (p: { id: string; stage: string; done: number; total: number }) => void) => ipcRenderer.on("music:progress", (_e, p) => cb(p)),
   },
   pickMedia: (): Promise<string[]> => ipcRenderer.invoke("dialog:media"),
+  preview: {
+    get: (file: string, problem: PlayerProblem): Promise<string | null> => ipcRenderer.invoke("preview:get", file, problem),
+    more: (files: string[]): Promise<void> => ipcRenderer.invoke("preview:more", files),
+    onProgress: (cb: (p: PreviewProgress) => void) => ipcRenderer.on("preview:progress", (_e, p) => cb(p)),
+  },
   editor: {
     list: (): Promise<{ id: string; name: string; updatedAt: number; duration: number; clips: number }[]> => ipcRenderer.invoke("editor:list"),
     get: (id: string): Promise<EditProject> => ipcRenderer.invoke("editor:get", id),
@@ -98,7 +103,7 @@ const api = {
     thumbs: (id: string): Promise<Record<string, string>> => ipcRenderer.invoke("editor:thumbs", id),
     filmstrip: (id: string, mediaId: string): Promise<string[]> => ipcRenderer.invoke("editor:filmstrip", id, mediaId),
     silences: (id: string, min?: number, db?: number): Promise<{ start: number; end: number }[]> => ipcRenderer.invoke("editor:silences", id, min, db),
-    captions: (id: string, style?: string, words?: number, lang?: string): Promise<{ project: EditProject; count: number }> => ipcRenderer.invoke("editor:captions", id, style, words, lang),
+    captions: (id: string, style?: string, words?: number, lang?: string): Promise<{ project: EditProject; count: number; moved: boolean }> => ipcRenderer.invoke("editor:captions", id, style, words, lang),
     exportVideo: (id: string, o: ExportOptions): Promise<{ file: string; seconds: number }> => ipcRenderer.invoke("editor:export", id, o),
     cancel: (id: string) => ipcRenderer.invoke("editor:cancel", id),
     fromMusic: (musicId: string, v?: 0 | 1): Promise<EditProject> => ipcRenderer.invoke("editor:fromMusic", musicId, v),

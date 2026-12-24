@@ -13,6 +13,7 @@ export interface SourceInfo {
   sar: number;                   // width of one pixel (1 = square)
   hdr: boolean;                  // iPhone and other HDR recordings: colours are converted for normal screens
   sdColors: boolean;             // old small videos with the colours of standard TV
+  fields?: boolean;              // old camera or TV recording (interlaced)
 }
 /** Shape of the visible picture: width divided by height. */
 export const pictureAspect = (i: SourceInfo) => (i.picture.w * i.sar) / i.picture.h;
@@ -44,7 +45,7 @@ export async function inspect(file: string): Promise<SourceInfo> {
   const f = await facts(file), picture = await pictureBox(file, f.width, f.height, m.duration);
   return {
     width: f.width, height: f.height, duration: m.duration, fps: m.fps, hasAudio: m.hasAudio, picture, sar: f.pixel, orientation: orientationOf(picture.w * f.pixel, picture.h),
-    hdr: f.hdr, sdColors: f.sd,
+    hdr: f.hdr, sdColors: f.sd, fields: f.fields,
   };
 }
 

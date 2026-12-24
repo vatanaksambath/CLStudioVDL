@@ -10,6 +10,7 @@ import {
 } from "../shared/studio";
 import { $, VIDEO_EXT, VIDEO_IMAGE_EXT, ask, copyText, dropFiles, emptyState, errMsg, esc, fileUrl, fmtNum, icon, mmss, modal, openTab, redraw, taken, toast } from "./ui";
 import { openEdit } from "./editor";
+import { playUrl } from "./player";
 import { clipJobChanged, exportDialog, openClip, safeZones } from "./studioClip";
 
 const api = (window as unknown as { api: Api }).api;
@@ -274,7 +275,7 @@ function watch(id: string) {
   const v = seen.get(id);
   if (!v) return;
   if (!v.file) return void (v.source_url ? api.openUrl(v.source_url) : toast("This video has no page to open.", "info"));
-  modal(`<div class="mhead"><h3>${icon("play")}${esc(v.title.slice(0, 80))}</h3></div><video class="full" controls autoplay src="${fileUrl(v.file)}"></video>`, "player");
+  modal(`<div class="mhead"><h3>${icon("play")}${esc(v.title.slice(0, 80))}</h3></div><video class="full" controls autoplay src="${playUrl(v.file)}"></video>`, "player");
 }
 async function start(ids: string[], clips: boolean, b?: HTMLButtonElement) {
   const ready = ids.filter(id => seen.has(id) && rightsOk(seen.get(id)!));

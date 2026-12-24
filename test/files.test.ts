@@ -1,5 +1,5 @@
-// Files that are not "normal": phone videos that lie on their side, wide pixels, HDR, late sound, GIF, see-through pictures, recordings
-// without a length, strange names. Every tool must read them, keep picture and sound together, and keep the colours.
+// Files that are not "normal": phone videos that lie on their side, wide pixels, HDR, late sound, a second sound track, interlaced video, GIF,
+// see-through pictures, recordings and songs without a length, strange names. Every tool must read them, keep picture and sound together, and keep the colours.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -15,10 +15,12 @@ import { burnDual } from "../src/main/grow/subtitles.ts";
 import { renderCompilation } from "../src/main/grow/compile.ts";
 import { cutShort } from "../src/main/grow/shorts.ts";
 import { bestFrames } from "../src/main/grow/thumbs.ts";
-import { decodeAudio, ffmpegPath } from "../src/main/music/ffmpeg.ts";
+import { decodeAudio, ffmpegPath, mediaDuration } from "../src/main/music/ffmpeg.ts";
 import { renderMusicVideo } from "../src/main/music/render.ts";
 import { inspect } from "../src/main/studio/analyze.ts";
 import { hear } from "../src/main/studio/localize.ts";
+import { places } from "../src/main/studio/captions.ts";
+import { viewGraph } from "../src/main/studio/render.ts";
 import type { Clip, EditProject } from "../src/shared/editor.ts";
 import { DEFAULT_RENDER, type Scene } from "../src/shared/music.ts";
 import type { Settings } from "../src/shared/types.ts";
@@ -44,12 +46,17 @@ const colour = (file: string, t: number, x: number, y: number) => { const c = rg
 const project = (aspect: EditProject["canvas"]["aspect"] = "16:9", background = "#000000"): EditProject => ({ id: "p", name: "Test", dir: f("proj"), createdAt: 0, updatedAt: 0,
   canvas: { aspect, height: 360, fps: 30, background }, media: [], clips: [], texts: [], audio: [], master: { volume: 1, normalize: false, clipAudio: 1 } });
 let made = 0;
-async function exportOne(file: string, clip: Partial<Clip> = {}, o: { aspect?: EditProject["canvas"]["aspect"]; background?: string } = {}): Promise<string> {
+async function exportOne(file: string, clip: Partial<Clip> = {}, o: { aspect?: EditProject["canvas"]["aspect"]; background?: string; height?: number } = {}): Promise<string> {
   const p = project(o.aspect, o.background), m = await probe(file), out = f(`out${++made}.mp4`);
   p.media.push(m); T.addClip(p, m.id, undefined, { fit: "fit-black", zoom: "none", ...(m.kind === "image" ? { out: 1 } : {}), ...clip });
-  await renderEdit({ project: p, out, fontsDir: fonts, opts: { quality: "draft", height: 360 } });
+  await renderEdit({ project: p, out, fontsDir: fonts, opts: { quality: "draft", height: o.height ?? 360 } });
   return out;
 }
+const quiet = async (file: string) => (await detectSilence(file, 0.3, -40)).map(q => [q.start, q.end]);
+const near = (got: number[][], from: number, to: number, what: string) => assert.ok(got.some(q => Math.abs(q[0] - from) <= 0.1 && Math.abs(q[1] - to) <= 0.1), `${what}: ${JSON.stringify(got)}`);
+const music = async (p: EditProject, out: string) => { await mixdownAudio(p, out); return quiet(out); };
+/** The sound that goes to the AI for captions in Repurpose. */
+async function heardIn(file: string) { let heard: number[][] = []; const lines = await hear(file, await inspect(file), [], async mp3 => { heard = await quiet(mp3); return [{ start: 1.5, end: 3, text: "Hello" }]; }, f("hear")); return { heard, lines }; }
 
 const photo = f("photo.png"); ff(...pattern(640, 360), "-frames:v", "1", photo);
 const normal = f("normal.mp4"); ff(...pattern(640, 360), ...beep(2), ...x264, ...aac, normal);
@@ -149,16 +156,12 @@ test("colours: a picture looks the same in every tool", { timeout: 120_000 }, as
 });
 
 test("sound that starts late or has a hole stays in its place", { timeout: 180_000 }, async () => {
-  const quiet = async (file: string) => (await detectSilence(file, 0.3, -40)).map(q => [q.start, q.end]);
-  const near = (got: number[][], from: number, to: number, what: string) => assert.ok(got.some(q => Math.abs(q[0] - from) <= 0.1 && Math.abs(q[1] - to) <= 0.1), `${what}: ${JSON.stringify(got)}`);
   near(await quiet(await exportOne(late)), 0, 1.5, "editor");
   near(await quiet(await exportOne(late, { speed: 2 })), 0, 0.75, "editor, twice as fast");
   near(await quiet(await exportOne(late, { reverse: true })), 2.5, 4, "editor, backwards");
   const p = project(), m = await probe(late); p.media.push(m); T.addClip(p, m.id);
-  await mixdownAudio(p, f("for-captions.mp3"));
-  near(await quiet(f("for-captions.mp3")), 0, 1.5, "sound for captions");
-  let heard: number[][] = [];
-  const lines = await hear(late, await inspect(late), [], async mp3 => { heard = await quiet(mp3); return [{ start: 1.5, end: 3, text: "Hello" }]; }, f("hear"));
+  near(await music(p, f("for-captions.mp3")), 0, 1.5, "sound for captions");
+  const { heard, lines } = await heardIn(late);
   near(heard, 0, 1.5, "sound for captions in Repurpose"); assert.equal(lines[0].start, 1.5);
   const pcm = await decodeAudio(late, 8000), loud = pcm.findIndex(v => Math.abs(v) > 0.02) / 8000;
   assert.ok(Math.abs(loud - 1.5) < 0.1, `beat finder: ${loud}`);
@@ -168,6 +171,58 @@ test("sound that starts late or has a hole stays in its place", { timeout: 180_0
   near(await quiet(await brandFinish(late, f("brand.mp4"), { id: "b", name: "B", logo: photo, logoPos: "tr", logoSize: 10 } as Parameters<typeof brandFinish>[2])), 0, 1.5, "logo on a video");
   ff(...beep(4), "-af", "aselect='not(between(t,1,2.5))'", "-c:a", "pcm_s16le", f("hole.mkv")); ff(...pattern(320, 180, 4), "-i", f("hole.mkv"), ...x264, "-c:a", "copy", f("with hole.mkv"));
   near(await quiet(await exportOne(f("with hole.mkv"))), 1, 2.5, "hole in the sound");
+});
+
+test("a second sound track (iPhone 16, screen recorders): every tool listens to the first one", { timeout: 180_000 }, async () => {
+  ff(...pattern(360, 640, 4), "-itsoffset", "1.5", ...beep(2.5), "-f", "lavfi", "-i", "sine=f=900:r=48000:d=4,aformat=channel_layouts=4.0", "-map", "0:v", "-map", "1:a", "-map", "2:a",
+    ...x264, "-c:a:0", "aac", "-c:a:1", "pcm_s16le", "-disposition:a:1", "default", f("two tracks.mov"));
+  const raw = fs.readFileSync(f("two tracks.mov"));                                       // "spatial" sound of an iPhone: ffmpeg has no reader for it
+  raw.write("apac", raw.lastIndexOf("sowt"), "latin1"); fs.writeFileSync(f("IMG_1600.MOV"), raw);
+  assert.match(spawnSync(F, ["-hide_banner", "-i", f("IMG_1600.MOV")], { encoding: "utf8" }).stderr, /Audio: aac[^]*Audio: none \(apac/);
+  for (const name of ["two tracks.mov", "IMG_1600.MOV"]) {
+    const file = f(name), m = await probe(file), p = project("9:16"); p.media.push(m); T.addClip(p, m.id);
+    assert.deepEqual([m.kind, m.hasAudio, m.width, m.height], ["video", true, 360, 640], name);
+    near(await quiet(file), 0, 1.5, `${name}: quiet parts`);
+    near(await quiet(await exportOne(file, {}, { aspect: "9:16" })), 0, 1.5, `${name}: export`);
+    near(await music(p, f("two.mp3")), 0, 1.5, `${name}: sound for captions`);
+    near((await heardIn(file)).heard, 0, 1.5, `${name}: captions in Repurpose`);
+    assert.ok(Math.abs((await decodeAudio(file, 8000)).findIndex(v => Math.abs(v) > 0.02) / 8000 - 1.5) < 0.1, `${name}: beat finder`);
+    near(await quiet(await cutShort({ video: file, start: 0, end: 30, out: f("two-short.mp4"), fontsDir: fonts })), 0, 1.5, `${name}: Short`);
+    near(await quiet(await burnDual(file, [{ start: 0, end: 1, text: "Hello" }], ["Bonjour"], "fr", f("two-dual.mp4"), fonts)), 0, 1.5, `${name}: two languages`);
+  }
+});
+
+test("songs that do not say how long they are: the real length, not a guess", { timeout: 120_000 }, async () => {
+  // silence, then loud noise: ffmpeg's guess from the size of the file is far too long
+  const song = ["-f", "lavfi", "-i", "anoisesrc=r=44100:d=30:a=0.5,volume='if(lt(t,10),0,1)':eval=frame", "-ac", "2"];
+  ff(...song, "-q:a", "2", "-write_xing", "0", "-id3v2_version", "0", f("song.mp3")); ff(...song, "-c:a", "aac", "-b:a", "192k", f("song.aac"));
+  for (const name of ["song.mp3", "song.aac"]) {
+    const m = /Duration: 00:(\d+):(\d+)/.exec(spawnSync(F, ["-hide_banner", "-i", f(name)], { encoding: "utf8" }).stderr)!;
+    assert.ok(+m[1] * 60 + +m[2] > 40, `${name}: the guess is wrong, so this test means something`);
+    assert.ok(Math.abs((await probe(f(name))).duration - 30) < 0.15, `${name} in the editor`); assert.ok(Math.abs((await mediaDuration(f(name))) - 30) < 0.15, name);
+  }
+});
+
+test("old camera and TV recordings (interlaced): no stripes on things that move", { timeout: 120_000 }, async () => {
+  const W = 768, H = 576;
+  ff("-f", "lavfi", "-i", `color=c=black:s=${W}x${H}:r=50:d=4`, "-f", "lavfi", "-i", `color=c=white:s=60x${H}:r=50:d=4`, "-filter_complex", "[0][1]overlay=x='mod(t*600,700)':shortest=1,tinterlace=mode=interleave_top,setfield=tff",
+    ...x264, "-x264opts", "tff=1", "-crf", "10", f("camera.mp4"));
+  /** Points that are very different from the line above and the line below. */
+  const stripes = (file: string, t: number) => {
+    const p = execFileSync(F, ["-v", "error", ...(/jpg$/.test(file) ? [] : ["-ss", String(t)]), "-i", file, "-frames:v", "1", "-vf", "format=gray", "-f", "rawvideo", "-"], { maxBuffer: 1e8 }), w = p.length / H;
+    let n = 0; for (let i = w; i < p.length - w; i++) if (Math.abs(p[i] - p[i - w]) > 90 && Math.abs(p[i] - p[i + w]) > 90 && p[i] > p[i - w] === p[i] > p[i + w]) n++;
+    return n;
+  };
+  assert.equal((await facts(f("camera.mp4"))).fields, true); assert.equal((await facts(normal)).fields, false);
+  assert.ok(stripes(f("camera.mp4"), 1) > 3000, `the test file has stripes: ${stripes(f("camera.mp4"), 1)}`);
+  assert.ok(stripes(await thumbnail(await probe(f("camera.mp4")), 1, f("camera.jpg"), W), 0) < 50, "small picture");
+  const out = await exportOne(f("camera.mp4"), {}, { height: H });
+  for (const t of [0.5, 1, 1.7]) assert.ok(stripes(out, t) < 50, `export at ${t} s: ${stripes(out, t)}`);
+  const info = await inspect(f("camera.mp4")), look = { layout: "center" as const, keys: [{ t: 0, v: 0.5 }], zoom: null, look: null, focus: null };
+  const graph = viewGraph(info, look, places("center", { top: 0, bottom: 0, left: 0, right: 0 }, 4 / 3), 25, 0);
+  assert.match(graph, /^\[0:v\]bwdif=/, "Repurpose too");
+  ff("-i", f("camera.mp4"), "-filter_complex", graph, "-map", "[v]", "-frames:v", "3", ...x264, f("camera-clip.mp4"));
+  assert.doesNotMatch(viewGraph(await inspect(late), look, places("center", { top: 0, bottom: 0, left: 0, right: 0 }, 16 / 9), 30, 0), /bwdif/);
 });
 
 test("backwards: pictures and sound of a long clip, in the right order", { timeout: 180_000 }, async () => {

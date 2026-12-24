@@ -7,7 +7,7 @@ import http from "node:http";
 import path from "node:path";
 import { must, studioTest } from "./studio-kit.mjs";
 
-const { win, step, tab, cutOff, stubDialog, clipboard, end, restart, sub, studio, top, still, until, jobDone, newestJob, media, plat, ai, at, tmp } = await studioTest(process.argv[2] ?? "test-results/ui-studio-clips");
+const { win, step, tab, cutOff, stubDialog, clipboard, end, restart, sub, studio, top, still, until, jobDone, newestJob, media, plat, ai, at, run, tmp } = await studioTest(process.argv[2] ?? "test-results/ui-studio-clips");
 let talk = "", raft = "", job = "", first = "";
 const clips = async () => (await studio("job", job)).items.flatMap(i => i.clips), clip = async (n = 0) => (await clips())[n];
 /** Waits until the saved clip is as expected; changes are saved in the background. */
@@ -155,6 +155,21 @@ await step("36b These two clips are made again: the files that wait in Review an
   must([...files(before[0]), ...files(before[1])].filter(f => f !== post.video && f !== used).every(f => !fs.existsSync(f)), "old files that nobody needs are still there");
   await tab("review"); await win.locator('.post [data-act="check"]').first().click(); await until(() => /Older version/.test(document.querySelector("#rvList").textContent));
   await tab("repurpose");
+});
+
+await step("36c A phone video (HEVC) as the source, on a PC that cannot show it: a small copy for the players, clips from the original", async () => {
+  const phone = at("IMG_1234.MOV"), shown = sel => until(sel => { const v = document.querySelector(sel); return v?.videoWidth > 0 && v.readyState >= 2 && !v.nextElementSibling?.matches(".pvnote"); }, sel, 60_000);
+  await run("-t", "9", "-i", at("River raft.mp4"), "-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=error", "-tag:v", "hvc1", "-pix_fmt", "yuv420p", "-c:a", "aac", phone);
+  const [v] = (await studio("upload", [phone])).added; must((await studio("rights", [v.id], { status: "owned", confirm: true })).done.length === 1, "rights");
+  await sub("rights"); await win.click('#rChips [data-filter="ready"]'); await win.locator(`[data-act="watch"][data-id="${v.id}"]`).first().click(); await win.waitForSelector(".modal.player video");
+  await until(() => /cannot show HEVC videos here/.test(document.querySelector(".modal.player .pvnote")?.textContent ?? "")); await shown(".modal.player video"); await win.keyboard.press("Escape"); await win.waitForSelector(".modal.player", { state: "detached" });
+  const id = (await studio("repurpose", [v.id], { count: 1, length: "smart", min_sec: 5, max_sec: 6, template: "light", presets: ["all_9_16"] })).job_id, j = await jobDone(id);
+  must(j.status === "completed" && j.items[0].clips.length === 1, "job: " + JSON.stringify([j.status, j.items[0].error]));
+  await sub("jobs"); await win.locator(`.ccard[data-clip="${j.items[0].clips[0].clip_id}"] [data-act="clip"]`).first().click(); await win.waitForSelector("#cwTitle");
+  await win.click('#cwTabs [data-page="cut"]'); await shown("#cwSrc");
+  const box = await win.locator("#cwWin").boundingBox(); must(box && box.width > 20 && box.height > 100, "the frame on the source video is missing: " + JSON.stringify(box));
+  await win.locator(".tbar").click({ position: { x: 60, y: 8 } }); await until(() => document.querySelector("#cwSrc").currentTime > 0.3);
+  await win.click('[data-c="close"]'); await win.waitForSelector("#cwTitle", { state: "detached" });
 });
 
 await step("37 Auto-fetch: new, wrong input, run now, change, off, delete", async () => {
