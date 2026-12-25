@@ -61,6 +61,11 @@ test("errors of Google: one clear sentence instead of JSON text, the number stay
   assert.equal((await says(403, "Your API key was reported as leaked. Please use another API key.")).message, "Google refuses this Gemini API key: Your API key was reported as leaked. Please use another API key.");
   assert.match((await says(429, "You exceeded your current quota.\n* Quota exceeded for metric: x")).message, /limit of your Gemini key is used up/);
   assert.equal((await says(400, "The picture is too big.")).message, "Google could not do this: The picture is too big.");
+  // voices and videos: Google's library leaves the words out of its message, and Google sends a list for a wrong key of the old kind
+  const voice = (status: number, json: unknown) => { answer = () => ({ status, json }); return gemini("AIza-wrong").interactions.create({ model: "x", input: "hi" }); };
+  await assert.rejects(voice(400, [{ error: { code: 400, message: "API key not valid. Please pass a valid API key.", details: [{ reason: "API_KEY_INVALID" }] } }]), { message: BAD_KEY, status: 400 });
+  await assert.rejects(voice(400, { error: { code: 400, message: "The text is too long." } }), { message: "Google could not do this: The text is too long.", status: 400 });
+  await assert.rejects(voice(404, "<html>\nnothing here</html>"), { message: "Google could not do this: error 404", status: 404 });
   // other services (this is how Claude's library says it), and texts that are no JSON
   assert.equal(sentence('401 {"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}'), "401 invalid x-api-key");
   for (const t of ["Add your key {here}", 'cut off {"error":{"mess']) assert.equal(sentence(t), t);

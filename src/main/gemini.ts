@@ -10,12 +10,15 @@ export const BAD_KEY = "Google does not accept this Gemini API key. Maybe it was
  * An unknown key gives 400 API_KEY_INVALID (old kind, "AIza…") or 401 ACCESS_TOKEN_TYPE_UNSUPPORTED (new kind, "AQ.…").
  */
 export function googleError(e: unknown): unknown {
-  const raw = String((e as Error)?.message ?? e), at = raw.indexOf("{");
+  const x = e as { message?: string; status?: number; body?: unknown } | undefined, said = String(x?.message ?? e);
+  // texts and pictures: the JSON is the message. Voices and videos: it is in `body`, sometimes as a list with one entry.
+  const raw = typeof x?.body === "string" && x.body ? x.body : said, at = raw.search(/[[{]/);
   let g: { code?: number; message?: string; details?: { reason?: string }[] } | undefined;
-  try { g = at < 0 ? undefined : (JSON.parse(raw.slice(at)) as { error?: typeof g }).error; } catch { /* not JSON */ }
-  const status = Number((e as { status?: number })?.status ?? g?.code ?? 0);
+  try { const j = JSON.parse(raw.slice(Math.max(at, 0))) as { error?: typeof g } | { error?: typeof g }[]; g = (Array.isArray(j) ? j[0] : j)?.error; } catch { /* not JSON */ }
+  const status = Number(x?.status ?? g?.code ?? 0);
   if (!status) return e;          // not an answer of Google: no internet, stopped by the user, …
-  const why = (g?.details ?? []).map(d => d.reason ?? "").join(" "), says = (g?.message ?? raw).split("\n")[0].slice(0, 240);
+  const why = (g?.details ?? []).map(d => d.reason ?? "").join(" "), words = (g?.message ?? said.replace(/(\d+ )?API error occurred:|[[{][^]*$/g, "")).trim().split("\n")[0].slice(0, 240);
+  const says = !words || words.startsWith("<") ? `error ${status}` : words;          // "<": a web page instead of an answer
   const text = status === 401 || /API_KEY_INVALID/.test(why) || /API key not valid/i.test(says) ? BAD_KEY
     : status === 403 ? `Google refuses this Gemini API key: ${says}`
     : status === 429 ? "The limit of your Gemini key is used up for now, or your plan does not include this model. Wait a while, or look at your plan at aistudio.google.com."
