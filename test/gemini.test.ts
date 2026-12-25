@@ -6,10 +6,12 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import { BAD_KEY, gemini, googleError } from "../src/main/gemini";
 import { makeAiJson } from "../src/main/grow/ai";
 import { generateImage, pickImageModel } from "../src/main/music/images";
 import { OmniProvider, estimateCost, omniSeconds } from "../src/main/music/videoProviders";
 import { geminiSpeaker, pickVoiceModel, wav } from "../src/main/studio/tts";
+import { sentence } from "../src/shared/errors";
 import { DEFAULT_GEN, IMAGE_MODELS, NANO_BANANA_PRO, OMNI, currentModels } from "../src/shared/music";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gemini Zara's វីដេអូ-"));
@@ -44,6 +46,25 @@ test("texts: the standard model is asked on v1beta, the only place that has it",
   const r = await ai(z.object({ words: z.array(z.string()) }), "You choose words", "bamboo house");
   assert.deepEqual(r.words, ["bamboo"]);
   assert.deepEqual(seen.map(x => x.path), ["/v1beta/models/gemini-flash-latest:generateContent"]);
+});
+
+test("errors of Google: one clear sentence instead of JSON text, the number stays", async () => {
+  const says = async (status: number, message: string, reason = "") => {
+    answer = () => ({ status, json: { error: { code: status, message, status: "X", details: reason ? [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason }] : [] } } });
+    return gemini("AQ.cut-off").models.generateContent({ model: "gemini-flash-latest", contents: "hi" }).then(() => { throw new Error("It should have failed."); }, e => e as Error & { status: number });
+  };
+  // the real answers for an unknown key of the new kind (AQ.) and of the old kind (AIza), December 2026
+  for (const [status, reason] of [[401, "ACCESS_TOKEN_TYPE_UNSUPPORTED"], [400, "API_KEY_INVALID"]] as const) {
+    const e = await says(status, "API key not valid. Please pass a valid API key.", reason);
+    assert.equal(e.message, BAD_KEY); assert.equal(e.status, status);
+  }
+  assert.equal((await says(403, "Your API key was reported as leaked. Please use another API key.")).message, "Google refuses this Gemini API key: Your API key was reported as leaked. Please use another API key.");
+  assert.match((await says(429, "You exceeded your current quota.\n* Quota exceeded for metric: x")).message, /limit of your Gemini key is used up/);
+  assert.equal((await says(400, "The picture is too big.")).message, "Google could not do this: The picture is too big.");
+  // other services (this is how Claude's library says it), and texts that are no JSON
+  assert.equal(sentence('401 {"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}'), "401 invalid x-api-key");
+  for (const t of ["Add your key {here}", 'cut off {"error":{"mess']) assert.equal(sentence(t), t);
+  const offline = new TypeError("fetch failed"); assert.equal(googleError(offline), offline);          // not an answer of Google
 });
 
 test("pictures: Nano Banana Pro under its current name; auto takes the newest fast model", async () => {

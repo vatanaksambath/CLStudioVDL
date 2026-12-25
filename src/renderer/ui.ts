@@ -1,6 +1,7 @@
 // Shared UI kit: icons, toasts with friendly fixes, confirm dialog, empty states, drag-and-drop,
 // theme (light/dark) and Simple/Pro mode, keyboard-shortcut help.
 import type { Api } from "../preload/preload";
+import { sentence } from "../shared/errors";
 import { cmd, T, t, words } from "./i18n";
 import {
   ArrowRight, AudioLines, BookOpen, Bot, CalendarDays, Captions, ChartColumn, Check, ChevronLeft, ChevronRight, CircleCheck, CircleHelp, CircleX, Clapperboard,
@@ -13,7 +14,7 @@ import {
 const api = (window as unknown as { api: Api }).api;
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-export const errMsg = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+export const errMsg = (e: unknown) => sentence(String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""));
 
 /** A file on this computer as a link for <video>, <img> and <audio>. `fresh`: load it again although the name is the same. */
 export const fileUrl = (p?: string | null, fresh = false) => (p ? "file:///" + encodeURI(p.replace(/\\/g, "/").replace(/^\//, "")).replace(/#/g, "%23").replace(/\?/g, "%3F") + (fresh ? `?v=${Date.now() % 1e7}` : "") : "");
@@ -88,6 +89,7 @@ const toSettings = { label: "Open Settings → Connections", run: () => openTab(
 
 /** How to fix common problems, in plain words. */
 export function fixFor(msg: string): { hint?: string; action?: Action } {
+  if (/(does not accept|refuses) this .*key/i.test(msg)) return { hint: "Paste the new key in Settings → Connections and press Test.", action: toSettings };
   if (/quota/i.test(msg)) return { hint: "The free daily YouTube quota is used up. It resets at midnight Pacific time (about 3 PM in Cambodia)." };
   if (/(api key|no .*key|add (a|your) .*key|key in settings|needs a gemini or claude key)/i.test(msg)) return { hint: "Add the key once in Settings → Connections and press Test.", action: toSettings };
   if (/(401|403|unauthori[sz]ed|expired|invalid.*(key|token)|permission)/i.test(msg)) return { hint: "The key or token may be wrong or expired. Replace it in Settings → Connections.", action: toSettings };

@@ -101,6 +101,14 @@ const fake = http.createServer((req, res) => {
       res.setHeader("content-type", "application/json");
       return res.end(JSON.stringify({ type: "model", id: decodeURIComponent(req.url.slice(11)), display_name: "Claude (scripted test server)", created_at: "2026-01-01T00:00:00Z" }));
     }
+    if (req.url.startsWith("/v1beta/")) {          // Google: it knows two keys, and one of them can only read the list of models
+      const key = req.headers["x-goog-api-key"], list = req.method === "GET";
+      res.setHeader("content-type", "application/json");
+      if (key === "AQ.works" || (key === "AQ.list-only" && list)) return res.end(JSON.stringify(list ? { models: [{ name: "models/gemini-flash-latest" }, { name: "models/gemini-3-pro-image" }] }
+        : { candidates: [{ content: { role: "model", parts: [{ text: "OK" }] }, finishReason: "STOP" }] }));
+      res.statusCode = 401;          // its real answer for an unknown key of the new kind
+      return res.end(JSON.stringify({ error: { code: 401, message: "API key not valid. Please pass a valid API key.", status: "UNAUTHENTICATED", details: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason: "ACCESS_TOKEN_TYPE_UNSUPPORTED" }] } }));
+    }
     if (req.url.startsWith("/youtube/v3/")) return youtube(req.url, res);
     if (req.url.startsWith("/trends/")) { res.setHeader("content-type", "application/rss+xml"); return res.end(RSS); }
     if (req.url === "/gh/releases/latest") {   // "newest release" for the in-app update check: same version as the app
@@ -143,7 +151,7 @@ await new Promise(r => fake.listen(0, "127.0.0.1", r));
 const fakeUrl = `http://127.0.0.1:${fake.address().port}`;
 
 // ---------- launch ----------
-const { win, step, shot, tab, stubDialog, end, cutOff } = await launch({ tmp, shots, cleanup: () => fake.close(), env: { ANTHROPIC_BASE_URL: fakeUrl, ANTHROPIC_API_KEY: "test-key",
+const { win, step, shot, tab, stubDialog, end, cutOff } = await launch({ tmp, shots, cleanup: () => fake.close(), env: { GOOGLE_GEMINI_BASE_URL: fakeUrl, ANTHROPIC_BASE_URL: fakeUrl, ANTHROPIC_API_KEY: "test-key",
   YOUTUBE_API_KEY: "test-yt-key", FAS_YT_BASE: `${fakeUrl}/youtube/v3`, FAS_TRENDS_URL: `${fakeUrl}/trends/rss`, FAS_UPDATE_URL: `${fakeUrl}/gh/releases/latest` } });
 let postTimes = [];
 const ampm = t => { const [h, m] = t.split(":").map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
@@ -164,7 +172,11 @@ await step("00 First-run setup guide (countries, AI keys, accounts), Home, light
   await win.click('button[data-otest="claude"]');
   await win.waitForFunction(() => /✅|⚠|❌/.test(document.querySelector('button[data-otest="claude"]').parentElement.querySelector(".cst:last-child").textContent));
   await shot("00c-setup-ai-keys");
+  await win.fill("#oGem", "AQ.cut-off");                                                                             // a wrong key: the guide goes on and says it
   await win.click("#oNext"); await win.waitForSelector("#oFlow");
+  await win.locator(".toast.error", { hasText: "Google does not accept this Gemini API key" }).waitFor();
+  await win.evaluate(() => { window.__uiErrors.splice(0); document.querySelectorAll(".toast .tx").forEach(b => b.click()); return window.api.setKey("gemini", ""); });
+  await win.waitForFunction(() => !document.querySelector(".toast"));
   await shot("00d-setup-accounts");
   await win.click("#oNext"); await win.waitForSelector("#onb .eico");
   await win.click("#oSkip");
@@ -601,6 +613,14 @@ await step("10 Settings: Connections with Test buttons", async () => {
   if (defaults.prov !== "kenburns" || defaults.img !== "gemini-3-pro-image" || defaults.f !== "9:16,16:9") throw new Error("defaults: " + JSON.stringify(defaults));
   await win.waitForTimeout(300);
   await shot("10-settings");
+});
+await step("10b Settings: a Gemini key is checked when it is saved, and a wrong one is explained in words", async () => {
+  await tab("settings");
+  const gem = '.conn[data-conn="gemini"]', says = re => win.waitForFunction(([q, r]) => new RegExp(r).test(document.querySelector(`${q} .cst`)?.textContent ?? ""), [gem, re]);
+  for (const [key, answer] of [["AQ.cut-off", "^⚠ Google does not accept this Gemini API key\\. Maybe"], ["AQ.works", "^✅ Key works\\. Text: gemini-flash-latest ✅"], ["AQ.list-only", "^⚠ Google does not accept"]]) {
+    await win.fill("#gKey", key); await win.click("#saveSet"); await says(answer);
+  }
+  await win.evaluate(() => window.api.setKey("gemini", "")); await win.click(`${gem} button[data-test]`); await says("No Gemini API key");
 });
 await step("11 Log", async () => { await tab("log"); await win.waitForTimeout(300); await shot("11-log"); });
 

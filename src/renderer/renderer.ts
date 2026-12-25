@@ -11,7 +11,7 @@ import { initHome, settingsMarkets, showSettingsMarkets } from "./home";
 import { AZURE_REGIONS } from "../shared/dub";
 import { GUIDE_URL, newer, releaseUrl } from "../shared/app";
 import { applyLang, type Lang, words } from "./i18n";
-import { applyMode, applyTheme, attempt, emptyState, hydrateIcons, openTab, showError, showShortcuts, toast } from "./ui";
+import { applyMode, applyTheme, attempt, emptyState, errMsg, hydrateIcons, openTab, showError, showShortcuts, toast } from "./ui";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -114,7 +114,7 @@ $("sGen").onclick = async () => {
     $("sMsg").textContent = `✅ ${plan.episodes.length} episodes. Edit anything below, then send to the queue.`;
     $<HTMLButtonElement>("sQueue").disabled = false;
   } catch (e) {
-    $("sMsg").textContent = "❌ " + (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+    $("sMsg").textContent = "❌ " + errMsg(e);
   } finally { btn.disabled = false; }
 };
 
@@ -183,7 +183,7 @@ document.querySelector(".conns")!.addEventListener("click", async e => {
   if (which === "youtube" || which === "trends" || which === "azure" || row.querySelector<HTMLInputElement>("input[type=password]")?.value || (which === "kling" && (val("kAccess") || val("kSecret")))) await saveSettings(true);
   b.disabled = true; st.className = "cst"; st.textContent = "Checking…";
   try { const r = await api.testConnection(which); st.className = `cst ${r.ok ? "ok" : "bad"}`; st.textContent = `${r.ok ? "✅" : "⚠"} ${r.message}`; }
-  catch (err) { st.className = "cst bad"; st.textContent = "❌ " + (err as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ""); }
+  catch (err) { st.className = "cst bad"; st.textContent = "❌ " + errMsg(err); }
   finally { b.disabled = false; }
 });
 $("outPick").onclick = async () => { const d = await api.pickFolder(); if (d) ($<HTMLInputElement>("outDir")).value = d; };
@@ -204,6 +204,7 @@ async function saveSettings(quiet = false) {
   };
   const now = (await api.getSettings()).dub;
   await api.setSettings({ ...patch, dub: { ...now, azureRegion: val("azRegion") || now.azureRegion } });
+  const fresh = [...document.querySelectorAll<HTMLElement>(".conns .conn")].filter(row => row.querySelector<HTMLInputElement>("input[type=password]")?.value);
   if (val("azKey")) await api.setKey("azure", val("azKey"));
   if (val("gKey")) await api.setKey("gemini", val("gKey"));
   if (val("cKey")) await api.setKey("claude", val("cKey"));
@@ -217,13 +218,13 @@ async function saveSettings(quiet = false) {
   await loadSettings();
   window.dispatchEvent(new Event("settings-saved"));
   $("setMsg").textContent = "✅ Saved"; setTimeout(() => ($("setMsg").textContent = ""), 2000);
-  if (!quiet) toast("Settings saved.");
+  if (!quiet) { toast("Settings saved."); for (const row of fresh) row.querySelector<HTMLButtonElement>("button[data-test]")?.click(); }          // a wrong key is noticed now, not in the middle of the work
 }
 
 $("fbTest").onclick = async () => {
   $("fbMsg").textContent = "Checking…";
   try { const p = await api.posts.fbCheck(); $("fbMsg").textContent = `✅ Connected to "${p.name}"`; }
-  catch (e) { $("fbMsg").textContent = "❌ " + (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ""); }
+  catch (e) { $("fbMsg").textContent = "❌ " + errMsg(e); }
 };
 
 // ---------- boot ----------

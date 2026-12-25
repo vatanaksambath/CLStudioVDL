@@ -3,6 +3,17 @@
 Every version is published on the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases): a portable Windows app (no install needed) and, since 1.3.0, a Mac app.
 Read the [User guide](docs/USER_GUIDE.md) to get started.
 
+## v1.3.2 (2026-12-25)
+
+### Fixed
+- **Gemini key: a clear message instead of code.** Google gives out a new kind of key now (it starts with "AQ."). For a key that was not copied completely, was deleted or is too new, the app showed only the technical answer of Google. Now it says in one sentence what is wrong and what to do. The other errors of Google, Claude and similar services are readable too.
+- **A new key is checked as soon as you save it.** And **Test** really asks Gemini for one word now; before, it only read the list of models.
+
+### Download
+- **Windows**: `CLStudioVDL-1.3.2-portable.exe`: one file, no install. Double-click to start. Or `CLStudioVDL-1.3.2-win-x64.zip`: unzip anywhere, then open `CLStudioVDL.exe` (starts faster than the one-file version). Windows 10 or 11, 64-bit. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app is not code-signed yet).
+- **Mac**: `CLStudioVDL-1.3.2-mac.dmg`: open it and drag CLStudioVDL into Applications. macOS 13 or newer, Apple M chip or Intel.
+- Updating from an older version: use the new file instead of the old one. Your settings, keys and projects stay.
+
 ## v1.3.1 (2026-12-24)
 
 ### Fixed

@@ -71,7 +71,7 @@ The setup guide opens the first time you start the app. It takes about two minut
 
    ![Choose your countries](screenshots/00b-setup-countries.png)
 
-2. **AI keys.** Paste your Gemini key (needed) and your Claude key (optional), then press **Test**. See [Settings and your keys](#11-settings-and-your-keys) for where to get them.
+2. **AI keys.** Paste your Gemini key (needed) and your Claude key (optional), then press **Test**. Copy the Gemini key with the copy button on Google's page (its list shows only a part of the key), and give a new key one minute to start. See [Settings and your keys](#11-settings-and-your-keys) for where to get them.
 
    ![AI keys](screenshots/00c-setup-ai-keys.png)
 
@@ -524,7 +524,7 @@ For YouTube, TikTok and Instagram, use the files and text from the post kit and 
 | Service | What it is for | Where to get it |
 |---|---|---|
 | Google Flow (Veo) | Animates the scenes with your Google AI Pro/Ultra plan | No key: sign in once in your browser |
-| Gemini API | Pictures (Nano Banana Pro), lyric timing, songs, ideas, translations, captions and AI voice in Repurpose, translation and voices in Dubbing | aistudio.google.com → Get API key |
+| Gemini API | Pictures (Nano Banana Pro), lyric timing, songs, ideas, translations, captions and AI voice in Repurpose, translation and voices in Dubbing | aistudio.google.com → Get API key → Create API key, then the copy button |
 | Claude API (optional) | Claude in the Video Editor, best stories and songs | platform.claude.com → API keys |
 | Azure Speech (optional) | Khmer voices in Dubbing, and voices in 23 other languages | portal.azure.com → Speech service, price F0 (free) → Keys and Endpoint. [Step by step](#what-you-need) |
 | fal.ai (optional) | Lip-sync for Flow / Veo clips | fal.ai → Dashboard → Keys |
@@ -585,6 +585,7 @@ The tiers are only a guide: real CPM changes with the niche, the season (higher 
 | Mac: macOS asks for the password of your keychain after an update | Your keys are saved there. Type the password of your Mac and click **Always Allow**. |
 | Mac: the microphone does not work | **System Settings → Privacy & Security → Microphone**: switch on CLStudioVDL, then open the app again. |
 | Antivirus stops the portable `.exe` | Use the `.zip` version instead. |
+| "Google does not accept this Gemini API key" (older versions: `API key not valid`, `ACCESS_TOKEN_TYPE_UNSUPPORTED`) | Google does not know the key: it was not copied completely, it was deleted, or it is too new. Go to aistudio.google.com → **Get API key** → **Create API key**, copy it with the copy button, wait one minute, paste it in Settings → Connections and press **Test**. Still not accepted? Create the key in a **new project** there. |
 | "No Gemini API key" / "Add a key in Settings" | Settings → Connections: paste the key, press **Test**, then **Save settings**. |
 | "Couldn't sign you in: this browser or app may not be secure" | You have version 1.3.0 or older. Install the newest version: it opens Flow in your own browser. |
 | Clips do not start | Flow account → **Open Google Flow** and sign in. Leave this browser window open. |

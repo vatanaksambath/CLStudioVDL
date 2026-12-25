@@ -4,13 +4,12 @@ import { openEdit } from "./editor";
 import type { Aspect, LyricLine, MusicProject, MusicRenderSettings, PostItem, Scene, SceneMedia } from "../shared/music";
 import type { SafetyReport } from "../shared/grow";
 import { projectFormats } from "../shared/music";
-import { AUDIO_EXT, IMAGE_EXT, ask as askAny, askAbout, dropFiles, emptyState, icon, redraw, showError, toast } from "./ui";
+import { AUDIO_EXT, IMAGE_EXT, ask as askAny, askAbout, dropFiles, emptyState, errMsg, icon, redraw, showError, toast } from "./ui";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const inp = (id: string) => $<HTMLInputElement>(id);
-const errMsg = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 const fileUrl = (p?: string, bust = true) => (p ? "file:///" + encodeURI(p.replace(/\\/g, "/").replace(/^\//, "")).replace(/#/g, "%23") + (bust ? `?v=${Date.now() % 1e7}` : "") : "");
 const mmss = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;
 const parseT = (s: string) => { const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)$/.exec(s.trim()); return m ? Number(m[1] ?? 0) * 60 + Number(m[2]) : NaN; };

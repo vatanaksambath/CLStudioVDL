@@ -6,6 +6,7 @@ import { KlingProvider } from "./music/videoProviders";
 import { pickImageModel } from "./music/images";
 import { FalLipSync } from "./music/lipsync";
 import type { MusicService } from "./music/service";
+import { sentence } from "../shared/errors";
 import type { FlowStatus } from "../shared/types";
 import { NANO_BANANA_PRO } from "../shared/music";
 import { googleTrends, youtubeTrending } from "./grow/trends";
@@ -15,7 +16,7 @@ import { azureFor, azureVoices } from "./dub/voices";
 export type ConnectionId = "flow" | "gemini" | "claude" | "kling" | "fal" | "facebook" | "youtube" | "trends" | "azure";
 export interface ConnectionResult { ok: boolean; message: string }
 
-const plain = (e: unknown) => String((e as Error).message ?? e).replace(/^Error: /, "").slice(0, 240);
+const plain = (e: unknown) => sentence(String((e as Error).message ?? e).replace(/^Error: /, "")).slice(0, 240);
 
 export async function testConnection(which: ConnectionId, d: { music: MusicService; flow: () => Promise<FlowStatus> }): Promise<ConnectionResult> {
   const s = getSettings();
@@ -34,6 +35,8 @@ export async function testConnection(which: ConnectionId, d: { music: MusicServi
         const g = gemini(key);
         const names: string[] = [];
         for await (const m of await g.models.list({ config: { pageSize: 200 } })) names.push((m.name ?? "").replace(/^models\//, ""));
+        // the list can work with a key that Google refuses for real work: so ask for one word too
+        if (names.includes(s.ai.geminiModel)) await g.models.generateContent({ model: s.ai.geminiModel, contents: "Say OK.", config: { maxOutputTokens: 16 } });
         const has = (what: string, n: string) => `${what}: ${n} ${names.includes(n) ? "✅" : "⚠ not in the list of this key"}`;
         return { ok: true, message: `Key works. ${[has("Text", s.ai.geminiModel), has("Pictures", s.music.imageModel === "auto" ? pickImageModel(names) ?? NANO_BANANA_PRO : s.music.imageModel),
           ...(s.music.videoProvider === "veo" ? [has("Videos", s.music.veoModel)] : [])].join(" · ")}` };

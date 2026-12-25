@@ -3,7 +3,7 @@ import type { Api } from "../preload/preload";
 import type { Settings } from "../shared/types";
 import { CPM_LABEL, MARKETS, MARKET_PRESETS, acrossMarkets, clock, mainZone, market, marketLanguages, marketsOf } from "../shared/markets";
 import { LANGUAGES } from "../shared/grow";
-import { $, AUDIO_EXT, attempt, dropFiles, emptyState, esc, icon, openTab, toast } from "./ui";
+import { $, AUDIO_EXT, attempt, dropFiles, emptyState, errMsg, esc, icon, openTab, toast } from "./ui";
 import { flowSays } from "./flowText";
 import { openMusic } from "./music";
 
@@ -209,7 +209,10 @@ export async function openOnboarding() {
     }
     for (const [id, which] of [["oGem", "gemini"], ["oCla", "claude"], ["oYt", "youtube"]] as const) {
       const el = page.querySelector<HTMLInputElement>(`#${id}`);
-      if (el?.value.trim()) { await api.setKey(which, el.value.trim()); el.value = ""; }
+      if (!el?.value.trim()) continue;
+      await api.setKey(which, el.value.trim()); el.value = "";
+      // the guide goes on; a wrong key is noticed now, not in the middle of the work
+      void api.testConnection(which).then(r => { if (!r.ok) toast(r.message, "error", { title: "Check your key" }); }, () => undefined);
     }
   };
   const close = () => { localStorage.setItem("onboarded", "1"); d.remove(); window.dispatchEvent(new Event("settings-saved")); void renderHome(); };
@@ -241,7 +244,7 @@ export async function openOnboarding() {
       if (inp.value.trim()) { await api.setKey(b.dataset.otest as "gemini", inp.value.trim()); inp.value = ""; inp.placeholder = "saved: paste to replace"; }
       b.disabled = true; st.className = "cst"; st.textContent = "Checking…";
       try { const r = await api.testConnection(b.dataset.otest as "gemini"); st.className = `cst ${r.ok ? "ok" : "bad"}`; st.textContent = `${r.ok ? "✅" : "⚠"} ${r.message}`; }
-      catch (err) { st.className = "cst bad"; st.textContent = "❌ " + String((err as Error).message).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""); }
+      catch (err) { st.className = "cst bad"; st.textContent = "❌ " + errMsg(err); }
       finally { b.disabled = false; }
     }
   });

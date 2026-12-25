@@ -54,7 +54,9 @@ export async function launch({ tmp, shots, env = {}, args = [], cleanup = () => 
   };
   const finish = async code => { const n = errors.length; await close(); if (errors.length > n) { console.error(errors.at(-1)); code = 1; } await cleanup(); process.exit(code); };
   let failed = 0;
+  const only = process.env.UI_STEPS && new RegExp(process.env.UI_STEPS);          // UI_STEPS='^(00|10b) ': only the steps with these names, for a quick look
   const step = async (name, fn) => {
+    if (only && !only.test(name)) return;
     process.stdout.write(`• ${name} … `);
     try { await fn(); console.log("ok"); }
     catch (e) {

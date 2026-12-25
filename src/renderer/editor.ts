@@ -6,13 +6,12 @@ import { TRANSITIONS, FILTERS, NO_ADJUST } from "../shared/editor";
 import type { EditOp } from "../main/editor/ops";
 import { at, clipLen, duration, layout } from "../main/editor/timeline";
 import { cmd, words } from "./i18n";
-import { AUDIO_EXT, VIDEO_EXT, VIDEO_IMAGE_EXT, askAbout, dropFiles, openTab, showError, showShortcuts, toast } from "./ui";
+import { AUDIO_EXT, VIDEO_EXT, VIDEO_IMAGE_EXT, askAbout, dropFiles, errMsg, openTab, showError, showShortcuts, toast } from "./ui";
 import { onCopy, playUrl, watchPlayer } from "./player";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-const errMsg = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 const fileUrl = (p?: string) => (p ? "file:///" + encodeURI(p.replace(/\\/g, "/").replace(/^\//, "")).replace(/#/g, "%23") : "");
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const tc = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;
