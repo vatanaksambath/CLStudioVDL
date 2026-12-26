@@ -6,13 +6,13 @@ export interface Template { id: string; name: string; guide: string }
 export const TEMPLATES: Template[] = [
   {
     id: "build-series",
-    name: "Day-by-day build series (Day 1/30)",
+    name: "Day-by-day build (Day 1/30)",
     guide: "A numbered series. Every episode is one day of building something by hand, with visible progress. " +
       "End every episode with a reason to watch the next day.",
   },
   {
     id: "life-hack",
-    name: "Survival / life hack (step 1 → step 2 → result)",
+    name: "Survival / life hack (step by step)",
     guide: "Each episode teaches ONE practical trick in 3 beats: step 1, step 2, the satisfying result. " +
       "The voiceover explains how, in plain words.",
   },
@@ -24,19 +24,19 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: "animal-friend",
-    name: "Animal friend (recurring cute character)",
+    name: "Animal friend (same cute animal)",
     guide: "A cute wild animal lives with the main character. Cozy and funny moments only, never an injured " +
       "or suffering animal. Every episode is a small new moment of their friendship.",
   },
   {
     id: "restoration",
-    name: "Restoration (before → after reveal)",
+    name: "Restoration (before → after)",
     guide: "Something old and abandoned is cleaned and restored. Beat 1: the ruined state, beat 2: the work, " +
       "beat 3: the beautiful reveal in golden light.",
   },
   {
     id: "dream-house",
-    name: "Impossible dream houses (wow factor)",
+    name: "Dream houses (wow effect)",
     guide: "Each episode shows a breathtaking, unusual home (inside a waterfall, on a cliff, in a giant tree). " +
       "End with a question like 'Would you sleep here?'.",
   },

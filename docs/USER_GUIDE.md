@@ -188,7 +188,7 @@ Choose the quality, color look and lyric style (karaoke, big bold, minimal, lyri
 - The **timeline** has video, picture, text and music tracks. Drag clips to move them, drag their edges to trim, press `S` to split.
 - Select a clip or a text to change it on the right (**Edit** tab): speed, volume, filter, color, transition, text style and animation. The **Project** tab sets the shape, background and size.
 - Tools: **＋ Text / title**, **Remove silences**, **Auto captions** (Gemini listens and writes timed captions), **Fit music to video**, **Fade between all clips**.
-- **Export MP4**: Draft (fast), Standard or High quality, up to 4K. Long videos are fine. After the export, **Send to Review & Post** puts it in the posting queue.
+- **Export MP4**: Fast draft, Standard or High quality, up to 4K. Long videos are fine. After the export, **Send to Review & Post** puts it in the posting queue.
 
 **Claude in the editor.** Open the **Claude** tab on the right and write what you want in one sentence, for example *"Cut the pauses, add a hook title in the first 3 seconds, warm look, soft fades."* Press **Send** (or `Ctrl + Enter`). Claude looks at your timeline and does the edit. If you do not like it, press **Undo** (or `Ctrl + Z`). (Needs a Claude key.)
 

@@ -462,7 +462,7 @@ function renderPosts(items: PostItem[]) {
     <div class="post" data-k="${i.id}" data-id="${i.id}">
       <video src="${fileUrl(i.video, false)}" controls preload="metadata"></video>
       <div>
-        <div class="row"><span class="st ${i.status}">${i.status}</span><b>${esc(i.title)}</b><span class="muted small">${i.kind === "hook" ? "Reel (chorus clip)" : i.kind === "edit" ? (i.from === "short" ? "Short (Grow)" : i.from === "repurpose" ? "Repurpose clip" : i.from === "dub" ? "Dubbing" : "Video Editor") : "Full song"}${i.aspect ? ` ${i.aspect}` : ""} · ${new Date(i.createdAt).toLocaleString()}</span></div>
+        <div class="row wrap"><span class="st ${i.status}">${i.status}</span><b>${esc(i.title)}</b><span class="muted small">${i.kind === "hook" ? "Reel (chorus clip)" : i.kind === "edit" ? (i.from === "short" ? "Short (Grow)" : i.from === "repurpose" ? "Repurpose clip" : i.from === "dub" ? "Dubbing" : "Video Editor") : "Full song"}${i.aspect ? ` ${i.aspect}` : ""} · ${new Date(i.createdAt).toLocaleString()}</span></div>
         ${i.error ? `<div class="err">${esc(i.error)}</div>` : ""}
         ${i.postId ? `<div class="small">Facebook id ${esc(i.postId)}${i.scheduledAt ? ` · scheduled ${new Date(i.scheduledAt).toLocaleString()}` : ""}</div>` : ""}
         <label>Caption<textarea rows="6" data-f="caption" ${i.status === "pending" || i.status === "failed" ? "" : "disabled"}>${esc(i.caption)}</textarea></label>
@@ -470,7 +470,7 @@ function renderPosts(items: PostItem[]) {
         ${i.status === "pending" || i.status === "failed" ? `
         <div class="row wrap">
           <label>Post time (empty = now) <input type="datetime-local" data-f="scheduledAt" value="${toLocalInput(i.scheduledAt)}" /></label>
-          <label>Good US times <select data-times><option value="">choose…</option>${times.map(t => `<option value="${t.iso}">${esc(t.label)}</option>`).join("")}</select></label>
+          <label>Good times to post (your time = there) <select data-times><option value="">choose…</option>${times.map(t => `<option value="${t.iso}">${esc(t.label)}</option>`).join("")}</select></label>
         </div>
         <div class="row"><button class="primary" data-act="approve">✅ Approve &amp; post</button><button data-act="reject">Reject</button><button data-act="remove">🗑</button></div>` :
         `<div class="row"><button data-act="remove">🗑 Remove from list</button></div>`}

@@ -22,7 +22,7 @@ for (const [lang, mode, theme] of LOOKS) {
       for (const [width, height] of SIZES) {
         await win.setViewportSize({ width, height });
         await win.evaluate(() => { document.querySelectorAll(".toast").forEach(x => x.remove()); document.querySelectorAll(".panel.active details").forEach(d => { d.open = true; }); }); await win.waitForTimeout(220);
-        for (const b of await layout()) found.set(`${t}${s && "/" + s}\t${b}`, [...(found.get(`${t}${s && "/" + s}\t${b}`) ?? []), `${width} ${lang} ${mode}`]);
+        for (const b of await layout(Number(process.env.LOOK_TIGHT || 1))) found.set(`${t}${s && "/" + s}\t${b}`, [...(found.get(`${t}${s && "/" + s}\t${b}`) ?? []), `${width} ${lang} ${mode}`]);
         if (process.env.LOOK_SHOTS && new RegExp(process.env.LOOK_SHOTS).test(`${width} ${lang}-${mode}-${theme}`)) {
           const main = await win.evaluate(() => document.querySelector("main").scrollHeight);          // the whole page, not only the first part
           await win.setViewportSize({ width, height: Math.min(Math.max(height, main), 2600) }); await win.waitForTimeout(120);

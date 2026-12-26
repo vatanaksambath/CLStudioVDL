@@ -72,6 +72,12 @@ jobs:
       - run: npm ci
       - name: Tests on Windows
         run: node scripts/ci-run.mjs "Tests on Windows" npm test
+      - name: Every page fits the window on Windows
+        run: |
+          npm install --no-save playwright@1
+          npm run build
+          node scripts/ci-run.mjs --minutes=15 "Pages on Windows" node test/ui-look.mjs look
+        env: { LOOK_SIZES: "1220x792 980x612", LOOK_LOOKS: "en-simple-dark km-pro-light en-pro-light" }
       - name: Google Flow in the browser on Windows
         run: node scripts/ci-run.mjs "Flow on Windows" npm run test:e2e
       - name: Build the portable app and the zip

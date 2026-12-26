@@ -46,11 +46,12 @@ export async function launch({ tmp, shots, env = {}, args = [], cleanup = () => 
     }
     return bad;
   });
-  /** What a person would call "not shown properly": text that is cut off, a label broken into two lines, a field too small for its text, things that lie over each other. */
-  const layout = () => win.evaluate(() => {
+  /** What a person would call "not shown properly": text that is cut off, a label broken into two lines, a field too small for its text, things that lie over each other.
+   *  tight 1.06 = texts in fields and lists are 6 percent wider: finds places that just fit here, but not on a Mac or on Windows. */
+  const layout = (tight = 1) => win.evaluate(tight => {
     const bad = new Set(), pen = document.createElement("canvas").getContext("2d"), top = [...document.querySelectorAll(".modal-back .modal, .menu")].pop();
     const say = x => (x.id ? "#" + x.id : `${x.tagName.toLowerCase()}${typeof x.className === "string" && x.className.trim() ? "." + x.className.trim().split(/\s+/).slice(0, 2).join(".") : ""}`) + ` "${(x.matches("select") ? x.selectedOptions[0]?.text ?? "" : x.innerText || x.value || x.placeholder || x.title || "").trim().replace(/\s+/g, " ").slice(0, 44)}"`;
-    const px = v => parseFloat(v) || 0, wide = (s, c) => { pen.font = `${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`; return pen.measureText(s).width; };
+    const px = v => parseFloat(v) || 0, wide = (s, c) => { pen.font = `${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`; return pen.measureText(s).width * tight; };
     /** The part of it that can be seen. */
     const box = x => {
       let { left: l, top: t, right: r, bottom: b } = x.getBoundingClientRect(), layer = "";
@@ -87,7 +88,7 @@ export async function launch({ tmp, shots, env = {}, args = [], cleanup = () => 
         if (rows.size > 1 && !x.querySelector("small, br, b, span, div")) bad.add(`TWO LINES: ${say(x)}`);
       }
       const room = x.clientWidth - px(c.paddingLeft) - px(c.paddingRight);
-      if (select && wide(x.selectedOptions[0]?.text ?? "", c) > room + (c.appearance === "none" ? 1 : -14)) bad.add(`SELECT: ${say(x)}`);
+      if (select && x.id !== "eProject") for (const o of x.options) if (wide(o.text, c) > room + (c.appearance === "none" ? 1 : -14)) bad.add(`SELECT: ${say(x)}${o.selected ? "" : ` when "${o.text.slice(0, 60)}" is chosen`}`);          // every choice must fit, not only the one of now
       if (field && (x.value || x.placeholder) && !/^(https?:\/\/|\/|[A-Z]:\\)/.test(x.value) && wide(x.value || x.placeholder, c) > room - (x.type === "number" ? 12 : -1)) bad.add(`${x.value ? "VALUE" : "PLACEHOLDER"}: ${say(x)}`);
       if (x.matches("img") && x.complete && !x.naturalWidth) bad.add(`PICTURE MISSING: ${say(x)}`);
       if ((x.matches("button, input, select, textarea, a, img, video") || text.length) && !x.closest(".etl-scroll, .eframe, .dstage, .toast")) { const b = box(x); if (b.r - b.l > 3 && b.b - b.t > 3) things.push([x, b]); }
@@ -97,7 +98,7 @@ export async function launch({ tmp, shots, env = {}, args = [], cleanup = () => 
       const w = Math.min(p.r, q.r) - Math.max(p.l, q.l), h = Math.min(p.b, q.b) - Math.max(p.t, q.t); if (w > 3 && h > 4) bad.add(`OVER EACH OTHER: ${say(a)} and ${say(b)}`);
     }
     return [...bad];
-  }).catch(e => [`the check itself failed: ${e.message.split("\n")[0]}`]);
+  }, tight).catch(e => [`the check itself failed: ${e.message.split("\n")[0]}`]);
   /** Problems that are real: the noise of the test browser is left out. */
   const real = () => errors.filter(e => !/Autofill|devtools|Electron Security Warning/i.test(e));
   /** Closes the app like a user does. A test must never hang here: an app that does not end is stopped, and that is an error. */

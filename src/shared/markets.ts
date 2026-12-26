@@ -107,7 +107,7 @@ export function upcomingSlots(codes: string[], times: string[], now = new Date()
     if (!m) continue;
     const t = zonedTime(now, d, +m[1], +m[2], tz);
     if (t.getTime() > now.getTime() + 15 * 60_000)
-      out.push({ iso: t.toISOString(), label: `${t.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })} your time = ${acrossMarkets(t, codes, 3)}` });
+      out.push({ iso: t.toISOString(), label: `${t.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })} = ${acrossMarkets(t, codes, 2)}` });
   }
   return out.slice(0, 8);
 }

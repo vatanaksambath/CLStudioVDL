@@ -330,8 +330,8 @@
         <span class="sep"></span>
         <button id="eUndo" title="Undo (Ctrl+Z)"><i data-icon="undo"></i></button><button id="eRedo" title="Redo (Ctrl+Y)"><i data-icon="redo"></i></button>
         <span class="sep"></span>
-        <select id="eQuality" title="Export quality"><option value="draft">Draft (fast)</option><option value="standard" selected>Standard</option><option value="high">High</option></select>
-        <select id="eRes" title="Export size"><option value="">Project size</option><option value="2160">4K</option><option value="1080">1080p (16:9) / 1920 (9:16)</option><option value="720">720p</option></select>
+        <select id="eQuality" title="Export quality"><option value="draft">Fast draft</option><option value="standard" selected>Standard</option><option value="high">High</option></select>
+        <select id="eRes" title="Export size"><option value="">Project size</option><option value="2160">4K</option><option value="1080">Full HD</option><option value="720">720p</option></select>
         <button id="eExport" class="primary">⬆ Export MP4</button>
         <span id="eStatus" class="muted small grow"></span>
         <button id="eKeys" class="ghost icon" title="Keyboard shortcuts (?)"><i data-icon="keyboard"></i></button>
@@ -690,7 +690,7 @@
           <label>Picture model <input id="mvImgModel" list="imgModels" placeholder="gemini-3-pro-image" />
             <datalist id="imgModels"><option value="gemini-3-pro-image">Nano Banana Pro</option><option value="gemini-nano-banana-3">Nano Banana 3 (newest)</option><option value="gemini-nano-banana-2.1">Nano Banana 2.1 (fast)</option><option value="gemini-3.1-flash-lite-image">Nano Banana 2 Lite (lowest cost)</option><option value="auto">Newest fast one (auto)</option></datalist></label>
           <label>Animate with <select id="mvProv">
-            <option value="flow">Google Flow / Veo (your Google AI Pro/Ultra account)</option>
+            <option value="flow">Google Flow / Veo (your Google AI plan)</option>
             <option value="veo">Gemini Omni (Gemini API, paid)</option>
             <option value="kling">Kling (official API, your key)</option>
             <option value="kenburns">No AI video: slow zoom (free)</option></select></label>

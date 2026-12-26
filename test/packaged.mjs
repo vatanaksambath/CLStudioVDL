@@ -27,8 +27,9 @@ const ff = path.join(modules, "ffmpeg-static", win ? "ffmpeg.exe" : "ffmpeg");
 // not fs.cpSync: on Windows, Node 22 writes to a wrong name when the path has Khmer letters
 const copy = (from, to) => { fs.mkdirSync(to, { recursive: true }); for (const f of fs.readdirSync(from, { withFileTypes: true })) (f.isDirectory() ? copy : fs.copyFileSync)(path.join(from, f.name), path.join(to, f.name)); };
 if (mac) {
-  const disk = path.join(tmp, "disk"), sh = (...a) => execFileSync(a[0], a.slice(1), { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
-  sh("hdiutil", "attach", path.resolve(`release/CLStudioVDL-${version}-mac.dmg`), "-nobrowse", "-readonly", "-mountpoint", disk);
+  const disk = path.join(tmp, "disk"), sh = (...a) => { const r = spawnSync(a[0], a.slice(1), { encoding: "utf8" }); if (r.status !== 0) throw new Error(`${a.join(" ")}: ${r.status ?? r.signal ?? r.error} ${r.stderr} ${r.stdout}`.slice(0, 3000)); return r.stdout; };
+  // a Mac that was just started is sometimes "busy" when it opens a disk for the first time: then once more, but a broken file fails every time
+  for (let n = 1; ; n++) try { sh("hdiutil", "attach", path.resolve(`release/CLStudioVDL-${version}-mac.dmg`), "-nobrowse", "-readonly", "-mountpoint", disk); break; } catch (e) { console.log(`opening the .dmg, try ${n}: ${e.message}`); if (n === 5) throw e; await new Promise(r => setTimeout(r, 15_000)); }
   try { fs.mkdirSync(here); assert.equal(fs.readlinkSync(path.join(disk, "Applications")), "/Applications"); sh("cp", "-R", path.join(disk, "CLStudioVDL.app"), here); } finally { sh("hdiutil", "detach", disk, "-force"); }
   sh("codesign", "--verify", "--deep", "--strict", bundle);          // a broken signature would make "the app is damaged"
   for (const f of [executablePath, ff]) assert.deepEqual(sh("lipo", "-archs", f).trim().split(" ").sort(), ["arm64", "x86_64"], `${f} is for both kinds of Mac`);
