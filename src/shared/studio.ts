@@ -3,8 +3,11 @@
 import { LANGUAGES, type CheckItem } from "./grow";
 
 // ------------------------------------------------------------ platforms
-export type SourcePlatform = "douyin" | "kuaishou" | "xiaohongshu" | "bilibili" | "tiktok" | "instagram" | "facebook" | "youtube" | "upload" | "other";
-export const SOURCE_PLATFORMS: { id: SourcePlatform; name: string; group: "china" | "global" | "local" }[] = [
+export type SourcePlatform = "archive" | "commons" | "nasa" | "peertube" | "douyin" | "kuaishou" | "xiaohongshu" | "bilibili" | "tiktok" | "instagram" | "facebook" | "youtube" | "upload" | "other";
+/** "free": public videos with an open license. No login, and the app gets the file. The others show what is popular; their videos belong to their creators. */
+export const SOURCE_PLATFORMS: { id: SourcePlatform; name: string; group: "free" | "china" | "global" | "local" }[] = [
+  { id: "commons", name: "Wikimedia Commons", group: "free" }, { id: "nasa", name: "NASA", group: "free" },
+  { id: "archive", name: "Internet Archive", group: "free" }, { id: "peertube", name: "PeerTube", group: "free" },
   { id: "douyin", name: "Douyin", group: "china" }, { id: "kuaishou", name: "Kuaishou", group: "china" },
   { id: "xiaohongshu", name: "Xiaohongshu", group: "china" }, { id: "bilibili", name: "Bilibili", group: "china" },
   { id: "tiktok", name: "TikTok", group: "global" }, { id: "instagram", name: "Instagram Reels", group: "global" },
@@ -12,6 +15,9 @@ export const SOURCE_PLATFORMS: { id: SourcePlatform; name: string; group: "china
   { id: "upload", name: "My files", group: "local" }, { id: "other", name: "Other site", group: "local" },
 ];
 export const platformName = (id: string) => SOURCE_PLATFORMS.find(p => p.id === id)?.name ?? id;
+export const isFree = (id: string) => SOURCE_PLATFORMS.find(p => p.id === id)?.group === "free";
+/** Searched together as "Public videos": the sites (or collections) where somebody checks the rights. */
+export const CHECKED_SITES: SourcePlatform[] = ["commons", "nasa", "archive"];
 export const isChinese = (id: SourcePlatform) => SOURCE_PLATFORMS.find(p => p.id === id)?.group === "china";
 
 // ------------------------------------------------------------ rights
@@ -29,7 +35,7 @@ export interface RightsRecord {
   expires_on: string | null;     // YYYY-MM-DD, when a license or permission ends
   confirmed_at: string;
 }
-export interface RightsInput { status: ConfirmedRights | "rejected" | "unverified"; proof?: string; attribution?: string; expires_on?: string | null; confirm?: boolean }
+export interface RightsInput { status: ConfirmedRights | "rejected" | "unverified"; proof?: string; attribution?: string; expires_on?: string | null; confirm?: boolean; from_license?: boolean; page_checked?: boolean }        // from_license: take the open license the site shows (`SourceVideo.license`)
 export const RIGHTS_OK: RightsStatus[] = ["owned", "licensed", "approved", "public_domain"];
 
 /** true when a person confirmed the rights and the permission has not ended. */
@@ -37,6 +43,10 @@ export function rightsOk(v: { rights_status: RightsStatus; rights: RightsRecord 
   if (!RIGHTS_OK.includes(v.rights_status) || !v.rights) return false;
   return !v.rights.expires_on || now <= Date.parse(`${v.rights.expires_on}T23:59:59Z`);
 }
+
+/** An open license that allows changes and earning money, and the credit line that has to stand in the post. */
+/** `by`: "site" = a library checked it; "uploader" = only the person who uploaded it says so, and people also upload copies of other people's videos. */
+export interface OpenLicense { name: string; url: string; status: "licensed" | "public_domain"; credit: string; by: "site" | "uploader" }
 
 // ------------------------------------------------------------ source videos (one shape for every platform)
 export type Orientation = "portrait" | "landscape" | "square";
@@ -64,6 +74,7 @@ export interface SourceVideo {
   fetched_at: string;
   rights_status: RightsStatus;
   rights: RightsRecord | null;
+  license: OpenLicense | null;   // the site says it is free to use (CC BY, CC BY-SA, CC0, public domain). A person still confirms it.
   license_hint: string | null;   // e.g. "YouTube lists it as Creative Commons (CC BY)". A person still has to check.
   thumbnail_url: string | null;
   thumbnail_file: string | null; // local copy (the app's pages load nothing from the internet)
@@ -81,7 +92,9 @@ export function isMyAccount(v: SourceVideo, accounts: string[]): boolean {
   return [v.author.name, v.author.id ?? "", v.author.url?.replace(/\/+$/, "").split("/").pop() ?? ""].some(x => x && mine.has(norm(x)));
 }
 /** Credit line the app suggests. */
-export const defaultCredit = (v: SourceVideo) => (v.platform === "upload" ? "" : `Video: ${v.author.id && /^[\w.]+$/.test(v.author.id) && !/^\d+$/.test(v.author.id) ? `@${v.author.id}` : v.author.name} (${platformName(v.platform)})`);
+/** The credit line for the picture: without the links, which nobody can press there. The whole line is in the text of the post. */
+export const shortCredit = (s: string) => s.replace(/\s*https?:\/\/\S+/g, "").replace(/\s*\((?:www\.)?creativecommons\.org[^)]*\)/gi, "").replace(/,\s*changed\b\.?/i, "").replace(/[\s.,·|]+$/, "").trim() || s.trim();
+export const defaultCredit = (v: SourceVideo) => (v.license ? v.license.credit : v.platform === "upload" ? "" : `Video: ${v.author.id && /^[\w.]+$/.test(v.author.id) && !/^\d+$/.test(v.author.id) ? `@${v.author.id}` : v.author.name} (${platformName(v.platform)})`);
 
 export type DiscoveryMode = "trending" | "keyword" | "hashtag" | "creator" | "niche";
 export interface SourceFilters {
@@ -92,7 +105,7 @@ export interface SourceFilters {
   orientation?: Orientation;
   cc_only?: boolean;                                 // only videos the platform lists as Creative Commons
 }
-export interface TrendQuery extends SourceFilters { platform: SourcePlatform | "all"; mode: DiscoveryMode; keyword?: string; limit?: number }
+export interface TrendQuery extends SourceFilters { platform: SourcePlatform | "all" | "free"; mode: DiscoveryMode; keyword?: string; limit?: number }
 export interface HotTopic { platform: SourcePlatform; topic: string; rank: number; heat: number | null; url: string | null }
 export interface DiscoveryResult {
   items: SourceVideo[];

@@ -10,6 +10,7 @@ export interface LinkRef {
 }
 
 const HOSTS: [RegExp, SourcePlatform][] = [
+  [/^(www\.)?archive\.org$/, "archive"], [/^commons\.(m\.)?wikimedia\.org$/, "commons"], [/^images\.nasa\.gov$/, "nasa"],
   [/(^|\.)(douyin|iesdouyin)\.com$/, "douyin"], [/(^|\.)(kuaishou|chenzhongtech|gifshow)\.com$/, "kuaishou"],
   [/(^|\.)(xiaohongshu\.com|xhslink\.com)$/, "xiaohongshu"], [/(^|\.)(bilibili\.com|b23\.tv)$/, "bilibili"],
   [/(^|\.)tiktok\.com$/, "tiktok"], [/(^|\.)instagram\.com$/, "instagram"],
@@ -28,9 +29,14 @@ export function parseLink(raw: string): LinkRef | null {
   const host = u.host.toLowerCase(), p = u.pathname.replace(/\/+$/, ""), platform = platformOf(host);
   const m = (re: RegExp) => re.exec(p)?.[1] ?? "";
   const ref = (kind: LinkRef["kind"], id: string, url: string): LinkRef => ({ platform: platform ?? "other", kind, id, url });
+  const tube = platform ? null : /^\/(?:w|videos\/watch)\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[1-9A-HJ-NP-Za-km-z]{22})$/.exec(p);          // a PeerTube site can have any name
+  if (tube) return { platform: "peertube", kind: "video", id: tube[1], url: `${u.origin}${p}` };
   if (!platform) { const f = p.split("/").pop() ?? ""; return ref(VIDEO_FILE.test(p) ? "video" : "page", decodeURIComponent(f.replace(/\.\w+$/, "")).slice(0, 80), u.href); }
   if (SHORT.test(host) || (platform === "tiktok" && /^\/t\//.test(p)) || (platform === "facebook" && /^\/share\//.test(p)) || (platform === "instagram" && /^\/share\//.test(p))) return ref("short", "", `${u.origin}${p}/`);
   switch (platform) {
+    case "archive": { const id = m(/^\/(?:details|download|embed)\/([\w.-]+)/); return id ? ref("video", id, `https://archive.org/details/${id}`) : ref("page", "", u.href); }
+    case "commons": { const id = decodeURIComponent(m(/^\/wiki\/File:(.+)$/)).replace(/_/g, " "); return id ? ref("video", id, `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(id.replace(/ /g, "_"))}`) : ref("page", "", u.href); }
+    case "nasa": { const id = decodeURIComponent(m(/^\/details\/([^/]+)/)).replace(/\.html$/, ""); return id ? ref("video", id, `https://images.nasa.gov/details/${encodeURIComponent(id)}`) : ref("page", "", u.href); }
     case "douyin": {
       const id = m(/\/(?:share\/)?(?:video|note|slides)\/(\d+)/) || u.searchParams.get("modal_id") || u.searchParams.get("aweme_id") || "";
       if (/^\d+$/.test(id)) return ref("video", id, `https://www.douyin.com/video/${id}`);

@@ -3,8 +3,8 @@
 import type { Api, StudioState } from "../preload/preload";
 import type { Settings } from "../shared/types";
 import { MARKETS } from "../shared/markets";
-import {
-  CLIP_LANGUAGES, LAYOUTS, PRESETS, RIGHTS_LABEL, RIGHTS_OK, SOURCE_PLATFORMS, TEMPLATES_INFO, TEMPLATE_SETTINGS, VOICES, cleanOptions, defaultCredit, isMyAccount, platformName, postText, rightsOk,
+import { CHECKED_SITES,
+  CLIP_LANGUAGES, LAYOUTS, PRESETS, RIGHTS_LABEL, RIGHTS_OK, SOURCE_PLATFORMS, TEMPLATES_INFO, isFree, TEMPLATE_SETTINGS, VOICES, cleanOptions, defaultCredit, isMyAccount, platformName, postText, rightsOk,
   type ClipPreset, type ConfirmedRights, type DiscoveryMode, type DiscoveryResult, type QueuePage, type RepurposeOptions, type RightsStatus, type SourceFilters, type SourcePlatform, type SourceVideo, type StudioClip,
   type StudioJob, type StudioJobItem, type StudioSettings, type Watch,
 } from "../shared/studio";
@@ -56,6 +56,7 @@ function badges() {
 
 export function showSub(name: string) {
   if (!tab.classList.contains("active")) openTab("repurpose");
+  if (name !== sub && marked.size) { marked.clear(); tab.querySelectorAll<HTMLInputElement>("[data-mark]:checked").forEach(x => { x.checked = false; x.closest(".vcard")?.classList.remove("on"); }); }          // ticks belong to one page
   sub = name;
   document.querySelectorAll<HTMLButtonElement>("#rSubs button").forEach(b => b.classList.toggle("active", b.dataset.sub === name));
   tab.querySelectorAll<HTMLElement>(":scope > .sub").forEach(x => x.classList.toggle("active", x.id === `rsub-${name}`));
@@ -72,8 +73,14 @@ export function showSub(name: string) {
 function stateChip(v: SourceVideo): string {
   if (rightsOk(v)) return `<span class="st ready" title="${esc(v.rights?.proof || "")}">${icon("shield")} ${esc(RIGHTS_LABEL[v.rights_status])}${v.rights?.expires_on ? ` until ${esc(v.rights.expires_on)}` : ""}</span>`;
   if (RIGHTS_OK.includes(v.rights_status)) return `<span class="st failed">Permission ended ${esc(v.rights?.expires_on ?? "")}</span>`;
+  if (canUse(v)) return v.license!.by === "site" ? `<span class="st ready">${icon("check")} Free to use: ${esc(v.license!.name)}</span>` : `<span class="st pending" title="Everybody can upload on ${esc(platformName(v.platform))}. Open the page and check that this person made the video.">${icon("info")} Uploader says: ${esc(v.license!.name)}</span>`;
+  if (ideaOnly(v)) return `<span class="st">${icon("bulb")} Idea only, no file</span>`;
   return `<span class="st ${v.rights_status === "rejected" ? "" : "pending"}">${esc(RIGHTS_LABEL[v.rights_status])}</span>`;
 }
+/** The site shows an open license: one click is enough to use the video. */
+const canUse = (v: SourceVideo) => !!v.license && !rightsOk(v) && v.rights_status !== "rejected";
+/** Good for an idea, but the app cannot load it. */
+const ideaOnly = (v: SourceVideo) => needsFile(v) && v.rights_status === "unverified";
 /** The platform gives the app no file of its videos: the user adds the original one. */
 const needsFile = (v: SourceVideo) => !v.file && v.platform !== "upload" && !st.platforms.find(p => p.id === v.platform)?.can.files;
 function vcard(v: SourceVideo): string {
@@ -92,9 +99,12 @@ function vcard(v: SourceVideo): string {
       ${v.duplicate_of ? `<div class="small warn">Same video as "${esc(seen.get(v.duplicate_of)?.title.slice(0, 40) ?? v.duplicate_of)}"</div>` : ""}
       <div class="vs">${stateChip(v)}${v.file ? `<span class="st" title="${esc(v.file)}">${icon("check")} On this computer</span>` : ""}</div>
       ${ok && needsFile(v) ? `<div class="small vhint">${icon("info")} ${esc(platformName(v.platform))} gives no file to the app. Add the original one: your own video from your phone, another video from its owner.</div>` : ""}
+      ${ideaOnly(v) ? `<div class="small vhint">${icon("info")} ${esc(platformName(v.platform))} gives the app no file. Make your own video from the idea.</div>` : ""}
       <div class="vbtn">${ok && needsFile(v) ? `<button class="primary" data-act="attach" ${id}>${icon("clip")} Attach file</button>` : ok ? `<button class="primary" data-act="make" ${id}>Make clips</button>${v.file ? "" : `<button data-act="download" ${id}>Download</button>`}` : v.rights_status === "rejected" ? `<button data-act="rights" ${id}>Check again</button>`
+    : canUse(v) ? `<button class="primary" data-act="use" ${id}>Use this video</button><button data-act="skip" ${id}>Skip</button>`
+    : ideaOnly(v) ? `<button class="primary" data-act="idea" ${id}>Use the idea</button><button data-act="mine" ${id} title="It is your own video, or its owner gave you the file">I have the file</button>`
     : `<button class="primary" data-act="rights" ${id}>Check rights</button><button data-act="skip" ${id}>Skip</button>`}<span class="grow"></span>
-        ${ok ? btn("rights", "shield", "Change the rights") : ""}${v.file ? btn("folder", "folder", "Show the file") : ok && needsFile(v) ? "" : btn("attach", "clip", "Attach file: use the original video from this computer")}${btn("forget", "trash", "Remove from the list")}</div></div></article>`;
+        ${ok ? btn("rights", "shield", "Change the rights") : ""}${v.file ? btn("folder", "folder", "Show the file") : (ok && needsFile(v)) || ideaOnly(v) || canUse(v) ? "" : btn("attach", "clip", "Attach file: use the original video from this computer")}${btn("forget", "trash", "Remove from the list")}</div></div></article>`;
 }
 const videoIds = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>("[data-v]")].map(x => x.dataset.v!);
 
@@ -120,16 +130,21 @@ function readFilters(el: HTMLElement): SourceFilters {
 }
 const pname = (p: { id: string; name: string }) => (p.id === "other" ? "Your licensed libraries" : p.name);
 const canKey = (m: DiscoveryMode) => (m === "niche" ? "keyword" : m) as "trending" | "keyword" | "hashtag" | "creator";
-const platformOptions = (cur: string, m: DiscoveryMode) => option("all", "All connected platforms", cur) + (["china", "global", "local"] as const).map(g => `<optgroup label="${{ china: "Chinese platforms", global: "Global platforms", local: "Other" }[g]}">${
-  st.platforms.filter(p => p.group === g).map(p => option(p.id, `${pname(p)}${!p.on ? " (switched off)" : p.can[canKey(m)] ? "" : " (not connected)"}`, cur)).join("")}</optgroup>`).join("");
+const platformOptions = (cur: string, m: DiscoveryMode) => option("free", "Public videos: free to use, no login", cur) + (["free", "china", "global", "local"] as const).map(g => `<optgroup label="${{ free: "Public videos, one site", china: "Chinese platforms", global: "Global platforms", local: "Other" }[g]}">${
+  st.platforms.filter(p => p.group === g).map(p => option(p.id, `${pname(p)}${!p.on ? " (switched off)" : !p.can[canKey(m)] ? (g === "free" ? " (other searches only)" : " (needs a key)") : p.can.files ? "" : " (ideas only, no file)"}`, cur)).join("")}</optgroup>`).join("") + option("all", "Everything that is connected", cur);
 function drawConn() {
-  const m = inp("rMode").value as DiscoveryMode, mode = MODES.find(x => x.id === m)!, p = inp("rPlat").value || "all";
+  const m = inp("rMode").value as DiscoveryMode, mode = MODES.find(x => x.id === m)!, p = inp("rPlat").value || "free", free = p === "free" || isFree(p);
   $("rPlat").innerHTML = platformOptions(p, m);
-  $("rKwL").hidden = m === "trending"; $("rKwT").textContent = mode.label; inp("rKw").placeholder = mode.ph;
+  $("rKwL").hidden = m === "trending"; $("rKwT").textContent = mode.label; inp("rKw").placeholder = free && m === "keyword" ? "bamboo" : mode.ph;
   if (m === "niche" && !inp("rKw").value) inp("rKw").value = settings.grow.niche;
-  const list = st.platforms.filter(x => x.on && x.can[canKey(m)] && (p === "all" || x.id === p)), paid = list.some(x => x.can[canKey(m)] === "TikHub");
-  $("rConn").innerHTML = list.length ? `Asks ${list.map(x => `<b>${esc(pname(x))}</b>`).join(", ")}.${p === "all" && list.length < 4 ? ' More platforms: <button class="linkb" data-act="sub" data-id="sources">connect them in Sources</button>.' : ""}${paid ? " TikHub takes credit from your TikHub account for every request." : ""}`
-    : `<span class="warn">Not connected for this search yet.</span> <button class="linkb" data-act="sub" data-id="sources">Open Sources</button>`;
+  const list = st.platforms.filter(x => x.on && x.can[canKey(m)] && (p === "all" || x.id === p || (p === "free" && CHECKED_SITES.includes(x.id)))), paid = list.some(x => x.can[canKey(m)] === "TikHub");
+  const names = list.map(x => `<b>${esc(pname(x))}</b>`).join(", "), instead = 'For videos you can use, choose <button class="linkb" data-act="tofree">Public videos</button>: no login, no key.';
+  $("rConn").innerHTML = p === "peertube" && list.length ? `${icon("info")} Asks ${names}: thousands of small video sites, no login. Everybody can upload there: check the page of each video before you use it. ${instead}`
+    : list.length && free ? `${icon("shield")} From ${names}. You may change these videos and earn money with them, and the app gets the real file. No login.`
+    : list.length === 1 && !list[0].can.files ? `Asks ${names}. It shows what is popular, but gives the app no file: good for ideas. ${instead}`
+    : list.length ? `Asks ${names}.${p === "all" && list.length < 4 ? ' More platforms: <button class="linkb" data-act="sub" data-id="sources">connect them in Sources</button>.' : ""}${paid ? " TikHub takes credit from your TikHub account for every request." : ""}`
+    : free ? '<span class="warn">These sites cannot be searched this way.</span> Choose <b>Words</b> above.'
+    : `<span class="warn">This search needs a key.</span> <button class="linkb" data-act="sub" data-id="sources">Open Sources</button> ${instead}`;
 }
 const notesHtml = (r: { notes: DiscoveryResult["notes"] }) => r.notes.map(n => `<div class="hint">${icon(n.code === "tip" ? "bulb" : "info")}<span><b>${esc(platformName(n.platform))}:</b> ${esc(n.message)}</span></div>`).join("");
 let foundIds: string[] = [];
@@ -139,11 +154,14 @@ function drawFound(r?: DiscoveryResult) {
     const text = r.items.length ? `<div class="row"><b>${r.items.length} video${s_(r.items.length)}</b><span class="muted small">${r.added} new, ${r.updated} already in your list${r.filtered ? `, ${r.filtered} did not pass your filters` : ""}</span><span class="grow"></span><button data-act="sub" data-id="rights">Go to Check rights ${icon("arrow-right")}</button></div>` : "";
     $("rNotes").innerHTML = notesHtml(r) + text;
   }
-  redraw($("rFound"), foundIds.length ? foundIds.flatMap(id => (seen.has(id) ? [vcard(seen.get(id)!)] : [])).join("") : r ? emptyState("search", "Nothing found", r.filtered ? `${r.filtered} video${s_(r.filtered)} did not pass your filters. Make the filters wider.` : "Try other words or another platform.") : "");
+  redraw($("rFound"), foundIds.length ? foundIds.flatMap(id => (seen.has(id) ? [vcard(seen.get(id)!)] : [])).join("") : r ? emptyState("search", "Nothing found", r.filtered ? `${r.filtered} video${s_(r.filtered)} did not pass your filters. Make the filters wider.` : isFree(inp("rPlat").value) || inp("rPlat").value === "free" ? "Try one or two simple English words, for example: bamboo." : "Try other words or another platform.") : "");
+  drawBulk();
 }
 async function find(b: HTMLButtonElement) {
-  const m = inp("rMode").value as DiscoveryMode;
-  const r = await act("Find videos", () => api.studio.trends({ ...readFilters($("rFilters")), platform: inp("rPlat").value as SourcePlatform | "all", mode: m, keyword: m === "trending" ? undefined : inp("rKw").value, limit: Number(inp("rLimit").value) || 20 }), b);
+  let m = inp("rMode").value as DiscoveryMode;
+  const at = inp("rPlat").value as SourcePlatform | "all" | "free";
+  if (at === "free" && m === "keyword" && !inp("rKw").value.trim()) m = "trending";          // no words: the popular ones
+  const r = await act("Find videos", () => api.studio.trends({ ...readFilters($("rFilters")), platform: at, mode: m, keyword: m === "trending" ? undefined : inp("rKw").value, limit: Number(inp("rLimit").value) || 20 }), b);
   if (r) { drawFound(r); void countsAgain(); }
 }
 async function addLinks(b: HTMLButtonElement) {
@@ -153,7 +171,7 @@ async function addLinks(b: HTMLButtonElement) {
   if (r) { $<HTMLTextAreaElement>("rLinks").value = ""; drawFound(r); void countsAgain(); $("rNotes").scrollIntoView({ behavior: "smooth", block: "center" }); }
 }
 async function topics(b: HTMLButtonElement) {
-  const p = inp("rPlat").value as SourcePlatform | "all";
+  const at = inp("rPlat").value, p = (at === "free" || isFree(at) ? "all" : at) as SourcePlatform | "all";
   const r = await act("Hot topics", () => api.studio.topics(p, settings.grow.markets[0] ?? "US"), b);
   if (!r) return;
   $("rTopics").innerHTML = r.topics.map(t => `<button class="chip" data-topic="${esc(t.topic)}" data-p="${t.platform}" title="Search for this">${esc(platformName(t.platform))} · ${esc(t.topic)}${t.heat ? `<b>${fmtNum(t.heat)}</b>` : ""}</button>`).join("") || (r.notes.length ? "" : `<span class="muted small">No hot topics: connect a source in Sources.</span>`);
@@ -191,10 +209,15 @@ async function loadQueue() {
   drawBulk(); void countsAgain();
 }
 function drawBulk() {
-  const n = marked.size, ids = [...marked], ready = ids.filter(id => seen.has(id) && rightsOk(seen.get(id)!)).length, el = $("rBulk"), all = videoIds($("rList"));
+  const find = $("rsub-find").classList.contains("active");          // only the bar of the page that is open
+  drawBar($("rBulkF"), find ? videoIds($("rFound")) : []); drawBar($("rBulk"), find ? [] : videoIds($("rList")));
+}
+function drawBar(el: HTMLElement, all: string[]) {
+  const n = marked.size, ids = [...marked], ready = ids.filter(id => seen.has(id) && rightsOk(seen.get(id)!)).length, free = n > 0 && ids.every(id => seen.has(id) && canUse(seen.get(id)!));
   el.hidden = !all.length;
-  el.innerHTML = `<label class="chk"><input type="checkbox" data-all ${all.length && all.every(id => marked.has(id)) ? "checked" : ""}> ${n ? `<b>${n} selected</b>` : "Select all"}</label>${n ? `
-    <button data-act="mrights">${icon("shield")} Confirm rights</button><button data-act="mskip">Skip</button>
+  if (!all.length) { el.innerHTML = ""; return; }
+  el.innerHTML = `<label class="chk"><input type="checkbox" data-all ${all.every(id => marked.has(id)) ? "checked" : ""}> ${n ? `<b>${n} selected</b>` : "Select all"}</label>${n ? `
+    ${free ? `<button class="primary" data-act="muse">${icon("check")} Use ${n === 1 ? "this video" : `these ${n} videos`}</button>` : `<button data-act="mrights">${icon("shield")} Confirm rights</button>`}<button data-act="mskip">Skip</button>
     <button data-act="mmake" ${ready ? "" : "disabled"}>${icon("scissors")} Make clips</button><button data-act="mdown" ${ready ? "" : "disabled"}>${icon("download")} Download</button>
     <button data-act="mboth" ${ready ? "" : "disabled"} title="Download, then make clips with the settings you used last">${icon("zap")} Download + clips</button>
     <span class="grow"></span><button class="ghost" data-act="mforget">${icon("trash")} Remove</button>` : ""}`;
@@ -254,6 +277,46 @@ async function rightsDialog(ids: string[]): Promise<void> {
       toast(at.length === 1 ? "Rights saved. This video is ready." : `Rights saved for ${at.length} videos.`, "ok", { action: { label: "Make clips", run: () => makeFrom(at) } });
     } catch (x) { err.textContent = errMsg(x); } finally { b.disabled = false; }
   });
+}
+/** Videos with an open license: shows what the site says, and takes it with one click. */
+function useDialog(ids: string[]) {
+  const vs = ids.flatMap(id => { const v = seen.get(id); return v && canUse(v) ? [v] : []; }), v = vs[0];
+  if (!v) return;
+  const many = vs.length > 1, names = [...new Set(vs.map(x => x.license!.name))], unsure = vs.filter(x => x.license!.by !== "site");
+  const m = modal(`<div class="mhead"><h3>${icon("check")} Use ${many ? `these ${vs.length} videos` : "this video"}?</h3><button class="ghost icon" data-x title="Close">${icon("x")}</button></div>
+    <div class="small muted rwhat">${many ? vs.slice(0, 5).map(x => esc(x.title.slice(0, 50))).join(" · ") : `${esc(v.title.slice(0, 120))}<br>${esc(v.author.name)} · ${esc(platformName(v.platform))} · <button class="linkb" data-open="${esc(v.source_url)}">Open the page</button>`}</div>
+    <div class="hint ok">${icon("shield")}<span><b>${esc(names.join(", "))}</b>${unsure.length ? " (the uploader says so)" : ""}: you may change ${many ? "them" : "it"} and post ${many ? "them" : "it"}, also on pages that earn money. ${many ? "" : `<button class="linkb" data-open="${esc(v.license!.url)}">Read the license</button>`}</span></div>
+    ${unsure.length ? `<div class="hint warn">${icon("info")}<span>Everybody can upload on ${esc(platformName(unsure[0].platform))}, and only the uploader says that ${unsure.length > 1 ? "these videos are" : "this video is"} free. A copied film, TV show or song is not free, also when the page says so.</span></div>
+      <label class="chk"><input type="checkbox" id="ruSeen"> <span>I opened the page${unsure.length > 1 ? " of each video" : ""}: this person made the video.</span></label>` : ""}
+    ${names.some(n => /-SA/.test(n)) ? `<div class="hint">${icon("info")}<span>"SA" means: other people may use your finished clip in the same way.</span></div>` : ""}
+    ${many ? `<div class="small muted">The name of each creator goes into the text of the post.</div>` : `<label>This line goes into the text of the post<textarea id="ruCredit" rows="3">${esc(v.license!.credit)}</textarea></label>`}
+    <div id="ruErr" class="err"></div>
+    <div class="mfoot"><button data-x>Cancel</button><button class="primary" id="ruOk">${icon("check")} Yes, use ${many ? "them" : "it"}</button></div>`, "use");
+  m.el.addEventListener("click", async e => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
+    if (!b) return;
+    if (b.hasAttribute("data-x")) return m.close();
+    if (b.dataset.open) return void api.openUrl(b.dataset.open);
+    if (b.id !== "ruOk") return;
+    const seen = m.el.querySelector<HTMLInputElement>("#ruSeen");
+    if (seen && !seen.checked) { m.el.querySelector("#ruErr")!.textContent = "Open the page and check whose video it is. Then tick the box."; seen.focus(); return; }
+    b.disabled = true;
+    try {
+      const r = await api.studio.rights(vs.map(x => x.id), { status: v.license!.status, from_license: true, confirm: true, page_checked: !!seen?.checked, attribution: many ? undefined : m.el.querySelector<HTMLTextAreaElement>("#ruCredit")!.value });
+      for (const id of r.done) marked.delete(id);
+      await one(r.done[0] ?? v.id); await after(r.done);
+      if (r.errors.length) { m.el.querySelector("#ruErr")!.textContent = r.errors[0].message; return; }
+      m.close(); makeFrom(r.done);
+    } catch (x) { m.el.querySelector("#ruErr")!.textContent = errMsg(x); } finally { b.disabled = false; }
+  });
+}
+/** A video that cannot be loaded is still a good idea: Story Studio writes an own story from it. */
+async function useIdea(v: SourceVideo) {
+  const box = $<HTMLTextAreaElement>("sIdea"), idea = v.title.replace(/#[^\s#]+/g, " ").replace(/\s+/g, " ").trim() || v.title;
+  if (box.value.trim() && box.value.trim() !== idea && !await ask("Replace the idea in Story Studio?", `There is already an idea: "${box.value.trim().slice(0, 120)}"`, { ok: "Replace" })) return;
+  box.value = idea; box.dispatchEvent(new Event("input", { bubbles: true })); box.dispatchEvent(new Event("change", { bubbles: true }));
+  openTab("story", "#sIdea");
+  toast("Change the idea a little, so it becomes your own story. Then press Write story.", "ok", { title: "The idea is in Story Studio" });
 }
 /** Videos changed (rights, file): newest data for the lists and the numbers in the menu. */
 async function after(ids: string[]) {
@@ -380,7 +443,7 @@ async function go(b: HTMLButtonElement) {
 // ------------------------------------------------------------ 4. jobs
 const open = new Set<string>(), drawn = new Map<string, string>();
 const STAGE: Record<string, string> = {
-  waiting: "Waiting", finding_link: "Getting the file", fetching_stream: "Downloading", checking_file: "Checking the file", already_downloaded: "Already on this computer", downloaded: "Downloaded", waiting_for_render: "Waiting for its turn",
+  waiting: "Waiting", finding_link: "Getting the file", site_pause: "The site wants a short pause", fetching_stream: "Downloading", checking_file: "Checking the file", already_downloaded: "Already on this computer", downloaded: "Downloaded", waiting_for_render: "Waiting for its turn",
   analyzing: "Looking at the video", listening: "Listening to what is said", choosing_moments: "Choosing the best moments", writing_texts: "Writing hooks and texts", rendering_clips: "Making the clips", ready_to_export: "Clips are ready",
 };
 const WORD: Record<string, [string, string]> = {
@@ -511,6 +574,8 @@ function watchDialog(w?: Watch) {
 
 // ------------------------------------------------------------ sources
 const ABOUT: Record<string, string> = {
+  commons: "Videos of nature, building, animals, cities and science; helpers of Wikipedia check them. No key, no login.", nasa: "Videos of space and the Earth. No key, no login.",
+  archive: "Old films and stock shots that its librarians checked. No key, no login.", peertube: "Thousands of small video sites. Everybody can upload there, so check the page of each video. No key, no login.",
   youtube: "Trending, search, hashtags and creators. Free key (Google allows 10,000 points a day; one search takes about 100).",
   meta: "Your own Facebook Page and Instagram videos with their files, and Instagram hashtags. Uses your Facebook token.",
   tikhub: "One key for Douyin, Kuaishou, Xiaohongshu, Bilibili, TikTok and Instagram. A paid service of another company: every request takes credit from your TikHub account, also in Auto-fetch.",
@@ -524,7 +589,7 @@ function drawSources() {
   const s = settings.studio, el = $("rsub-sources"), sec = (id: string, saved: boolean, ph: string) => `<input id="${id}" type="password" data-k="${id}" placeholder="${saved ? "saved: paste to replace" : ph}" autocomplete="off">`;
   const fields: Record<string, string> = {
     youtube: `<button data-act="conn">Open Settings → Connections</button>`,
-    meta: `<button data-act="conn">Open Settings → Connections</button><input id="rIg" data-k="rIg" value="${esc(s.instagramUserId)}" placeholder="Instagram account ID (numbers), for hashtags">`,
+    meta: `<button data-act="conn">Open Settings → Connections</button><input id="rIg" data-k="rIg" value="${esc(s.instagramUserId)}" placeholder="Instagram account ID" title="Numbers only. It is used to search hashtags.">`,
     tikhub: `${sec("rTk", s.hasTikhubKey, "paste your TikHub key")}<input id="rTkBase" data-k="rTkBase" class="adv" value="${esc(s.tikhubBase)}" title="Address">`,
     dtk: `<input id="rDtkBase" data-k="rDtkBase" value="${esc(s.dtkBase)}" placeholder="http://127.0.0.1:8000">${sec("rDtk", s.hasDtkKey, "key (only version 5)")}`,
     feed: `<textarea id="rFeeds" data-k="rFeeds" rows="2" placeholder="My stock library | https://example.com/videos.json">${esc(s.feeds.map(f => `${f.name} | ${f.url}`).join("\n"))}</textarea>`,
@@ -582,6 +647,8 @@ const jobOf = (b: HTMLElement) => b.dataset.job!, gone = () => toast("This video
 const ACTS: Record<string, Act> = {
   sub: id => showSub(id), watch, rights: async id => { if (await one(id)) void rightsDialog([id]); else gone(); }, skip: id => skip([id]), make: async id => { if (await one(id)) makeFrom([id]); else gone(); }, download: (id, b) => start([id], false, b), attach: (id, b) => attach(id, b), forget: id => forget([id]),
   folder: async id => { const v = await one(id); if (v?.file) void api.showItem(v.file); else gone(); },
+  use: async id => { const v = await one(id); if (!v) gone(); else if (canUse(v)) useDialog([id]); else void rightsDialog([id]); }, muse: () => useDialog([...marked]), idea: async id => { const v = await one(id); if (v) await useIdea(v); else gone(); },
+  mine: async (id, b) => { if (!await one(id)) return gone(); const v = await attach(id, b); if (v && !rightsOk(v)) void rightsDialog([id]); }, tofree: () => { inp("rPlat").value = "free"; if (inp("rMode").value === "creator") inp("rMode").value = "keyword"; drawConn(); inp("rKw").focus(); },
   mrights: () => rightsDialog([...marked]), mskip: () => skip([...marked]), mforget: () => forget([...marked]), mdown: (_, b) => start([...marked], false, b), mboth: (_, b) => start([...marked], true, b), mmake: () => { const ids = [...marked].filter(id => rightsOk(seen.get(id)!)); marked.clear(); makeFrom(ids); },
   music: () => pickFile("music"), broll: () => pickFile("broll"), pip: () => pickFile("pip"), nomusic: () => { opts = { ...opts, music: null }; drawMake(); }, nopip: () => { opts = { ...opts, pip: null }; drawMake(); }, nobroll: id => { opts = { ...opts, broll: opts.broll.filter((_, i) => i !== Number(id)) }; drawMake(); },
   go: (_, b) => go(b),
@@ -602,6 +669,7 @@ export async function initStudio() {
   $("rMode").innerHTML = MODES.map(m => option(m.id, m.name)).join("");
   $("rFilters").innerHTML = filterFields();
   $("rQPlat").innerHTML = option("", "All platforms") + SOURCE_PLATFORMS.map(p => option(p.id, p.name)).join("");
+  inp("rMode").value = "keyword"; inp("rKw").value = settings.grow.niche.split(/[,;\n]/)[0].trim().split(/\s+/).slice(0, 2).join(" ");
   drawConn();
   $("rSubs").addEventListener("click", e => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-sub]"); if (b) showSub(b.dataset.sub!); });
 
@@ -622,7 +690,11 @@ export async function initStudio() {
     if (d.o) return setOption(t);
     if (d.pip && opts.pip) { opts = cleanOptions({ ...opts, pip: { ...opts.pip, [d.pip]: d.pip === "sound" ? t.checked : d.pip === "size" ? Number(t.value) : t.value } }); return drawMake(); }
     if (d.mark) { if (t.checked) marked.add(d.mark); else marked.delete(d.mark); t.closest(".vcard")?.classList.toggle("on", t.checked); return drawBulk(); }
-    if (d.all !== undefined) { for (const id of videoIds($("rList"))) if (t.checked) marked.add(id); else marked.delete(id); redraw($("rList"), list!.items.map(vcard).join("")); return drawBulk(); }
+    if (d.all !== undefined) {
+      const box = t.closest("#rsub-find") ? $("rFound") : $("rList");
+      for (const id of videoIds(box)) { if (t.checked) marked.add(id); else marked.delete(id); }
+      redraw(box, videoIds(box).flatMap(id => (seen.has(id) ? [vcard(seen.get(id)!)] : [])).join("")); return drawBulk();
+    }
     if (d.won) { const w = st.watches.find(x => x.id === d.won)!; return void act("Saved search", () => api.studio.saveWatch({ ...w, enabled: t.checked })); }
     if (d.plat) { const off = new Set(settings.studio.disabled); if (t.checked) off.delete(d.plat as SourcePlatform); else off.add(d.plat as SourcePlatform); return void act("Platforms", async () => { await saveStudio({ disabled: [...off] }); drawSources(); }); }
     if (t.id === "rMode" || t.id === "rPlat") return drawConn();

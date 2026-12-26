@@ -41,6 +41,7 @@ export interface RequestOptions {
   signal?: AbortSignal; timeoutMs?: number;
   retries?: number;              // extra tries after the first one
   gapMs?: number;                // minimum time between two requests to this host
+  maxPauseMs?: number;           // a longer pause is not waited for (standard: 60 s)
   service?: string;              // name shown in messages
 }
 export interface HttpDeps { fetchImpl?: typeof fetch; limiter?: RateLimiter; wait?: typeof sleep; random?: () => number }
@@ -116,7 +117,7 @@ export function makeHttp(d: HttpDeps = {}): Http {
         else err = new StudioError("network", `Could not reach ${service}.`, { hint: "Check your internet connection (or that your own server is running)." });
       }
       const pause = err.o.retryAfter !== undefined ? err.o.retryAfter * 1000 : backoffMs(n, d.random);
-      if (!err.retryable || n >= tries || pause > 60_000) throw err;      // a longer pause is shown to the user instead of waiting silently
+      if (!err.retryable || n >= tries || pause > (o.maxPauseMs ?? 60_000)) throw err;      // a longer pause is shown to the user instead of waiting silently
       if (err.code === "rate_limited") limiter.pause(host, pause);
       await wait(pause, o.signal);
     }

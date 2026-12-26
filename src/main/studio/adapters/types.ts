@@ -11,13 +11,14 @@ export interface AdapterContext {
   facebook(): { pageId: string; graphVersion: string };
   fetchImpl: typeof fetch;
   /** Service addresses; tests point them to a local fake server. */
-  base(name: "youtube" | "graph" | "bilibili" | "bilibiliSearch" | "tiktokWeb" | "youtubeWeb"): string;
+  base(name: "youtube" | "graph" | "bilibili" | "bilibiliSearch" | "tiktokWeb" | "youtubeWeb" | "archive" | "commons" | "nasa" | "peertube"): string;
   wait(ms: number, signal?: AbortSignal): Promise<void>;
   now(): number;
 }
 export interface DiscoverInput { platform: SourcePlatform; mode: Exclude<DiscoveryMode, "niche">; keyword: string; limit: number; filters: SourceFilters; signal?: AbortSignal }
 /** A fresh link to the video file. Links expire, so it is asked for right before the download. */
-export interface MediaLink { url: string; more?: string[]; headers?: Record<string, string> }
+/** `ext`: the kind of file when it is not an .mp4 (".webm"). */
+export interface MediaLink { url: string; more?: string[]; headers?: Record<string, string>; ext?: string }
 
 export interface SourceAdapter {
   id: string;

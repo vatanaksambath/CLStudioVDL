@@ -35,6 +35,9 @@ const api = {
   pickImages: (): Promise<string[]> => ipcRenderer.invoke("dialog:images"),
   openPath: (p: string) => ipcRenderer.invoke("shell:open", p),
   showItem: (p: string) => ipcRenderer.invoke("shell:show", p),
+  /** Mac: keys that an older version put into the keychain. */
+  keysInKeychain: (): Promise<number> => ipcRenderer.invoke("keys:inKeychain"),
+  leaveKeychain: (move: boolean): Promise<number> => ipcRenderer.invoke("keys:leaveKeychain", move),
   openUrl: (u: string) => ipcRenderer.invoke("shell:external", u),
   pickAudio: (): Promise<string | null> => ipcRenderer.invoke("dialog:audio"),
   pickLrc: (): Promise<string | null> => ipcRenderer.invoke("dialog:lrc"),

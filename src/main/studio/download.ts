@@ -8,7 +8,7 @@ import type { MediaLink } from "./adapters/types";
 
 export interface DownloadOptions {
   fetchImpl?: typeof fetch; signal?: AbortSignal; wait?: typeof sleep;
-  onProgress?: (done: number, total: number | null) => void;
+  onPause?: () => void; onProgress?: (done: number, total: number | null) => void;
   maxBytes?: number;             // default 2 GB
   tries?: number;                // per link
 }
@@ -20,9 +20,12 @@ function checkSpace(dir: string, need: number) {
   if (free < need + 200_000_000) throw new StudioError("disk_full", `Not enough free space: the video needs ${Math.ceil(need / 1e6)} MB.`, { hint: "Free some space or choose another folder in Settings, then press Retry.", retryable: true });
 }
 
+/** Seconds. A longer pause is not waited for. */
+const SHORT = 60;
 /** Saves what is behind a link in `part`. A broken connection goes on where it stopped (also after a restart of the app, when the unfinished file is still there). */
 export async function oneLink(url: string, headers: Record<string, string>, part: string, o: DownloadOptions): Promise<void> {
   const doFetch = o.fetchImpl ?? fetch, wait = o.wait ?? sleep, tries = o.tries ?? 3, max = o.maxBytes ?? 2_000_000_000;
+  let paused = 0;
   for (let n = 1; ; n++) {
     let err: StudioError;
     try {
@@ -34,7 +37,7 @@ export async function oneLink(url: string, headers: Record<string, string>, part
         const r = await doFetch(url, { headers: { "User-Agent": UA, Accept: "*/*", ...headers, ...(have ? { Range: `bytes=${have}-` } : {}) }, signal: o.signal ? AbortSignal.any([o.signal, stall.signal]) : stall.signal });
         if (r.status === 416 && have) { fs.rmSync(part, { force: true }); throw new StudioError("network", "The connection broke. Starting this file again."); }
         if (r.status === 403 || r.status === 410 || r.status === 404) throw new StudioError("no_media_link", `The link to the file does not work any more (${r.status}).`, { retryable: true });
-        if (r.status === 429) throw new StudioError("rate_limited", "Too many downloads at once.", { retryAfter: retryAfterSeconds(r.headers.get("retry-after")) });
+        if (r.status === 429) { const s = retryAfterSeconds(r.headers.get("retry-after")) ?? 5; throw new StudioError("rate_limited", s > 90 ? `The site wants a pause of ${Math.ceil(s / 60)} minutes.` : "The site wants a short pause.", { retryAfter: s, hint: "Press Retry a little later." }); }
         if (!r.ok) throw new StudioError("server", `The file server answered ${r.status}.`);
         const type = r.headers.get("content-type") ?? "";
         if (/^(text\/|application\/json)/.test(type)) throw new StudioError("no_media_link", "The link leads to a web page, not to a video file.", { retryable: true });
@@ -62,8 +65,15 @@ export async function oneLink(url: string, headers: Record<string, string>, part
       else if (/ENOSPC/.test(String((e as { code?: string }).code ?? e))) throw new StudioError("disk_full", "The disk is full.", { hint: "Free some space or choose another folder in Settings, then press Retry.", retryable: true });
       else err = new StudioError("network", "The connection broke.");
     }
-    if (n >= tries || !["network", "server", "rate_limited", "timeout"].includes(err.code)) throw err;
-    await wait(err.o.retryAfter ? Math.min(60, err.o.retryAfter) * 1000 : backoffMs(n), o.signal);
+    if (err.code === "rate_limited") {          // the site wants a pause: that is no failed try. All pauses together: two and a half minutes at most
+      const s = Math.max(1, err.o.retryAfter ?? 5);
+      if (s > SHORT || paused + s > 150) throw err;
+      paused += s; n--; o.onPause?.();
+      await wait(s * 1000, o.signal);
+      continue;
+    }
+    if (n >= tries || !["network", "server", "timeout"].includes(err.code)) throw err;
+    await wait(backoffMs(n), o.signal);
   }
 }
 
@@ -83,7 +93,7 @@ export async function downloadVideo(link: MediaLink, out: string, o: DownloadOpt
       return { ...m, path: out, name: path.basename(out) };
     } catch (e) {
       fs.rmSync(part, { force: true });
-      if (e instanceof StudioError && ["cancelled", "disk_full", "too_large"].includes(e.code)) throw e;
+      if (e instanceof StudioError && (["cancelled", "disk_full", "too_large"].includes(e.code) || (e.code === "rate_limited" && (e.o.retryAfter ?? 0) <= SHORT))) throw e;          // a long pause: another link may work at once; a short one: better wait than take a blurry copy
       last = e instanceof StudioError ? e : new StudioError("network", (e as Error).message);
     }
   }

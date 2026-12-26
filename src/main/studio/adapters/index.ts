@@ -5,12 +5,13 @@ import { StudioError, errorInfo } from "../http";
 import { bilibili, direct, feed, oembed } from "./public";
 import { dtk } from "./dtk";
 import { meta } from "./meta";
+import { archive, commons, nasa, peertube } from "./open";
 import { tikhub } from "./tikhub";
 import { youtube } from "./youtube";
 import type { AdapterContext, DiscoverInput, SourceAdapter } from "./types";
 
 /** Official and free sources first, then the paid service (only with the user's key). Link previews are last: they know only title and author. */
-export const ADAPTERS: SourceAdapter[] = [youtube, meta, dtk, bilibili, tikhub, oembed, feed, direct];
+export const ADAPTERS: SourceAdapter[] = [archive, commons, nasa, peertube, youtube, meta, dtk, bilibili, tikhub, oembed, feed, direct];
 
 export type Need = "discover" | "byLink" | "topics" | "media";
 export type Note = DiscoveryResult["notes"][number];

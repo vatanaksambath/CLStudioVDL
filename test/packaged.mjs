@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { _electron } = require("playwright");
@@ -27,8 +27,9 @@ const ff = path.join(modules, "ffmpeg-static", win ? "ffmpeg.exe" : "ffmpeg");
 // not fs.cpSync: on Windows, Node 22 writes to a wrong name when the path has Khmer letters
 const copy = (from, to) => { fs.mkdirSync(to, { recursive: true }); for (const f of fs.readdirSync(from, { withFileTypes: true })) (f.isDirectory() ? copy : fs.copyFileSync)(path.join(from, f.name), path.join(to, f.name)); };
 if (mac) {
-  const disk = path.join(tmp, "disk"), sh = (...a) => execFileSync(a[0], a.slice(1), { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
-  sh("hdiutil", "attach", path.resolve(`release/CLStudioVDL-${version}-mac.dmg`), "-nobrowse", "-readonly", "-mountpoint", disk);
+  const disk = path.join(tmp, "disk"), sh = (...a) => { const r = spawnSync(a[0], a.slice(1), { encoding: "utf8" }); if (r.status !== 0) throw new Error(`${a.join(" ")}: ${r.status ?? r.signal ?? r.error} ${r.stderr} ${r.stdout}`.slice(0, 3000)); return r.stdout; };
+  // a Mac that was just started is sometimes "busy" when it opens a disk for the first time: then once more, but a broken file fails every time
+  for (let n = 1; ; n++) try { sh("hdiutil", "attach", path.resolve(`release/CLStudioVDL-${version}-mac.dmg`), "-nobrowse", "-readonly", "-mountpoint", disk); break; } catch (e) { console.log(`opening the .dmg, try ${n}: ${e.message}`); if (n === 5) throw e; await new Promise(r => setTimeout(r, 15_000)); }
   try { fs.mkdirSync(here); assert.equal(fs.readlinkSync(path.join(disk, "Applications")), "/Applications"); sh("cp", "-R", path.join(disk, "CLStudioVDL.app"), here); } finally { sh("hdiutil", "detach", disk, "-force"); }
   sh("codesign", "--verify", "--deep", "--strict", bundle);          // a broken signature would make "the app is damaged"
   for (const f of [executablePath, ff]) assert.deepEqual(sh("lipo", "-archs", f).trim().split(" ").sort(), ["arm64", "x86_64"], `${f} is for both kinds of Mac`);
@@ -83,7 +84,9 @@ try {
   if (win || mac) await step("keys are saved encrypted", async () => {
     const KEY = "AIza-only-a-test-0123456789", s = await page.evaluate(k => window.api.setKey("gemini", k), KEY), saved = JSON.parse(fs.readFileSync(path.join(data, "settings.json"), "utf8")).secrets.gemini;
     assert.ok(s.ai.hasGeminiKey); assert.ok(saved && !saved.startsWith("plain:") && !Buffer.from(saved, "base64").includes(KEY), "the key can be read in the file");
-    assert.equal(await app.evaluate(({ safeStorage }, x) => safeStorage.decryptString(Buffer.from(x, "base64")), saved), KEY);
+    // a Mac asks for the password of its keychain after every update: so the app must not use it at all
+    if (mac) { assert.match(saved, /^own:/); assert.equal(fs.statSync(path.join(data, "keys.bin")).mode & 0o777, 0o600); assert.notEqual(spawnSync("security", ["find-generic-password", "-s", "CLStudioVDL Safe Storage"]).status, 0, "the app made an entry in the keychain"); }
+    else assert.equal(await app.evaluate(({ safeStorage }, x) => safeStorage.decryptString(Buffer.from(x, "base64")), saved), KEY);
     assert.ok(!(await page.evaluate(() => window.api.setKey("gemini", ""))).ai.hasGeminiKey);
   });
   if (mac) await step("Mac: menu, ⌘ keys, output folder, and the window opens again from the Dock", async () => {

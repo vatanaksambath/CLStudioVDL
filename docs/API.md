@@ -36,7 +36,7 @@ curl -H "Authorization: Bearer cls_your_key" http://127.0.0.1:8765/api
 
 | Parameter | Example | Meaning |
 |---|---|---|
-| `platform` | `douyin` | `douyin`, `kuaishou`, `xiaohongshu`, `bilibili`, `tiktok`, `instagram`, `facebook`, `youtube`, `other` (your licensed libraries) or `all` (standard) |
+| `platform` | `free` | `free` = public videos with an open license, no key needed (`commons` Wikimedia Commons, `nasa`, `archive` Internet Archive); or one of these three, `peertube` (open licenses too, but only the uploader says so: `license.by` is `uploader`), `douyin`, `kuaishou`, `xiaohongshu`, `bilibili`, `tiktok`, `instagram`, `facebook`, `youtube`, `other` (your licensed libraries) or `all` (standard) |
 | `mode` | `hashtag` | `trending`, `keyword`, `hashtag`, `creator`, `niche`. Standard: `keyword` when there is a keyword, else `trending` |
 | `keyword` | `bamboo house` | words, #hashtag, creator name or link, or your niche |
 | `limit` | `20` | videos per platform, at most 50 (standard 20) |
@@ -83,6 +83,7 @@ Answer: `{ "items": [ …videos ], "added": 12, "updated": 3, "filtered": 5, "no
       "engagement": { "views": 2500000, "likes": 310000, "comments": 4100, "shares": 900, "saves": null },
       "published_at": "2026-12-20T08:00:00.000Z",
       "fetched_at": "2026-12-24T02:00:00.000Z",
+      "license": null,
       "rights_status": "unverified"
     }
   ],
@@ -90,6 +91,8 @@ Answer: `{ "items": [ …videos ], "added": 12, "updated": 3, "filtered": 5, "no
   "counts": { "unverified": 1, "owned": 0, "licensed": 0, "approved": 0, "public_domain": 0, "rejected": 0 }
 }
 ```
+
+`license` is filled in when the site shows an open license that allows changes and earning money: `{ "name": "CC BY 4.0", "url": "https://creativecommons.org/licenses/by/4.0/", "status": "licensed", "credit": "Video: …" }`. A person still confirms it in the app (**Use this video**).
 
 ### POST /api/downloads and /api/downloads/batch
 
@@ -181,7 +184,7 @@ They can stand directly in the request or inside `"options"`. Everything is opti
 - **Job `status`**: `queued`, `processing`, `completed`, `partial` (some videos failed or were skipped), `failed`, `cancelled`.
 - **Item `status`**: `queued`, `downloading`, `repurposing`, `completed`, `failed`, `cancelled`, `skipped` (rights not confirmed).
 - **`type`**: `download`, `batch_download`, `download_and_repurpose`, `batch_download_and_repurpose`, `repurpose`.
-- **`stage`**: `waiting`, `finding_link`, `fetching_stream`, `checking_file`, `already_downloaded`, `downloaded`, `waiting_for_render`, `analyzing`, `listening`, `choosing_moments`, `writing_texts`, `rendering_clips`, `ready_to_export`, `cancelled`, `failed`, `interrupted` (the app was closed), `rights_not_confirmed`.
+- **`stage`**: `waiting`, `finding_link`, `site_pause` (the site wants a short pause), `fetching_stream`, `checking_file`, `already_downloaded`, `downloaded`, `waiting_for_render`, `analyzing`, `listening`, `choosing_moments`, `writing_texts`, `rendering_clips`, `ready_to_export`, `cancelled`, `failed`, `interrupted` (the app was closed), `rights_not_confirmed`.
 - File paths start in the Studio folder: `Documents\CLStudioVDL\Studio` on Windows, `Movies/CLStudioVDL/Studio` on a Mac.
 
 Ask every 1 to 2 seconds. That is enough.

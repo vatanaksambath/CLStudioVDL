@@ -9,7 +9,7 @@ export const KM: Record<string, string> = {
   "Keyboard shortcuts (?)": "គ្រាប់ចុចកាត់ (?)", "Setup guide": "ការណែនាំដំឡើង", "User guide (opens in your browser)": "សៀវភៅណែនាំ (បើកក្នុង Browser)", "Check for a new version": "ពិនិត្យមើលកំណែថ្មី", "Light mode": "ផ្ទៃភ្លឺ", "Dark mode": "ផ្ទៃងងឹត",
   // common
   "Cancel": "បោះបង់", "OK": "យល់ព្រម", "Start": "ចាប់ផ្តើម", "End": "ចប់", "Stop": "បញ្ឈប់", "Open": "បើក", "Open Settings": "បើកការកំណត់", "Delete": "លុប", "Remove": "ដកចេញ", "Replace": "ជំនួស", "Name": "ឈ្មោះ", "Undo": "ត្រឡប់វិញ", "Redo": "ធ្វើឡើងវិញ",
-  "Search": "ស្វែងរក", "More": "ច្រើនទៀត", "Saved": "បានរក្សាទុក", "Import": "នាំចូល", "ready": "រួចរាល់", "Automatic": "ស្វ័យប្រវត្តិ", "Automatic: {name}": "ស្វ័យប្រវត្តិ៖ {name}", "Find out": "រកមើលដោយស្វ័យប្រវត្តិ", "Get it": "ទាញយក", "Get them": "ទាញយក", "Show file": "បង្ហាញឯកសារ", "a video": "វីដេអូ",
+  "Search": "ស្វែងរក", "More": "ច្រើនទៀត", "Saved": "បានរក្សាទុក", "Import": "នាំចូល", "ready": "រួចរាល់", "Automatic": "ស្វ័យប្រវត្តិ", "Find out": "រកមើលដោយស្វ័យប្រវត្តិ", "Get it": "ទាញយក", "Get them": "ទាញយក", "Show file": "បង្ហាញឯកសារ", "a video": "វីដេអូ",
   // first page
   "Your video in another language: the app listens, translates, speaks with new voices and mixes the sound.": "វីដេអូរបស់អ្នកជាភាសាផ្សេង៖ កម្មវិធីស្តាប់ បកប្រែ និយាយដោយសំឡេងថ្មី ហើយលាយសំឡេងឲ្យ។",
   "Drop a video here": "ទម្លាក់វីដេអូនៅទីនេះ", "Or click to choose one. MP4, MOV, MKV or WebM.": "ឬចុចដើម្បីជ្រើសរើស។ MP4, MOV, MKV ឬ WebM។", "Drop a video first.": "សូមទម្លាក់វីដេអូជាមុនសិន។",
@@ -40,7 +40,7 @@ export const KM: Record<string, string> = {
   // characters
   "Characters": "តួអង្គ", "Find out who speaks": "រកមើលថាអ្នកណានិយាយ", "Add character": "បន្ថែមតួអង្គ", "Delete character": "លុបតួអង្គ", "The app makes the characters when it listens. You can also add them yourself.": "កម្មវិធីបង្កើតតួអង្គ ពេលវាស្តាប់វីដេអូ។ អ្នកក៏អាចបន្ថែមដោយខ្លួនឯងបានដែរ។",
   "Choose a service for the voices below.": "ជ្រើសរើសសេវាកម្មសំឡេងនៅខាងក្រោម។", "There is no voice for {lang} yet. Add a key once: Azure Speech has a free plan.": "មិនទាន់មានសំឡេងសម្រាប់ភាសា{lang}ទេ។ សូមបញ្ចូល Key ម្តង៖ Azure Speech មានគម្រោងឥតគិតថ្លៃ។",
-  "Voices from": "សំឡេងពី", "Free, on this PC": "ឥតគិតថ្លៃ លើកុំព្យូទ័រនេះ", "needs a key": "ត្រូវការ Key", "no voice": "គ្មានសំឡេង", "Hear this voice": "ស្តាប់សំឡេងនេះ", "Voice": "សំឡេង", "Kind": "ភេទ", "man": "ប្រុស", "woman": "ស្រី", "Man": "ប្រុស", "Woman": "ស្រី", "Not known": "មិនដឹង", "Speaker": "អ្នកនិយាយ", "Person": "មនុស្ស",
+  "Voices from": "សំឡេងពី", "Free, on this PC": "ឥតគិតថ្លៃ លើកុំព្យូទ័រនេះ", "needs a key": "ត្រូវការ Key", "no voice": "គ្មានសំឡេង", "Hear this voice": "ស្តាប់សំឡេងនេះ", "Voice": "សំឡេង", "Kind": "ភេទ", "Man": "ប្រុស", "Woman": "ស្រី", "Not known": "មិនដឹង", "Speaker": "អ្នកនិយាយ", "Person": "មនុស្ស",
   "Style": "ស្ទីល", "Pitch": "កម្ពស់សំឡេង", "Speed": "ល្បឿន", "Loudness": "កម្រិតសំឡេង", "Effect": "បែបផែន", "Colour": "ពណ៌", "Another person": "មនុស្សផ្សេង", "Its {n} lines go to “{to}”.": "ប្រយោគទាំង {n} របស់វា នឹងទៅឲ្យ «{to}»។",
   "Narrator": "អ្នកនិទាន", "Hero": "តួឯកប្រុស", "Heroine": "តួឯកស្រី", "Villain": "តួអាក្រក់", "Child": "ក្មេង", "Old man": "លោកតា", "Old woman": "លោកយាយ",
   "Natural": "ធម្មជាតិ", "Storyteller": "អ្នកនិទានរឿង", "Excited": "រំភើប", "Calm": "ស្ងប់ស្ងាត់", "Serious": "ម៉ឺងម៉ាត់", "Sad": "កំសត់", "Angry": "ខឹង", "Old person": "មនុស្សចាស់",

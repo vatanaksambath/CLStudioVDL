@@ -1,8 +1,8 @@
-// Settings stored in the user's app-data folder. API keys are encrypted with the OS keychain
-// (Electron safeStorage) and never sent to the renderer.
+// Settings stored in the user's app-data folder. API keys are encrypted (vault.ts) and never sent to the renderer.
 import fs from "node:fs";
 import path from "node:path";
 import { app, safeStorage } from "electron";
+import { Vault } from "./vault";
 import type { SecretName, Settings } from "../shared/types";
 import { DEFAULT_GEN, DEFAULT_RENDER, currentModels } from "../shared/music";
 import { DEFAULT_GROW } from "../shared/grow";
@@ -69,20 +69,29 @@ function write(s: Stored): void {
   fs.writeFileSync(file(), JSON.stringify(s, null, 2));
 }
 
-const enc = (v: string) => {
-  if (safeStorage.isEncryptionAvailable()) return safeStorage.encryptString(v).toString("base64");
-  if (process.platform === "darwin") throw new Error("Your Mac did not open its keychain, so the key was not saved. Save it again, type the password of your Mac and click Always Allow.");          // the user clicked "Deny"
-  return "plain:" + Buffer.from(v).toString("base64");
-};
-const dec = (v?: string) => {
-  if (!v) return undefined;
-  if (v.startsWith("plain:")) return Buffer.from(v.slice(6), "base64").toString();
-  try { return safeStorage.decryptString(Buffer.from(v, "base64")); } catch { return undefined; }
-};
+let box: Vault | undefined;
+/** FAS_MAC_KEYS=1 (tests): the way of a Mac on any computer. */
+const vault = (): Vault => (box ??= new Vault({ dir: app.getPath("userData"), mac: process.platform === "darwin" || process.env.FAS_MAC_KEYS === "1", system: safeStorage }));
+
+/** How many keys are still in the Mac's keychain (saved by version 1.3.2 or older). They are not read before the user says yes. */
+export const keysInKeychain = (): number => Object.values(read().secrets).filter(v => vault().inKeychain(v)).length;
+/** Moves them into the app's own file; macOS asks for the password of the Mac once. `move` false: they are forgotten, the user pastes them again. Returns how many work now. */
+export function leaveKeychain(move: boolean): number {
+  const s = read(), secrets = { ...s.secrets };
+  let moved = 0;
+  for (const [n, v] of Object.entries(secrets) as [SecretName, string | undefined][]) {
+    if (!v || !vault().inKeychain(v)) continue;
+    const plain = move ? vault().fromKeychain(v) : undefined;
+    if (move && !plain) return moved;          // "Deny": nothing is lost, the app asks again at the next start
+    if (plain) { secrets[n] = vault().lock(plain); moved++; } else delete secrets[n];
+  }
+  write({ ...s, secrets });
+  return moved;
+}
 
 export function getSettings(): Settings {
   const s = read();
-  const { secrets, ...rest } = s;
+  const { secrets: all, ...rest } = s, secrets = Object.fromEntries(Object.entries(all).filter(([, v]) => !vault().inKeychain(v))) as Stored["secrets"];
   return {
     ...rest,
     ai: { ...s.ai, hasGeminiKey: !!secrets.gemini, hasClaudeKey: !!secrets.claude },
@@ -155,14 +164,14 @@ function stripFlag<T extends object, K extends keyof T>(o: T, k: K): Omit<T, K> 
 
 export function setApiKey(which: SecretName, value: string): Settings {
   const s = read();
-  const secrets = { ...s.secrets, [which]: value.trim() ? enc(value.trim()) : undefined };
+  const secrets = { ...s.secrets, [which]: value.trim() ? vault().lock(value.trim()) : undefined };
   write({ ...s, secrets });
   return getSettings();
 }
 
 export function getApiKeys(): { geminiKey?: string; claudeKey?: string } {
   const s = read();
-  return { geminiKey: dec(s.secrets.gemini) || process.env.GEMINI_API_KEY, claudeKey: dec(s.secrets.claude) || process.env.ANTHROPIC_API_KEY };
+  return { geminiKey: vault().open(s.secrets.gemini) || process.env.GEMINI_API_KEY, claudeKey: vault().open(s.secrets.claude) || process.env.ANTHROPIC_API_KEY };
 }
 
 export function getSecret(which: SecretName): string | undefined {
@@ -171,5 +180,5 @@ export function getSecret(which: SecretName): string | undefined {
     gemini: process.env.GEMINI_API_KEY, claude: process.env.ANTHROPIC_API_KEY, fal: process.env.FAL_KEY, youtube: process.env.YOUTUBE_API_KEY,
     tikhub: process.env.TIKHUB_API_KEY, dtk: process.env.DTK_API_KEY, azure: process.env.AZURE_SPEECH_KEY,
   };
-  return dec(read().secrets[which]) || env[which];
+  return vault().open(read().secrets[which]) || env[which];
 }

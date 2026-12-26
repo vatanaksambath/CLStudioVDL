@@ -31,6 +31,7 @@ import { geminiSpeaker, type Speaker } from "./tts";
 const BASES: Record<Parameters<AdapterContext["base"]>[0], string> = {
   youtube: "https://www.googleapis.com/youtube/v3", graph: "https://graph.facebook.com", bilibili: "https://api.bilibili.com", bilibiliSearch: "https://s.search.bilibili.com",
   tiktokWeb: "https://www.tiktok.com", youtubeWeb: "https://www.youtube.com",
+  archive: "https://archive.org", commons: "https://commons.wikimedia.org", nasa: "https://images-api.nasa.gov", peertube: "https://sepiasearch.org",
 };
 
 export interface StudioDeps {

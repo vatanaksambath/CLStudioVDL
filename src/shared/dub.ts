@@ -20,7 +20,7 @@ export const DUB_LANGUAGES: DubLanguage[] = [
   { code: "vi", name: "Vietnamese", own: "Tiếng Việt", locale: "vi-VN", male: "NamMinhNeural", female: "HoaiMyNeural", free: true, per: 12, hello: "Xin chào! Đây là giọng nói của tôi." },
   { code: "lo", name: "Lao", own: "ລາວ", locale: "lo-LA", male: "ChanthavongNeural", female: "KeomanyNeural", per: 9, hello: "ສະບາຍດີ! ນີ້ແມ່ນສຽງຂອງຂ້ອຍ." },
   { code: "my", name: "Burmese", own: "မြန်မာ", locale: "my-MM", male: "ThihaNeural", female: "NilarNeural", per: 8, hello: "မင်္ဂလာပါ။ ဒါက ကျွန်တော့်အသံပါ။" },
-  { code: "id", name: "Indonesian", own: "Bahasa Indonesia", locale: "id-ID", male: "ArdiNeural", female: "GadisNeural", free: true, per: 13, hello: "Halo! Ini suara saya." },
+  { code: "id", name: "Indonesian", own: "Indonesia", locale: "id-ID", male: "ArdiNeural", female: "GadisNeural", free: true, per: 13, hello: "Halo! Ini suara saya." },
   { code: "ms", name: "Malay", own: "Bahasa Melayu", locale: "ms-MY", male: "OsmanNeural", female: "YasminNeural", per: 13, hello: "Helo! Ini suara saya." },
   { code: "fil", name: "Filipino (Tagalog)", own: "Filipino", locale: "fil-PH", male: "AngeloNeural", female: "BlessicaNeural", per: 13, hello: "Kumusta! Ito ang boses ko." },
   { code: "ja", name: "Japanese", own: "日本語", locale: "ja-JP", male: "KeitaNeural", female: "NanamiNeural", free: true, per: 6.5, hello: "こんにちは！これが私の声です。" },

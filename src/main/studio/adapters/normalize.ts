@@ -56,7 +56,7 @@ export function makeSource(d: Draft): SourceVideo {
   const w = width ?? r.dimensions?.width, h = height ?? r.dimensions?.height, dims = w && h ? { width: Math.round(w), height: Math.round(h) } : null;
   const title = plain(r.title ?? "").slice(0, 500);
   return {
-    source_url: "", media_url: null, duration: null, region: null, published_at: null, license_hint: null, thumbnail_url: null, adapter: "", found_by: "",
+    source_url: "", media_url: null, duration: null, region: null, published_at: null, license: null, license_hint: null, thumbnail_url: null, adapter: "", found_by: "",
     ...r,
     id: `${d.platform}_${d.video_id}`.replace(/[^\w.-]+/g, "-"),
     title: title || `${platformName(d.platform)} video`,

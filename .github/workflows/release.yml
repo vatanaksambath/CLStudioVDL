@@ -72,6 +72,12 @@ jobs:
       - run: npm ci
       - name: Tests on Windows
         run: node scripts/ci-run.mjs "Tests on Windows" npm test
+      - name: Every page fits the window on Windows
+        run: |
+          npm install --no-save playwright@1
+          npm run build
+          node scripts/ci-run.mjs --minutes=15 "Pages on Windows" node test/ui-look.mjs look
+        env: { LOOK_SIZES: "1220x792 980x612", LOOK_LOOKS: "en-simple-dark km-pro-light en-pro-light" }
       - name: Google Flow in the browser on Windows
         run: node scripts/ci-run.mjs "Flow on Windows" npm run test:e2e
       - name: Build the portable app and the zip
@@ -122,6 +128,13 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      # a Mac draws letters and fields differently: is every page shown properly there, also in Khmer and in a small window?
+      - name: Every page fits the window on a Mac
+        run: |
+          npm install --no-save playwright@1
+          npm run build
+          node scripts/ci-run.mjs --minutes=15 "Pages on ${{ matrix.os }}" node test/ui-look.mjs look
+        env: { LOOK_SIZES: "1220x792 980x612", LOOK_LOOKS: "en-simple-dark km-pro-light en-pro-light" }
       - run: node scripts/mac-parts.mjs
       - name: Tests on a Mac
         run: node scripts/ci-run.mjs "Tests on ${{ matrix.os }}" npm test

@@ -188,7 +188,7 @@ Choose the quality, color look and lyric style (karaoke, big bold, minimal, lyri
 - The **timeline** has video, picture, text and music tracks. Drag clips to move them, drag their edges to trim, press `S` to split.
 - Select a clip or a text to change it on the right (**Edit** tab): speed, volume, filter, color, transition, text style and animation. The **Project** tab sets the shape, background and size.
 - Tools: **＋ Text / title**, **Remove silences**, **Auto captions** (Gemini listens and writes timed captions), **Fit music to video**, **Fade between all clips**.
-- **Export MP4**: Draft (fast), Standard or High quality, up to 4K. Long videos are fine. After the export, **Send to Review & Post** puts it in the posting queue.
+- **Export MP4**: Fast draft, Standard or High quality, up to 4K. Long videos are fine. After the export, **Send to Review & Post** puts it in the posting queue.
 
 **Claude in the editor.** Open the **Claude** tab on the right and write what you want in one sentence, for example *"Cut the pauses, add a hook title in the first 3 seconds, warm look, soft fades."* Press **Send** (or `Ctrl + Enter`). Claude looks at your timeline and does the edit. If you do not like it, press **Undo** (or `Ctrl + Z`). (Needs a Claude key.)
 
@@ -210,15 +210,26 @@ The buttons at the top show the steps: **1 Find videos → 2 Check rights → 3 
 
 - **Your own videos**: drop mp4, mov, webm, mkv or m4v files. Wide and portrait both work.
 - **Paste links**: links to videos or creators, one per line. You can paste the whole share text.
-- **Find trending videos**: choose what to look for (trending now, words, hashtag, creator, my niche) and where. **Filters** keep only the videos you want: views, likes, length, date, country, shape. **Show hot topics** lists hot search words.
+- **Find public videos**: write one or two words (English works best, for example *bamboo*) and press **Find videos**. No login, no key.
 
-Not every platform works without setup. See [Sources](#sources-connect-platforms) below.
+**Public videos: free to use.** The app searches three sites where the rights are checked: **Wikimedia Commons, NASA and the old films and stock shots of Internet Archive**. It shows only videos that you may **change** and **post on pages that earn money**, and it gets the real file. Press **Use this video**, read the short text, then **Yes, use it**. The video is ready for **Make clips**. You can tick several videos and use them together.
+
+![Use this video](screenshots/20a2-repurpose-use.png)
+
+- The line with the name of the creator goes into the text of your post by itself. Leave it there: for "CC BY" videos it is the rule.
+- More videos: choose **PeerTube** in **Where**, or paste a link from Internet Archive. There everybody can upload, so these cards say **Uploader says**. Press **Open the page** and check that this person made the video. A copied film, TV show or song is not free, also when the page says so.
+- "Too much to do right now": a site is busy or wants a pause. The videos of the other sites are there; press **Find videos** again after a minute.
+- Make the clip your own: your voice, your captions, your order. The apps show copied videos to fewer people and may not pay for them.
+
+**TikTok, Douyin, Bilibili, YouTube, Instagram, Facebook.** Everybody can watch these videos, but they belong to their creators. In **Where** you can choose these platforms to see what is popular. Cards with **Idea only, no file** cannot be loaded: press **Use the idea** to make your own story from it in Story Studio, or **I have the file** when it is your own video or the owner sent it to you. Some platforms need a key first: see [Sources](#sources-connect-platforms) below.
+
+**Look for** changes the kind of search (trending now, words, hashtag, creator, my niche). **Filters** keep only the videos you want: views, likes, length, date, country, shape. **Show hot topics** lists hot search words.
 
 ### Step 2: Check rights
 
 ![Check rights](screenshots/20b-repurpose-rights.png)
 
-Every found video waits here. The app does not download or edit it until you say how you may use it:
+Every found video waits here. For public videos with an open license one click is enough: **Use this video**. For all other videos the app does not download or edit anything until you say how you may use them:
 
 | Choice | When | Proof to write down |
 |---|---|---|
@@ -232,7 +243,7 @@ Every found video waits here. The app does not download or edit it until you say
 - You can tick many videos and use the buttons above the list: **Confirm rights**, **Skip**, **Make clips**, **Download**, **Download + clips**.
 - A permission can have an end date. After it, the app stops using the video.
 - **Giving credit alone is not a permission.** Ask first. A simple message: *"Hello, I like your video. May I use it on my page with your name, also when the page earns money?"* Keep the answer.
-- **Attach file** (paper clip button): when the app cannot download a video, ask the owner for the file and attach it here. Videos from platforms that give no files (Bilibili, YouTube) show **Attach file** instead of **Make clips** until the file is there.
+- **Attach file** (paper clip button): when the app cannot download a video, ask the owner for the file and attach it here. Videos from platforms that give no files (Bilibili, YouTube) show **Idea only, no file**. With **I have the file** you add the original.
 
 ### Step 3: Make clips
 
@@ -296,6 +307,8 @@ The files are in your [output folder](#1-download-and-start), in `Studio` (butto
 
 | Source | What you get | Cost |
 |---|---|---|
+| **Wikimedia Commons, NASA, Internet Archive** | Public videos you may change and use on pages that earn money, with the file | Free, no key, no login |
+| **PeerTube** | The same from thousands of small video sites. Only the uploader says that a video is free, so check its page | Free, no key, no login |
 | **YouTube** | Trending, search, hashtags, creators | Free key (Settings → Connections) |
 | **Your Facebook Page and Instagram** | Your own videos with their files, Instagram hashtags | Free, with your Facebook token |
 | **Bilibili** | Popular list, hot words, links | Free, no key |
@@ -311,6 +324,7 @@ Paste a key, press **Save sources**, then **Test**. Keys are encrypted on your c
 
 | Platform | Your own videos | Videos of other people (license or a written yes) |
 |---|---|---|
+| Wikimedia Commons, NASA, Internet Archive, PeerTube | Yes | Yes: they have an open license |
 | TikTok, Douyin | Yes | The platform's own download file. If the creator switched downloads off, ask them for the file |
 | Kuaishou, Xiaohongshu | Yes | Yes |
 | Instagram | Yes | Yes, with TikHub |
@@ -582,10 +596,11 @@ The tiers are only a guide: real CPM changes with the niche, the season (higher 
 | "Windows protected your PC" | Click **More info → Run anyway** (the app is not code-signed yet). |
 | Mac: "CLStudioVDL" Not Opened | Click **Done**. Then **System Settings → Privacy & Security → Open Anyway**. See [Mac](#mac). |
 | Mac: the button **Open Anyway** is not there | Open the app once more, click **Done**, and look again. The button is there for about one hour. |
-| Mac: macOS asks for the password of your keychain after an update | Your keys are saved there. Type the password of your Mac and click **Always Allow**. |
+| Mac: macOS asks for the password of your keychain | Versions up to 1.3.2 kept your keys there. Install the newest version: it moves them into its own encrypted file, and macOS asks only one last time. |
 | Mac: the microphone does not work | **System Settings → Privacy & Security → Microphone**: switch on CLStudioVDL, then open the app again. |
 | Antivirus stops the portable `.exe` | Use the `.zip` version instead. |
 | "Google does not accept this Gemini API key" (older versions: `API key not valid`, `ACCESS_TOKEN_TYPE_UNSUPPORTED`) | Google does not know the key: it was not copied completely, it was deleted, or it is too new. Go to aistudio.google.com → **Get API key** → **Create API key**, copy it with the copy button, wait one minute, paste it in Settings → Connections and press **Test**. Still not accepted? Create the key in a **new project** there. |
+| "Gemini has too much to do right now" | Too many people use Google's Gemini at this moment. The app already tried several times, also with other Gemini models. Wait a few minutes and press the button again. Your key is fine. |
 | "No Gemini API key" / "Add a key in Settings" | Settings → Connections: paste the key, press **Test**, then **Save settings**. |
 | "Couldn't sign you in: this browser or app may not be secure" | You have version 1.3.0 or older. Install the newest version: it opens Flow in your own browser. |
 | Clips do not start | Flow account → **Open Google Flow** and sign in. Leave this browser window open. |
@@ -596,6 +611,7 @@ The tiers are only a guide: real CPM changes with the niche, the season (higher 
 | "Quota exceeded" (YouTube) | The free daily quota is used up. It resets at midnight Pacific time (about 3 PM in Cambodia). |
 | Lyrics are early or late | Fix the words in step 1, then **Auto-time** again, or use **Tap to sync**. |
 | The tempo (BPM) looks wrong | Switch to Pro mode and use **÷2** or **×2** in step 2. |
+| Repurpose: "Idea only, no file" | This platform gives its videos to no other app. Choose **Where → Public videos**: these can be loaded. Or press **I have the file** when it is your own video. |
 | No translated titles in the post kit | Add a Gemini or Claude key. |
 | Repurpose: "Not connected for this search yet" | Open **Repurpose → Sources** and connect the platform, or paste links or your own files. |
 | Repurpose: "Bilibili gives no file" or "Needs your file" | Some platforms (Bilibili, YouTube) give no video files to other apps. Your own video: take the original from your phone. Another video: ask its owner. Then press **Attach file**. |

@@ -32,10 +32,11 @@ await step("21 Home -> Repurpose; Sources: wrong key, right key, my accounts, my
 
 await step("22 Find: trending, filters, hot topics, words, links", async () => {
   await sub("find");
+  await win.selectOption("#rMode", "trending"); await win.selectOption("#rPlat", "all");
   await win.click("#rFind");
   await until(() => document.querySelectorAll("#rFound .vcard").length >= 7);
   await until(() => document.querySelectorAll("#rFound .vth img").length >= 6);
-  await top(); await still("20a-repurpose-find");
+  await top(); await still("20a3-repurpose-find-all");
   const all = await win.locator("#rFound .vcard").count();
   await win.click("#rsub-find .rmore > summary"); await win.fill('#rFilters [data-f="min_likes"]', "100000");
   await win.click("#rFind");
@@ -132,5 +133,42 @@ await step("26 Several downloads at once, then clips from each of them", async (
   must(job2.status === "completed" && job2.items.every(i => i.clips.length >= 1), "job 2: " + JSON.stringify(job2.items.map(i => [i.status, i.error, i.notes])));
   const c = job2.items.find(i => i.platform !== "upload").clips[0];
   must(/^[A-Z]/.test(c.captions[0]?.text ?? "") && c.attribution, "Chinese speech should get English captions and a credit line: " + JSON.stringify([c.captions.slice(0, 2), c.attribution]));
+});
+
+await step("27 Public videos without a login: found, one click, the real file, clips; what gives no file is an idea", async () => {
+  await tab("repurpose"); await sub("find");
+  // this is what a new user sees: public videos, words, no key
+  await win.selectOption("#rPlat", "free"); await win.selectOption("#rMode", "keyword"); await win.fill("#rKw", "bamboo");
+  must(/No login/.test(await win.textContent("#rConn")) && /^Public videos: free to use, no login/.test(await win.textContent("#rPlat option")), "public videos are not offered first");
+  await win.click("#rFind");
+  await until(() => document.querySelectorAll("#rFound .vcard").length === 5 && document.querySelectorAll("#rFound .vth img").length === 5);
+  must(await win.locator('#rFound [data-act="use"]').count() === 5 && /Free to use: CC BY-SA 4\.0/.test(await win.textContent('[data-v="commons_101"]')), "the cards do not say that the videos are free to use");
+  await top(); await still("20a-repurpose-find");
+  await win.click('#rFound [data-v="commons_101"] [data-act="use"]'); await win.waitForSelector(".modal.use");
+  must(/also on pages that earn money/.test(await win.textContent(".modal.use")) && /Dara & Kim, CC BY-SA 4\.0/.test(await win.inputValue("#ruCredit")), "license or credit line is missing");
+  await still("20a2-repurpose-use");
+  await win.click("#ruOk"); await win.waitForSelector('#rsub-make.active [data-pick="commons_101"].on');
+  const v = (await studio("videos", ["commons_101"]))[0]; must(v.rights_status === "licensed" && /shown on https:\/\/commons/.test(v.rights.proof), "rights: " + JSON.stringify(v.rights));
+  // only this video, one short clip: the app loads the file by itself
+  for (const b of await win.locator('.pk1.on:not([data-pick="commons_101"])').all()) await b.click();
+  await win.click('[data-tpl="light"]'); await win.fill('[data-o="count"]', "1"); await win.locator('[data-o="count"]').blur();
+  await win.click('[data-act="go"]'); await win.waitForSelector("#rsub-jobs.active");
+  const j = await jobDone((await newestJob()).job_id), c = j.items[0].clips[0];
+  must(j.status === "completed" && c && /Dara & Kim/.test(c.attribution), "clip from a public video: " + JSON.stringify([j.status, j.items[0].error, c?.attribution]));
+  must(plat.calls.some(x => x.path === "/files/wm-101-1080p.vp9.webm"), "the file with 1080 lines was not loaded");
+  // PeerTube: everybody can upload there. The card says so, and without a look at the page nothing is used
+  await sub("find"); await win.selectOption("#rPlat", "peertube"); must(/check the page of each video/.test(await win.textContent("#rConn")), "no word about PeerTube"); await win.click("#rFind");
+  await until(() => document.querySelectorAll('#rFound [data-v^="peertube_"]').length === 1); must(/Uploader says: CC BY 4\.0/.test(await win.textContent("#rFound")), "the card hides who says that it is free");
+  await win.click('#rFound [data-act="use"]'); await win.waitForSelector("#ruSeen"); await win.click("#ruOk"); await until(() => /Open the page/.test(document.querySelector("#ruErr").textContent));
+  await win.check("#ruSeen"); await win.click("#ruOk"); await win.waitForSelector('#rsub-make.active [data-pick^="peertube_"].on');
+  // several at once
+  await sub("find"); await win.selectOption("#rPlat", "free"); await win.click("#rFind"); await until(() => document.querySelectorAll("#rFound .vcard").length === 5);
+  for (const id of ["commons_102", "nasa_jsc2024m000101"]) await win.check(`#rFound [data-mark="${id}"]`);
+  await win.click('#rBulkF [data-act="muse"]'); await win.click("#ruOk"); await until(() => document.querySelectorAll("#rsub-make.active .pk1.on").length >= 2);
+  // Bilibili without a key gives no file: the page says so, and hands over the idea
+  await sub("find"); await win.selectOption("#rMode", "trending"); await win.selectOption("#rPlat", "bilibili"); must(/gives the app no file/.test(await win.textContent("#rConn")), "no word about the missing files");
+  await win.fill("#rLinks", "https://www.bilibili.com/video/BV1xx411c7mD"); await win.click("#rAddLinks");
+  await until(() => document.querySelector('#rFound [data-act="idea"]')); must(/Idea only, no file/.test(await win.textContent("#rFound")), "the card does not say that there is no file");
+  await win.click('#rFound [data-act="idea"]'); await win.waitForSelector("#tab-story.active"); must((await win.inputValue("#sIdea")).length > 3, "the idea did not arrive in Story Studio");
 });
 await end("Repurpose test");

@@ -8,6 +8,7 @@ import path from "node:path";
 import { fakePlatforms } from "./fixtures/fake-platforms.mjs";
 import { ffmpeg } from "../src/main/music/ffmpeg.ts";
 import { probe } from "../src/main/editor/media.ts";
+import { downloadVideo } from "../src/main/studio/download.ts";
 import { StudioService, type StudioDeps } from "../src/main/studio/service.ts";
 import { DEFAULT_STUDIO, type StudioJob, type StudioSettings } from "../src/shared/studio.ts";
 import type { Settings } from "../src/shared/types.ts";
@@ -196,6 +197,20 @@ const call = (port: number, method: string, p: string, o: { key?: string; body?:
   q.on("error", bad); q.end(o.body === undefined ? undefined : typeof o.body === "string" ? o.body : JSON.stringify(o.body));
 });
 
+test("a site that wants a pause: a short one is waited for, a long one means the next link; the message says how long", async () => {
+  const bytes = fs.readFileSync(clipA), asked: string[] = [], waits: number[] = [], out = path.join(root, "pause", "v.mp4");
+  const site = (rule: (url: string, n: number) => number) => ({ wait: async (ms: number) => { waits.push(ms); }, fetchImpl: (async (u: string) => {
+    asked.push(u); const s = rule(u, asked.filter(x => x === u).length);
+    return s ? new Response("", { status: 429, headers: { "retry-after": String(s) } }) : new Response(bytes, { headers: { "content-type": "video/mp4", "content-length": String(bytes.length) } });
+  }) as unknown as typeof fetch });
+  const m = await downloadVideo({ url: "https://a.example/original.mp4", more: ["https://a.example/copy.mp4"] }, out, site((u, n) => (/original/.test(u) ? 600 : n < 3 ? 10 : 0)));
+  assert.deepEqual([asked.map(u => u.split("/").pop()), waits, m.width], [["original.mp4", "copy.mp4", "copy.mp4", "copy.mp4"], [10_000, 10_000], 640]);
+  asked.length = waits.length = 0;
+  await assert.rejects(downloadVideo({ url: "https://a.example/hd.mp4", more: ["https://a.example/small.mp4"] }, out, site(() => 10)), (e: Error & { code: string }) => e.code === "rate_limited" && /short pause/.test(e.message));
+  assert.deepEqual([waits.length, asked.some(u => /small/.test(u))], [15, false], "waits two and a half minutes for the sharp file and does not take the blurry one");
+  await assert.rejects(downloadVideo({ url: "https://a.example/x.mp4" }, out, site(() => 600)), (e: Error & { code: string; o: { hint: string } }) => e.code === "rate_limited" && /pause of 10 minutes/.test(e.message) && /Retry/.test(e.o.hint));
+});
+
 test("Test buttons: one small request, and the reason when a source cannot be used", async () => {
   const { s, settings } = service({ dtkBase: `${fake.base}/dtk5`, feeds: [{ name: "Forest stock", url: `${fake.base}/feed.json` }], instagramUserId: "178" });
   assert.match(await s.testSource("tikhub"), /key works\. Credit left: \$4\.20\.$/);
@@ -207,7 +222,7 @@ test("Test buttons: one small request, and the reason when a source cannot be us
   settings.studio.dtkBase = ""; await assert.rejects(s.testSource("dtk"), /Repurpose → Sources/);
   assert.match(await s.testSource("direct"), /needs no key/); await assert.rejects(s.testSource("nope"), /Unknown source/);
   const st = s.state();
-  assert.deepEqual([st.sources.find(x => x.id === "tikhub")!.missing, st.platforms.length, st.platforms.find(p => p.id === "youtube")!.can.files, st.api.running], [null, 9, null, false], "YouTube has no files: Attach file");
+  assert.deepEqual([st.sources.find(x => x.id === "tikhub")!.missing, st.platforms.length, st.platforms.find(p => p.id === "youtube")!.can.files, st.api.running], [null, 13, null, false], "YouTube has no files: Attach file");
 });
 
 test("local API: key, address and origin are checked; errors are JSON with a code", async () => {

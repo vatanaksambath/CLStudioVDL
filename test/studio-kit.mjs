@@ -35,7 +35,7 @@ export async function studioTest(folder) {
   };
 
   const sub = n => win.click(`#rSubs button[data-sub="${n}"]`), studio = (fn, ...a) => win.evaluate(([f, a]) => window.api.studio[f](...a), [fn, a]);
-  const top = () => win.evaluate(() => document.querySelector("main").scrollTo(0, 0)), pics = () => win.evaluate(() => Promise.all([...document.querySelectorAll("#tab-repurpose img, .modal img")].map(i => i.decode().catch(() => undefined))));
+  const top = () => win.evaluate(() => document.querySelector("main").scrollTo(0, 0)), pics = () => win.evaluate(() => Promise.race([new Promise(r => setTimeout(r, 5000)), Promise.all([...document.querySelectorAll("#tab-repurpose img, .modal img")].map(i => i.decode().catch(() => undefined)))]).then(() => undefined));          // in a small window, pictures far below are loaded only when somebody scrolls there: not longer than 5 seconds
   const films = () => win.waitForFunction(() => [...document.querySelectorAll(".modal video")].every(v => v.readyState > 1 || v.error), null, { timeout: 5000 }).catch(() => undefined);
   const still = async (name, sel) => { await pics(); await films(); await win.waitForTimeout(await win.$(".modal video") ? 1500 : 250); await shot(name, sel); };          // the player shows its loading circle a little longer
   const until = (fn, arg, ms = 12_000) => win.waitForFunction(fn, arg, { timeout: ms * SLOW });

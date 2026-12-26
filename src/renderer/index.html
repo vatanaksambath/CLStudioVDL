@@ -99,8 +99,8 @@
         <label>Character Lock (optional: exact look to keep in every video)
           <textarea id="sDna" rows="3" placeholder="young Southeast Asian woman, long loose dark hair, white ribbed crop tank top, frayed denim shorts, brown leather tool belt"></textarea></label>
       </div>
-      <div class="row wrap">
-        <label>Format <select id="sTemplate"></select></label>
+      <div class="row fill">
+        <label class="w2">Format <select id="sTemplate"></select></label>
         <label>From episode <input id="sStart" type="number" min="1" value="1" /></label>
         <label>Episodes <input id="sEps" type="number" min="1" max="10" value="3" /></label>
         <label>Shots / episode <input id="sShots" type="number" min="1" max="6" value="3" /></label>
@@ -287,7 +287,7 @@
           <span class="muted small">Scene clips are placed on the beat, with the song and the lyrics as captions.</span></div>
         <div class="grid3">
           <fieldset><legend>Format</legend>
-            <label>Videos <select id="rFormats"><option value="9:16,16:9">Portrait 9:16 + Landscape 16:9 (2 videos)</option><option value="9:16">Portrait 9:16 only (TikTok, Reels, Shorts)</option><option value="16:9">Landscape 16:9 only (YouTube)</option><option value="16:9,9:16">Landscape 16:9 + Portrait 9:16 (2 videos)</option><option value="1:1">Square 1:1 only</option></select></label>
+            <label>Videos <select id="rFormats"><option value="9:16,16:9">Both: 9:16 and 16:9</option><option value="9:16">Portrait 9:16</option><option value="16:9">Landscape 16:9</option><option value="16:9,9:16">Both: 16:9 and 9:16</option><option value="1:1">Square 1:1</option></select></label>
             <label>Quality <select id="rHeight"><option value="1920">1080p</option><option value="1280">720p</option></select></label>
             <label class="adv">FPS <select id="rFps"><option>30</option><option>24</option><option>60</option></select></label>
             <label>Color look <select id="rGrade"><option value="cinematic">Cinematic</option><option value="warm">Warm</option><option value="vivid">Vivid</option><option value="none">None</option></select></label>
@@ -330,8 +330,8 @@
         <span class="sep"></span>
         <button id="eUndo" title="Undo (Ctrl+Z)"><i data-icon="undo"></i></button><button id="eRedo" title="Redo (Ctrl+Y)"><i data-icon="redo"></i></button>
         <span class="sep"></span>
-        <select id="eQuality" title="Export quality"><option value="draft">Draft (fast)</option><option value="standard" selected>Standard</option><option value="high">High</option></select>
-        <select id="eRes" title="Export size"><option value="">Project size</option><option value="2160">4K</option><option value="1080">1080p (16:9) / 1920 (9:16)</option><option value="720">720p</option></select>
+        <select id="eQuality" title="Export quality"><option value="draft">Fast draft</option><option value="standard" selected>Standard</option><option value="high">High</option></select>
+        <select id="eRes" title="Export size"><option value="">Project size</option><option value="2160">4K</option><option value="1080">Full HD</option><option value="720">720p</option></select>
         <button id="eExport" class="primary">⬆ Export MP4</button>
         <span id="eStatus" class="muted small grow"></span>
         <button id="eKeys" class="ghost icon" title="Keyboard shortcuts (?)"><i data-icon="keyboard"></i></button>
@@ -340,7 +340,7 @@
       <div class="egrid">
         <!-- media bin -->
         <div class="ebin">
-          <div class="ehead">Media <span class="muted small">(click ＋ to add to the timeline)</span></div>
+          <div class="ehead">Media <span class="muted small">(＋ adds it to the timeline)</span></div>
           <div id="eMedia" class="emedia"></div>
           <div class="ehead">Tools</div>
           <div class="etools">
@@ -365,10 +365,10 @@
             <span id="eTime" class="mono">0:00.0 / 0:00.0</span>
             <span class="sep"></span>
             <button id="eSplit" title="Split at playhead (S)">✂ Split</button>
-            <button id="eDup" title="Duplicate (Ctrl+D)">⧉</button>
+            <button id="eDup" title="Duplicate (Ctrl+D)"><i data-icon="copy"></i></button>
             <button id="eRemove" title="Delete selected (Del)">🗑 Delete</button>
             <span class="grow"></span>
-            <label class="small">Zoom <input id="eZoom" type="range" min="2" max="200" value="20" /></label>
+            <label class="small">Zoom <input id="eZoom" title="Zoom of the timeline" type="range" min="2" max="200" value="20" /></label>
           </div>
         </div>
         <!-- inspector / claude -->
@@ -423,7 +423,7 @@
     <!-- REPURPOSE -->
     <section id="tab-repurpose" class="panel">
       <h1>Repurpose</h1>
-      <p class="muted">Turn one long or wide video into several 9:16 clips for TikTok, Instagram Reels and Facebook Reels. For your own videos, licensed videos, and videos whose creator said yes. Nothing is posted by itself.</p>
+      <p class="muted">Turn one long or wide video into several 9:16 clips for TikTok, Instagram Reels and Facebook Reels. For public videos that are free to use, your own videos, licensed videos, and videos whose creator said yes. Nothing is posted by itself.</p>
       <div class="subtabs" id="rSubs">
         <button data-sub="find" class="active"><span class="num">1</span>Find videos</button>
         <button data-sub="rights"><span class="num">2</span>Check rights<span id="rTodo" class="badge"></span></button>
@@ -438,10 +438,10 @@
           <div class="card"><div class="chead"><h3><i data-icon="upload"></i>Your own videos</h3></div>
             <div id="rDrop" class="hdrop" role="button" tabindex="0"><i data-icon="upload"></i><b>Drop videos here</b><span>Wide or portrait: mp4, mov, webm, mkv, m4v. Or click to choose.</span></div></div>
           <div class="card"><div class="chead"><h3><i data-icon="link"></i>Paste links</h3></div>
-            <textarea id="rLinks" rows="5" placeholder="Video or creator links from Douyin, Kuaishou, Xiaohongshu, Bilibili, TikTok, Instagram, Facebook or YouTube. One per line. The whole share text is fine too."></textarea>
+            <textarea id="rLinks" rows="5" placeholder="Links of videos, one per line: Internet Archive, Wikimedia Commons, NASA, PeerTube, YouTube, TikTok, Douyin, Bilibili, Instagram, Facebook and more. The whole share text is fine too."></textarea>
             <div class="row" style="margin-bottom:0"><button id="rAddLinks"><i data-icon="plus"></i>Add to my list</button></div></div>
         </div>
-        <div class="card" style="margin-top:16px"><div class="chead"><h3><i data-icon="trending"></i>Find trending videos</h3><button class="ghost" id="rHot"><i data-icon="flame"></i>Show hot topics</button></div>
+        <div class="card" style="margin-top:16px"><div class="chead"><h3><i data-icon="trending"></i>Find public videos</h3><button class="ghost" id="rHot"><i data-icon="flame"></i>Show hot topics</button></div>
           <div class="row wrap" style="align-items:flex-end">
             <label>Look for <select id="rMode"></select></label>
             <label>Where <select id="rPlat"></select></label>
@@ -453,6 +453,7 @@
           <details class="rmore"><summary>Filters</summary><div id="rFilters"></div></details>
           <div id="rTopics" class="chips"></div>
           <div id="rNotes"></div>
+          <div id="rBulkF" class="bulk" hidden></div>
           <div id="rFound" class="vgrid"></div>
         </div>
       </div>
@@ -660,7 +661,7 @@
         <div class="conn" data-conn="facebook"><div><b>Facebook Page</b><span class="muted small">Posting after your approval in Review &amp; Post. Page ID and token are in the Facebook Page box below.</span></div>
           <div class="cin"><span id="fbSt2" class="muted small"></span></div><span class="cst"></span><button data-test="facebook">Test</button></div>
         <div class="conn" data-conn="youtube"><div><b>YouTube Data API</b><span class="muted small">Trends and your channel's numbers (read only). Google Cloud Console → enable "YouTube Data API v3" → Credentials → API key. Free quota 10,000/day.</span></div>
-          <div class="cin"><span id="ytSt" class="muted small"></span><input id="ytKey" type="password" placeholder="paste to set / replace" /><input id="ytChan" placeholder="Channel ID (UC…), YouTube Studio → Settings → Channel → Advanced" /></div><span class="cst"></span><button data-test="youtube">Test</button></div>
+          <div class="cin"><span id="ytSt" class="muted small"></span><input id="ytKey" type="password" placeholder="paste to set / replace" /><input id="ytChan" placeholder="Channel ID (UC…)" title="YouTube Studio → Settings → Channel → Advanced settings" /></div><span class="cst"></span><button data-test="youtube">Test</button></div>
         <div class="conn" data-conn="trends"><div><b>Google Trends</b><span class="muted small">Daily trending searches (public feed, no key).</span></div>
           <div class="cin"><span class="muted small">Uses your target countries (below).</span></div><span class="cst"></span><button data-test="trends">Test</button></div>
         <div class="conn" data-conn="tiktok"><div><b>TikTok</b><span class="muted small">TikTok lets only apps that passed its own check post in public, so post by hand with the files and text from Post kit. Trending videos: Repurpose → Sources. Songs and hashtags: paste them from TikTok Creative Center in Grow → Ideas.</span></div>
@@ -676,7 +677,7 @@
           <p class="muted small">API keys are in Connections above.</p>
         </fieldset>
         <fieldset><legend>Generation</legend>
-          <label>Output folder <span class="row"><input id="outDir" /><button id="outPick">…</button></span></label>
+          <label>Output folder <span class="row"><input id="outDir" class="grow" /><button id="outPick">…</button></span></label>
           <label class="adv">Run at the same time (1–4) <input id="conc" type="number" min="1" max="4" /></label>
           <label class="adv">Attempts per prompt <input id="att" type="number" min="1" max="5" /></label>
           <label class="adv">Pause between prompts (seconds) <span class="row"><input id="dMin" type="number" min="0" /> – <input id="dMax" type="number" min="0" /></span></label>
@@ -689,7 +690,7 @@
           <label>Picture model <input id="mvImgModel" list="imgModels" placeholder="gemini-3-pro-image" />
             <datalist id="imgModels"><option value="gemini-3-pro-image">Nano Banana Pro</option><option value="gemini-nano-banana-3">Nano Banana 3 (newest)</option><option value="gemini-nano-banana-2.1">Nano Banana 2.1 (fast)</option><option value="gemini-3.1-flash-lite-image">Nano Banana 2 Lite (lowest cost)</option><option value="auto">Newest fast one (auto)</option></datalist></label>
           <label>Animate with <select id="mvProv">
-            <option value="flow">Google Flow / Veo (your Google AI Pro/Ultra account)</option>
+            <option value="flow">Google Flow / Veo (your Google AI plan)</option>
             <option value="veo">Gemini Omni (Gemini API, paid)</option>
             <option value="kling">Kling (official API, your key)</option>
             <option value="kenburns">No AI video: slow zoom (free)</option></select></label>

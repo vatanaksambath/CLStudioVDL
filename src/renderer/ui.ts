@@ -4,9 +4,9 @@ import type { Api } from "../preload/preload";
 import { sentence } from "../shared/errors";
 import { cmd, T, t, words } from "./i18n";
 import {
-  ArrowRight, AudioLines, BookOpen, Bot, CalendarDays, Captions, ChartColumn, Check, ChevronLeft, ChevronRight, CircleCheck, CircleHelp, CircleX, Clapperboard,
-  Clock, Copy, Crop, Disc3, Download, Ear, Ellipsis, Eye, Film, Flame, FolderOpen, Globe, House, Image, Info, Keyboard, KeyRound, Languages, Layers, Lightbulb, Link, ListChecks,
-  LogIn, Mic, Monitor, Moon, Music, Package, Palette, Paperclip, PartyPopper, Pause, Play, Plus, Redo2, RefreshCw, Rocket, ScrollText, Scissors, Search, Send, Settings,
+  ArrowRight, AudioLines, BookOpen, Bot, CalendarDays, Captions, ChartColumn, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleCheck, CircleHelp, CircleX, Clapperboard,
+  Clock, Copy, Crop, Disc3, Download, Ear, Ellipsis, Eye, FastForward, Film, Flame, FolderOpen, Globe, House, Image, Info, Keyboard, KeyRound, Languages, Layers, Lightbulb, Link, ListChecks,
+  LogIn, Mic, Monitor, Moon, Music, Package, Palette, Paperclip, PartyPopper, Pause, Play, Plus, Redo2, RefreshCw, Rewind, Rocket, Save, ScrollText, Scissors, Search, Send, Settings,
   ShieldCheck, SkipBack, SlidersHorizontal, Smartphone, Sparkles, Square, Sun, Target, Trash2, TrendingUp, TriangleAlert, Type, Undo2, Upload, UsersRound, Volume2, WandSparkles, X, Zap,
   type IconNode,
 } from "lucide";
@@ -23,7 +23,14 @@ export const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t 
 export async function copyText(text: string, b?: HTMLElement) {
   try { await navigator.clipboard.writeText(text); }
   catch { const t = document.createElement("textarea"); t.value = text; document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); }
-  if (b) { const o = b.innerHTML; b.textContent = "✅"; setTimeout(() => (b.innerHTML = o), 1000); }
+  if (b) flash(b, "Copied");
+}
+const looks = new WeakMap<HTMLElement, { html: string; end: number }>();
+/** A button says something for a moment ("Saved") and then looks as before, with its icon, also after several quick clicks. */
+export function flash(b: HTMLElement, text = "Saved") {
+  const x = looks.get(b) ?? { html: b.innerHTML, end: 0 }; clearTimeout(x.end); looks.set(b, x);
+  b.innerHTML = icon("check") + (b.textContent!.trim() ? ` ${esc(text)}` : "");          // a button that is only an icon stays small
+  x.end = window.setTimeout(() => { looks.delete(b); b.innerHTML = x.html; }, 1300);
 }
 
 /** The microphone, or null when there is none or the user did not allow it. (A Mac asks the user the first time; only the main process can start that question.) */
@@ -39,7 +46,7 @@ const ICONS: Record<string, IconNode> = {
   disc: Disc3, download: Download, ear: Ear, eye: Eye, film: Film, flame: Flame, folder: FolderOpen, globe: Globe, home: House, image: Image, info: Info, keyboard: Keyboard,
   key: KeyRound, languages: Languages, layers: Layers, bulb: Lightbulb, link: Link, list: ListChecks, login: LogIn, mic: Mic, monitor: Monitor, moon: Moon, more: Ellipsis,
   music: Music, package: Package, palette: Palette, clip: Paperclip, party: PartyPopper, pause: Pause, play: Play, plus: Plus, redo: Redo2, refresh: RefreshCw, rocket: Rocket, log: ScrollText,
-  scissors: Scissors, search: Search, send: Send, settings: Settings, shield: ShieldCheck, sliders: SlidersHorizontal, phone: Smartphone, sparkles: Sparkles, start: SkipBack, stop: Square,
+  up: ChevronUp, down: ChevronDown, back: Rewind, forward: FastForward, save: Save, scissors: Scissors, search: Search, send: Send, settings: Settings, shield: ShieldCheck, sliders: SlidersHorizontal, phone: Smartphone, sparkles: Sparkles, start: SkipBack, stop: Square,
   sun: Sun, target: Target, trash: Trash2, trending: TrendingUp, warn: TriangleAlert, type: Type, undo: Undo2, upload: Upload, users: UsersRound, volume: Volume2, wand: WandSparkles, x: X, zap: Zap,
 };
 /** SVG markup of an icon, for HTML strings. */
@@ -52,10 +59,35 @@ export function icon(name: string, cls = ""): string {
 /** Replaces <i data-icon="name"></i> placeholders inside `root` with SVG icons. */
 export function hydrateIcons(root: ParentNode = document) {
   root.querySelectorAll<HTMLElement>("i[data-icon]").forEach(i => { i.outerHTML = icon(i.dataset.icon!, i.className); });
+  ownIcons(root);
+}
+/** Every system draws emoji in its own way: a Mac makes blue squares of some, and yellow ones vanish on a yellow button. So buttons and headings show the app's own icon instead. */
+const EMOJI: Record<string, string> = {
+  "✨": "wand", "➕": "plus", "＋": "plus", "▶": "play", "⏸": "pause", "■": "stop", "⏪": "back", "⏩": "forward", "▲": "up", "▼": "down", "✕": "x", "✅": "check", "📂": "folder", "🗑": "trash", "💾": "save", "🎧": "ear", "⌨": "keyboard",
+  "📱": "phone", "🖥": "monitor", "🎬": "clapper", "🖼": "image", "🎞": "film", "🎤": "mic", "✂": "scissors", "🚀": "rocket", "👁": "eye", "📥": "download", "⬆": "upload", "💬": "captions", "🎵": "music", "♪": "music", "🎛": "sliders", "🤖": "bot",
+  "⚙": "settings", "💡": "bulb", "📦": "package", "🗓": "calendar", "📊": "chart", "🎨": "palette", "🔎": "search", "↻": "refresh", "📝": "type", "🌍": "globe", "🛡": "shield", "📀": "disc", "🔌": "link", "📮": "send", "📋": "copy",
+};
+const LEAD = new RegExp(`^\\s*(${Object.keys(EMOJI).join("|")})\\uFE0F?\\s*`, "u"), HEADS = "button, legend, h2, h3, h4, summary";
+function ownIcons(root: ParentNode) {
+  for (const x of [...(root instanceof HTMLElement && root.matches(HEADS) ? [root] : []), ...root.querySelectorAll<HTMLElement>(HEADS)]) {
+    const n = [...x.childNodes].find(c => c.nodeType !== 3 || c.textContent!.trim()), m = n?.nodeType === 3 ? LEAD.exec(n.textContent!) : null;
+    if (m) { n!.textContent = n!.textContent!.slice(m[0].length); x.insertAdjacentHTML("afterbegin", icon(EMOJI[m[1]])); }
+  }
 }
 // icons in HTML added later (innerHTML) are filled in automatically
-new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement) { if (n.matches("i[data-icon]")) hydrateIcons(n.parentElement ?? document); else if (n.querySelector("i[data-icon]")) hydrateIcons(n); } })
-  .observe(document.documentElement, { childList: true, subtree: true });
+new MutationObserver(ms => {
+  for (const m of ms) for (const n of m.addedNodes) {
+    if (n instanceof HTMLElement) { hydrateIcons(n.matches("i[data-icon]") ? n.parentElement ?? document : n); }
+    else if (n.nodeType === 3 && m.target instanceof HTMLElement && m.target.matches(HEADS)) ownIcons(m.target);
+  }
+}).observe(document.documentElement, { childList: true, subtree: true });
+
+/** A text that is cut off ("Bamboo house, one we…") shows all of it as a tip. */
+document.addEventListener("pointerover", e => {
+  const x = e.target;
+  if (!(x instanceof HTMLElement) || x.closest("[title]")) return;
+  if (x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).textOverflow === "ellipsis") x.title = (x.textContent ?? "").trim();
+});
 
 // ------------------------------------------------------------ toasts + friendly errors
 type Kind = "ok" | "info" | "warn" | "error";
@@ -195,7 +227,7 @@ function children(from: Node, to: Node) {
 /** Draws a part of the page again. */
 export function redraw(el: HTMLElement, html: string) {
   const a = document.activeElement as HTMLElement | null, k = a && el.contains(a) ? a.dataset.k : undefined, t = document.createElement("template");
-  t.innerHTML = html;
+  t.innerHTML = html; hydrateIcons(t.content);          // first the icons: the page has them already, so nothing is different
   children(el, t.content);
   if (k && !a!.isConnected) el.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`)?.focus();
 }

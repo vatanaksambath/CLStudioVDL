@@ -51,7 +51,7 @@ await step("73 Save the lines as SRT, translate them somewhere else, import them
 await step("74 Free voices of the app: first the question with the rules, Cancel, Stop, then they speak", async () => {
   same(await win.$$eval("#dEngine option", l => l.map(o => o.disabled)), [false, true, true, false], "services for the voices");
   const n = models.state.asked.length, questions = () => win.evaluate(() => window.__askedText.filter(x => /Get the free voices/.test(x)));
-  await win.evaluate(() => { window.__no = true; }); await win.click('.dstep[data-d="voices"]'); await until(() => window.__askedText.some(x => /Get the free voices/.test(x)) && !document.querySelector(".modal")); await win.evaluate(() => { window.__no = false; }); await win.waitForTimeout(200); must(!(await win.isVisible(".dprog")), "Cancel did not stop it"); same(models.state.asked.length, n, "a download without a yes");
+  await win.evaluate(() => { window.__no = true; }); await win.click('.dstep[data-d="voices"]'); await until(() => window.__askedText.some(x => /Get the free voices/.test(x)) && !document.querySelector(".modal")); await win.evaluate(() => { window.__no = false; }); await win.waitForTimeout(200); must(!(await win.isVisible(".dprog")), "Cancel did not stop it"); same(models.state.asked.slice(n).map(x => x.url), [], "a download without a yes");
   models.state.slow = 60; await win.locator('.dper1 [data-d="try"]').first().click(); await until(() => /Getting the free voices \(129 MB, only once\)/.test(document.querySelector(".dprog")?.textContent ?? "")); await win.click('.dprog [data-d="stop"]'); await until(() => !document.querySelector(".dprog")); models.state.slow = 0;
   await win.click('.dstep[data-d="voices"]'); await works(); await idle(); const p = await saved(p => p.lines.every(l => l.state === "ok"), "all voices"); must(new Set(Object.values(p.used).map(v => v.id)).size === 2 && Object.values(p.used).every(v => v.engine === "local"), "two people need two voices: " + JSON.stringify(p.used)); same(await win.$$eval(".dfit .fit.ok", l => l.length), 10, "all voices fit");
   await win.locator('.dper1 [data-d="try"]').first().click(); for (let i = 0; !(await audible()); i++) { must(i < 160, "the free voice is not heard"); await win.waitForTimeout(50); }
@@ -109,7 +109,7 @@ const stillEnglish = [], english = async where => { const left = await win.evalu
   const out = [], skip = "textarea, #dSource, #dTarget, #dLang, #dName, [data-c=name], .rt b, .dout b, #dNote span, .dsub, .dpeek, .seg [data-lang], script, style, .toast, .foot, .brand", see = e => e.offsetParent !== null || getComputedStyle(e).position === "fixed";
   for (const box of document.querySelectorAll("#tab-dub.active, .menu, .modal, aside, nav")) {
     for (const w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); w.nextNode();) { const e = w.currentNode.parentElement; if (!e.closest(skip) && !/^“/.test(w.currentNode.nodeValue.trim()) && see(e.closest("option")?.parentElement ?? e)) out.push(w.currentNode.nodeValue); }
-    for (const e of box.querySelectorAll("[title], [placeholder]")) if (!e.closest(".dout b, .rt b") && see(e)) out.push(e.title, e.getAttribute("placeholder") ?? "");
+    for (const e of box.querySelectorAll("[title], [placeholder]")) if (!e.closest(".dout b, .rt b, .foot") && see(e)) out.push(e.title, e.getAttribute("placeholder") ?? "");
   }
   return out;
 }); const bad = [...new Set(left.map(x => x.replace(FINE, " ")).filter(x => /[A-Za-z]{3,}/.test(x)).map(x => x.trim()))]; stillEnglish.push(...bad.map(x => `${where}: ${x}`)); };

@@ -57,8 +57,8 @@ export async function fakeModels() {
   const archive = fs.readFileSync(fixture("speech-models.tar.bz2")), single = Buffer.from("stand-in for the speaker finder\n".repeat(40)), sum = b => crypto.createHash("sha256").update(b).digest("hex"), state = { asked: [], cut: 0, slow: 0, damaged: false };
   const server = http.createServer((req, res) => {
     const all = /\.tar\.bz2$/.test(req.url) ? archive : /\.onnx$/.test(req.url) ? single : null, from = Number(/^bytes=(\d+)-/.exec(req.headers.range ?? "")?.[1] ?? 0);
+    if (!all) { res.writeHead(404); return res.end(); }          // the app also asks here for a new version, 15 seconds after its start: that is no download
     state.asked.push({ url: req.url, from });
-    if (!all) { res.writeHead(404); return res.end(); }
     let body = all.subarray(from);
     if (state.damaged) { body = Buffer.from(body); body[body.length >> 1] ^= 255; }
     res.writeHead(from ? 206 : 200, { "Content-Type": "application/octet-stream", "Content-Length": body.length, "Accept-Ranges": "bytes", ...(from ? { "Content-Range": `bytes ${from}-${all.length - 1}/${all.length}` } : {}) });

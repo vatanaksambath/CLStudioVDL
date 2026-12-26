@@ -48,7 +48,7 @@ await step("31 Clip window: checklist, what the apps cover, post text, next clip
   await still("20g-clip-checklist");
   await win.check("#cwSeen"); await saved("watched", c => c.reviewed && c.checks.find(k => k.id === "watched").level === "ok");
   await win.click('#cwBody [data-c="copypost"]');
-  const c = await clip(); await until(() => /✅/.test(document.querySelector('#cwBody [data-c="copypost"]').textContent));
+  const c = await clip(); await until(() => { const b = document.querySelector('#cwBody [data-c="copypost"]'); return !/Copy/.test(b.textContent) && b.querySelector("svg"); });
   must((await clipboard()).includes(c.caption_draft) && (await clipboard()).includes(c.hashtags[0]), "post text: " + await clipboard());
   await win.click('[data-c="next"]'); await until(() => /Clip 2 of 3/.test(document.querySelector("#cwNo").textContent));
   await win.click('[data-c="prev"]'); await win.click('[data-c="prev"]'); await until(() => /Clip 3 of 3/.test(document.querySelector("#cwNo").textContent));
