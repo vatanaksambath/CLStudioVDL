@@ -4,7 +4,7 @@ import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { gemini } from "../gemini";
-import { freeJson } from "../ai/free";
+import { freeJson, orFree } from "../ai/free";
 import { aiFor } from "../grow/ai";
 import type { SongPlan } from "../../shared/music";
 
@@ -66,9 +66,11 @@ export async function writeSong(
   ai: { provider: "gemini" | "claude"; geminiModel: string; claudeModel: string },
   keys: { geminiKey?: string; claudeKey?: string },
 ): Promise<SongPlan> {
-  const use = aiFor(ai, keys);
-  if (!use) return checkSong(await freeJson(SongPlanSchema, SONG_SYSTEM, songUserPrompt(r), { title: "Song" }));
-  if (use.provider === "claude") {
+  const use = aiFor(ai, keys), free = (busy?: boolean) => freeJson(SongPlanSchema, SONG_SYSTEM, songUserPrompt(r), { title: "Song", busy });
+  return checkSong(await (use ? orFree(() => songWithKey(r, use, keys), free) : free()));
+}
+async function songWithKey(r: SongRequest, ai: { provider: "gemini" | "claude"; geminiModel: string; claudeModel: string }, keys: { geminiKey?: string; claudeKey?: string }): Promise<SongPlan> {
+  if (ai.provider === "claude") {
     const client = new Anthropic({ apiKey: keys.claudeKey });
     const res = await client.beta.messages.parse({
       model: ai.claudeModel,
@@ -81,7 +83,7 @@ export async function writeSong(
     });
     if (res.stop_reason === "refusal") throw new Error("Claude declined this song idea. Try rewording it.");
     if (!res.parsed_output) throw new Error("Claude's answer could not be read as a song.");
-    return checkSong(res.parsed_output);
+    return res.parsed_output;
   }
   const g = gemini(keys.geminiKey!);
   const res = await g.models.generateContent({
@@ -90,7 +92,7 @@ export async function writeSong(
     config: { systemInstruction: SONG_SYSTEM, responseMimeType: "application/json", responseJsonSchema: z.toJSONSchema(SongPlanSchema), temperature: 1 },
   });
   if (!res.text) throw new Error("Gemini returned an empty answer (the idea may have been blocked).");
-  return checkSong(SongPlanSchema.parse(JSON.parse(res.text)));
+  return SongPlanSchema.parse(JSON.parse(res.text));
 }
 
 /** Makes sure the lyrics are full-length and Suno-friendly; fixes small problems. */

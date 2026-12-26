@@ -1,9 +1,13 @@
 // AI texts without a key: the request for a free AI chat, and every kind of answer that people paste back.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import http from "node:http";
 import { z } from "zod";
 import { freeChat, freeJson, freeText, readAnswer } from "../src/main/ai/free";
-import { aiFor, aiWithKey, freeAi } from "../src/main/grow/ai";
+import { BUSY } from "../src/main/gemini";
+import { aiFor, aiOrFree, aiWithKey, freeAi } from "../src/main/grow/ai";
+import { writeSong } from "../src/main/music/songwriter";
+import { writeScenePrompts } from "../src/main/music/storyboard";
 import { generateStory } from "../src/main/story/story";
 import type { FreeAsk } from "../src/shared/types";
 
@@ -48,4 +52,26 @@ test("a long story comes in parts that a free chat can write, and the parts fit 
   const p = await generateStory({ template: "custom", idea: "a roof", episodes: 5, scenesPerEpisode: 4, startEpisode: 1, voiceLanguage: "English", captionLanguage: "English" }, 8, AI, {});
   assert.deepEqual(asked.map(a => a.part), [[1, 2], [2, 2]]); assert.deepEqual(p.episodes.map(e => e.number), [1, 2, 3, 4, 5]); assert.deepEqual(p.episodes[4].scenes.map(s => s.shot), [1, 2, 3, 4]);
   assert.match(asked[1].text, /a woman in a white crop top/); assert.match(asked[1].text, /until 3/); assert.equal(p.continuitySummary, "until 5");
+});
+
+test("Gemini is busy, or the limit of the key is used up: a free chat goes on with the work; a wrong key is said at once", async () => {
+  let status = 503, calls = 0; const say: Record<number, string> = { 503: "This model is currently experiencing high demand.", 429: "Quota exceeded", 400: "API key not valid. Please pass a valid API key." };
+  const google = http.createServer((_q, r) => { calls++; r.writeHead(status, { "Content-Type": "application/json" }); r.end(JSON.stringify({ error: { code: status, message: say[status], status: "X" } })); });
+  await new Promise<void>(y => google.listen(0, "127.0.0.1", y)); process.env.GOOGLE_GEMINI_BASE_URL = `http://127.0.0.1:${(google.address() as { port: number }).port}`; BUSY.waits.fill(1);
+  const song = { title: "Never Alone", concept: "c", genre: "g", sunoStyle: "folk", sunoExclude: "", lyrics: "[Verse 1]\nRain", targetMinutes: 3, character: { name: "Zara", dna: "d" }, visualConcept: "v", caption: "c", hashtags: ["#a"], youtubeTitle: "y", youtubeDescription: "d" };
+  const scene = { id: 0, section: "verse", start: 0, end: 4, lyric: "Rain", camera: "", imagePrompt: "", motionPrompt: "", imageStatus: "todo", clipStatus: "todo" } as const;
+  const story = { seriesTitle: "Zara", logline: "l", character: { name: "Zara", dna: "d" }, continuitySummary: "s", episodes: [{ number: 1, title: "E", hook: "h", caption: "c", hashtags: ["#a"], youtubeTitle: "y", scenes: [{ shot: 1, camera: "wide", imagePrompt: "p", motionPrompt: "m", voiceover: "" }] }] };
+  const answers: Record<string, unknown> = { Story: story, Song: song, Scenes: { scenes: [{ id: 0, camera: "wide", imagePrompt: "a bamboo roof", motionPrompt: "rain falls", sing: false }] }, Translation: good }, asked: FreeAsk[] = [], keys = { geminiKey: "k" };
+  freeChat.start(a => { if (typeof a === "number") return; asked.push(a); setImmediate(() => { const wrong = freeChat.answer(a.id, JSON.stringify(answers[a.title])); if (wrong) assert.fail(wrong.text); }); });
+  const write = () => generateStory({ template: "custom", idea: "a roof", episodes: 1, scenesPerEpisode: 1, startEpisode: 1, voiceLanguage: "English", captionLanguage: "English" }, 8, AI, keys);
+  try {
+    for (status of [503, 429]) {
+      asked.length = calls = 0;
+      assert.equal((await write()).seriesTitle, "Zara"); assert.match((await writeSong({ idea: "rain" } as Parameters<typeof writeSong>[0], AI, keys)).lyrics, /Rain[\s\S]*\[End\]/);
+      assert.equal((await writeScenePrompts(song, [scene], "9:16", 8, "d", AI, keys))[0].imagePrompt, "a bamboo roof"); assert.deepEqual(await aiOrFree(aiWithKey(AI, keys), "Translation")!(S, "You translate.", "One."), good);
+      assert.deepEqual(asked.map(a => [a.title, a.busy]), [["Story", true], ["Song", true], ["Scenes", true], ["Translation", true]]); assert.ok(calls >= 4, "the key is always tried first");
+    }
+    asked.length = 0; status = 400; await assert.rejects(write(), /key/i); assert.equal(asked.length, 0, "a wrong key must be corrected, not hidden");
+    freeChat.start(null); status = 503; await assert.rejects(write(), /too much to do right now/);          // no window (tests, the local API): the plain message
+  } finally { delete process.env.GOOGLE_GEMINI_BASE_URL; google.closeAllConnections(); google.close(); }
 });

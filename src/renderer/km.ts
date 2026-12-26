@@ -100,8 +100,10 @@ export const KM: Record<string, string> = {
   "Bring the answer back to the app.": "យកចម្លើយត្រឡប់មកកម្មវិធីវិញ។", "Paste the answer": "បិទភ្ជាប់ចម្លើយ", "or paste it here": "ឬបិទភ្ជាប់នៅទីនេះ",
   "Copy this message for the chat": "ចម្លងសារនេះសម្រាប់ AI", "Send it in the same chat. Then copy the new answer.": "ផ្ញើវាក្នុងការជជែកដដែល។ រួចចម្លងចម្លើយថ្មី។",
   "Later": "ពេលក្រោយ", "The work waits for a text from a free AI chat.": "ការងាររង់ចាំអត្ថបទពីជជែក AI ឥតគិតថ្លៃ។",
+  "Your AI key gives no answer right now: the service is busy, or the limit of the key is used up. A free AI chat can write this. You only copy and paste.": "Key AI របស់អ្នកមិនឆ្លើយនៅពេលនេះទេ៖ សេវាកម្មកំពុងរវល់ ឬ Key អស់ចំនួនកំណត់ហើយ។ AI ឥតគិតថ្លៃនៅលើអ៊ីនធឺណិតអាចសរសេរជំនួសបាន។ អ្នកគ្រាន់តែចម្លង និងបិទភ្ជាប់។",
+  "Or press Stop and try again later with your key.": "ឬចុចបញ្ឈប់ ហើយសាកម្តងទៀតពេលក្រោយដោយប្រើ Key របស់អ្នក។",
   "With a Gemini key (free plan) the app does this by itself.": "បើមាន Key Gemini (គម្រោងឥតគិតថ្លៃ) កម្មវិធីធ្វើការនេះដោយខ្លួនឯង។", "Add a key": "បន្ថែម Key",
-  "Story": "រឿង", "Song": "ចម្រៀង", "Scenes": "ឈុត", "Shorter lines": "ប្រយោគខ្លីជាងមុន",
+  "Story": "រឿង", "Song": "ចម្រៀង", "Scenes": "ឈុត", "Shorter lines": "ប្រយោគខ្លីជាងមុន", "Ideas": "គំនិត", "Post kit": "កញ្ចប់សម្រាប់បង្ហោះ",
 };
 
 /** Messages of the main process, sentence by sentence. {x} stands for any text. "Settings → Connections" stays English, because that page is English. */

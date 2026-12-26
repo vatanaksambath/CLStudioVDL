@@ -91,6 +91,7 @@ export type PlayerProblem = "error" | "no-picture" | "no-sound";
 export interface PreviewProgress { file: string; kind: "picture" | "sound"; name: string; pct: number; copy?: string; failed?: boolean }
 
 /** AI texts without a key: a request that the user copies into a free AI chat. */
-export interface FreeAsk { id: number; title: string; part?: [number, number]; text: string }
+/** `busy` = there is a key, but its service is busy or the limit of the key is used up. */
+export interface FreeAsk { id: number; title: string; part?: [number, number]; busy?: boolean; text: string }
 /** What is wrong with a pasted answer. `again` = a message for the chat, when the chat has to write it again. */
 export interface FreeSays { text: string; again?: string }

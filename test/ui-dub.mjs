@@ -10,7 +10,7 @@ import { dubTest, LONG, must, SECONDS, SHORT, STORY } from "./dub-kit.mjs";
 import { SLOW } from "./ui-kit.mjs";
 
 const shots = process.argv[2] ?? "test-results/ui-dub";
-const { win, step, shot, tab, stubDialog, cutOff, end, restart, opened, audible, expected, newVideo, pane, texts, pick, slide, at, ff, azure, models, story, until, dub, project, idle, steps, seekTo, media } = await dubTest(shots);
+const { win, step, shot, tab, stubDialog, cutOff, end, restart, opened, audible, expected, newVideo, pane, texts, pick, slide, at, ff, ai, azure, models, story, until, dub, project, idle, steps, seekTo, media } = await dubTest(shots);
 const row = n => `#dList .dline:nth-child(${n})`, same = (a, b, what) => must(JSON.stringify(a) === JSON.stringify(b), `${what}: ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`), whole = async what => same(await cutOff(), [], `${what}: something is cut off`);
 /** Waits until the saved project is as wanted. */
 const saved = async (fn, what) => { let p; for (const late = Date.now() + 8000 * SLOW; Date.now() < late; await win.waitForTimeout(60)) { p = await project(); if (fn(p)) return p; } throw new Error(`${what}: ${JSON.stringify({ ...p, lines: p.lines.slice(0, 4) }).slice(0, 1500)}`); };
@@ -180,6 +180,12 @@ await step("63 After the start everything is still there; the old language comes
   same((await steps()).slice(0, 3), ["10 lines", "10 of 10 done", "10 of 10 done"], "steps after the start"); same((await win.$$eval(".dper1 b", l => l.map(x => x.textContent))), ["Zara", "Man 1"], "characters after the start");
   await win.selectOption("#dTarget", "vi"); await saved(p => p.target === "vi" && p.lines.every(l => !l.translation && !l.voice), "another language"); must((await win.textContent('.dstep[data-d="translate"]')).includes("0 of 10"), "the step still says done"); await win.click('#dHead [data-d="undo"]'); await saved(p => p.target === "km" && p.lines.every(l => l.state === "ok"), "undo the language"); await win.waitForTimeout(200); same(await texts("translation"), (await project()).lines.map(l => l.translation), "the page after undo");
   await win.fill("#dName", "Zara builds the roof (Khmer)"); await win.keyboard.press("Enter"); await saved(p => p.name === "Zara builds the roof (Khmer)", "a new name"); await win.click('#dHead [data-d="back"]'); await until(() => document.querySelector(".dproj")?.textContent.includes("(Khmer)")); await shot("21q-dubbing-list");
+});
+await step("64 Gemini is busy: no error, the free AI chat goes on with the work", async () => {
+  const chat = ".modal.free"; await win.click(".dproj .rec"); await win.waitForSelector("#dWork:not([hidden])"); await win.selectOption("#dTarget", "vi"); await saved(p => p.target === "vi" && p.lines.every(l => !l.translation), "another language");
+  ai.state.down = true; await win.click('.dstep[data-d="translate"]'); await win.waitForSelector(chat, { timeout: 40_000 * SLOW }); must(/gives no answer right now/.test(await win.textContent(chat)) && !(await win.$(`${chat} [data-f="key"]`)), "the window speaks about a missing key: " + await win.textContent(chat)); await win.waitForTimeout(200); await whole("the free AI chat"); await shot("23e-free-ai-chat-busy");
+  await win.fill(`${chat} textarea`, JSON.stringify({ lines: STORY.map((l, i) => ({ n: i + 1, text: `Câu ${i + 1}` })) })); await win.waitForSelector(chat, { state: "detached" }); await saved(p => p.lines.every((l, i) => l.translation === `Câu ${i + 1}`), "the translation of the chat"); await idle(); must(!(await win.$(".toast.error")), "an error is shown");
+  ai.state.down = false; await win.click('#dHead [data-d="back"]');
 });
 story.set({}); must(LONG !== SHORT, "the story has a line that is too long");
 await end("Dubbing test, part 1");

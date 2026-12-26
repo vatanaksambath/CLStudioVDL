@@ -12,7 +12,7 @@ import type { EditorService } from "../editor/service";
 import { duration as timelineDuration } from "../editor/timeline";
 import { probe } from "../editor/media";
 import { generateImage } from "../music/images";
-import { aiWithKey, freeAi, type AiJson, type AiKeys } from "./ai";
+import { aiOrFree, aiWithKey, type AiJson, type AiKeys } from "./ai";
 import { googleTrends, keywords, parseManual, suggestIdeas, youtubeNiche, youtubeTrending } from "./trends";
 import { buildPostPack, localizePack, packText } from "./seo";
 import { mainZone, marketLanguages, marketsOf } from "../../shared/markets";
@@ -119,7 +119,7 @@ export class GrowService {
 
   async ideas(items: TrendItem[], count: number): Promise<{ ideas: VideoIdea[]; madeWith: "ai" | "template" }> {
     const g = this.d.settings().grow;
-    const r = await suggestIdeas(items, g.niche, count, this.ai(), g.markets);
+    const own = this.ai(), r = await suggestIdeas(items, g.niche, count, own && aiOrFree(own, "Ideas"), g.markets);
     if (r.madeWith === "template") this.d.log("Ideas made without AI (add a Gemini or Claude key for better ideas).", "warn");
     return r;
   }
@@ -203,16 +203,15 @@ export class GrowService {
   // ------------------------------------------------------------ 2. SEO + post pack
   async postPack(src: GrowSource, isShort = false): Promise<PostPack & { file: string }> {
     const r = await this.resolve(src);
-    const brand = r.project?.brandId ? this.brands.get(r.project.brandId) : undefined;
+    const brand = r.project?.brandId ? this.brands.get(r.project.brandId) : undefined, own = this.ai();          // without a key: templates; while the key's service is busy: the free AI chat
     const pack = await buildPostPack({ title: r.title, idea: r.idea, song: r.project?.song, lyrics: r.project?.lyrics, duration: r.duration,
       brandHashtags: brand?.hashtags, handle: brand?.handle || r.project?.render.handle, discloseAi: this.d.settings().facebook.discloseAi, isShort,
-      markets: this.d.settings().grow.markets }, this.ai());
+      markets: this.d.settings().grow.markets }, own && aiOrFree(own, "Post kit"));
     // title + description in the target markets' languages (YouTube Studio → Translations)
     const langs = marketLanguages(this.d.settings().grow.markets ?? []);
     if (langs.length) {
-      const ai = this.ai();
-      if (!ai) pack.warnings.push(`Titles and descriptions in ${langs.map(langName).join(", ")} need a Gemini or Claude key (Settings → Connections).`);
-      else try { pack.localized = await localizePack(pack, langs, ai); }
+      if (!own) pack.warnings.push(`Titles and descriptions in ${langs.map(langName).join(", ")} need a Gemini or Claude key (Settings → Connections).`);
+      else try { pack.localized = await localizePack(pack, langs, own); }
       catch (e) { pack.warnings.push(`Translations of the title/description failed: ${(e as Error).message}`); }
     }
     fs.mkdirSync(r.dir, { recursive: true });
@@ -335,7 +334,7 @@ export class GrowService {
       const r = await this.resolve(src);
       const lines = r.lyrics ?? [];
       if (!lines.length) throw new Error(src.kind === "music" ? "Time the lyrics first (Music Video step ③)." : "This video has no captions: put a .srt with the same name next to the video.");
-      const ai = this.ai() ?? freeAi("Subtitles", signal);
+      const ai = aiOrFree(this.ai(), "Subtitles", signal);
       if (!ai) throw new Error("Translation needs a Gemini or Claude API key (Settings → Connections).");
       const dir = path.join(r.dir, "subtitles");
       const base = slug(r.title);

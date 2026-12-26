@@ -7,6 +7,7 @@ Read the [User guide](docs/USER_GUIDE.md) to get started.
 
 ### New: the app works without any key
 - **Texts from a free AI chat.** Story Studio, songs, scene prompts, subtitles and the translation in Dubbing needed a Gemini or Claude key. Now a window opens when you have no key: press **Gemini**, **ChatGPT** or **Claude**, paste the request into the free chat, and bring the answer back with one click. The app checks the answer and tells you when something is missing. Press **Later** when you have no time now: the work waits.
+- **Gemini is busy? Go on anyway.** When your key gets no answer, or its free limit for today is used up, the same window opens. The free chat writes the text, and you do not have to wait.
 - **Automatic captions on your computer.** The Video Editor and Repurpose listen without a key and without internet. The app asks first and downloads a free speech model once.
 - **Free AI voices in Repurpose.** 10 voices for 17 languages (not Khmer), on your computer.
 - **Music videos without pictures.** Without a Gemini key, **Animate all** lets Google Flow make the clips from the words.

@@ -31,7 +31,7 @@ function names(): Map<string, string> {
     ...ENGINES.filter(e => e.id === "local").map(e => [e.name, "a service"]),
     ...all(main, new RegExp(`(?:\\bstage|onStage\\?\\.|this\\.task)\\((?:id, )?${TEXT}`, "g")).map(m => [plain(m[1]), "progress"]),
     ...all(main, new RegExp(`\\? ${TEXT} : ${TEXT}, x\\)`, "g")).flatMap(m => [[plain(m[1]), "progress"], [plain(m[2]), "progress"]]),
-    ...["story/story", "music/songwriter", "music/storyboard", "grow/service", "dub/service"].flatMap(f => all(read(`src/main/${f}.ts`), new RegExp(`(?:\\btitle: |freeAi\\(|this\\.ai\\()${TEXT}`, "g")).map(m => [plain(m[1]), "a request for a free AI chat"])),
+    ...["story/story", "music/songwriter", "music/storyboard", "grow/service", "dub/service"].flatMap(f => all(read(`src/main/${f}.ts`), new RegExp(`(?:\\btitle: |aiOrFree\\([\\w.()]+, |this\\.ai\\()${TEXT}`, "g")).map(m => [plain(m[1]), "a request for a free AI chat"])),
   ] as [string, string][];
   return new Map(x);
 }

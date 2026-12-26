@@ -4,7 +4,7 @@ import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { gemini } from "../gemini";
-import { freeJson } from "../ai/free";
+import { freeJson, orFree } from "../ai/free";
 import { aiFor } from "../grow/ai";
 import type { StoryRequest } from "../../shared/types";
 import { templateById } from "./templates";
@@ -112,18 +112,18 @@ export async function generateStory(
   const r: StoryRequest = { ...req, episodes: Math.min(10, Math.max(1, req.episodes)), scenesPerEpisode: Math.min(6, Math.max(1, req.scenesPerEpisode)) };
   const use = aiFor(ai, keys);
   if (!use) return generateFree(r, clipSeconds);
-  return use.provider === "claude" ? generateWithClaude(r, clipSeconds, keys.claudeKey!, use.claudeModel) : generateWithGemini(r, clipSeconds, keys.geminiKey!, use.geminiModel);
+  return orFree(() => (use.provider === "claude" ? generateWithClaude(r, clipSeconds, keys.claudeKey!, use.claudeModel) : generateWithGemini(r, clipSeconds, keys.geminiKey!, use.geminiModel)), busy => generateFree(r, clipSeconds, busy));
 }
 
-/** Without a key: a free AI chat. Free chats cut long answers off, so at most 12 shots are asked for at a time. */
-async function generateFree(r: StoryRequest, clipSeconds: number): Promise<StoryPlan> {
+/** Without a key, or when its service is busy: a free AI chat. Free chats cut long answers off, so at most 12 shots are asked for at a time. */
+async function generateFree(r: StoryRequest, clipSeconds: number, busy?: boolean): Promise<StoryPlan> {
   const per = Math.max(1, Math.floor(12 / r.scenesPerEpisode)), parts = Math.ceil(r.episodes / per);
   let plan: StoryPlan | undefined;
   for (let i = 0; i < parts; i++) {
     const first = r.startEpisode + i * per, episodes = Math.min(per, r.episodes - i * per);
     const more = plan ? { characterDna: r.characterDna || plan.character.dna, previousSummary: plan.continuitySummary } : {};
     const p = await freeJson(StoryPlanSchema, SYSTEM_PROMPT, buildUserPrompt({ ...r, ...more, startEpisode: first, episodes }, clipSeconds), {
-      title: "Story", part: parts > 1 ? [i + 1, parts] : undefined,
+      title: "Story", busy, part: parts > 1 ? [i + 1, parts] : undefined,
       check: v => (v.episodes.length < episodes ? `Episodes are missing: ${episodes} were asked for, ${v.episodes.length} came.` : v.episodes.some(e => !e.scenes.length) ? "An episode has no shots." : null),
     });
     const got = p.episodes.slice(0, episodes).map((e, n) => ({ ...e, number: first + n, scenes: e.scenes.map((s, k) => ({ ...s, shot: k + 1 })) }));

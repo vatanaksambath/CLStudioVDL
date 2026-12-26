@@ -13,7 +13,7 @@ import type { RepurposeUse } from "../../shared/grow";
 import type { Settings } from "../../shared/types";
 import type { EditorService } from "../editor/service";
 import { facts, probe } from "../editor/media";
-import { aiWithKey, freeAi, type AiJson } from "../grow/ai";
+import { aiOrFree, aiWithKey, type AiJson } from "../grow/ai";
 import { ffmpeg } from "../music/ffmpeg";
 import { SpeechProcess } from "../speech/client";
 import { joinTexts, languageOf, OWN_LETTERS, type HeardLine } from "../speech/lines";
@@ -508,9 +508,9 @@ export class DubService {
     });
   }
 
-  /** The AI for texts. Without a key the user takes the request to a free AI chat, when there is a `title` for it. */
+  /** The AI for texts. Without a key, or when its service is busy, the user takes the request to a free AI chat, when there is a `title` for it. */
   private ai(title = "", signal?: AbortSignal): AiJson {
-    const ai = this.d.ai ?? aiWithKey(this.d.settings().ai, this.d.keys()) ?? (title ? freeAi(title, signal) : undefined);
+    const own = this.d.ai ?? aiWithKey(this.d.settings().ai, this.d.keys()), ai = title ? aiOrFree(own, title, signal) : own;
     if (!ai) throw new StudioError("auth", "Translating needs a Gemini key (free) or a Claude key.", { hint: "Add one in Settings → Connections. Or save the lines as SRT, translate the file somewhere else, and import it again." });
     return ai;
   }

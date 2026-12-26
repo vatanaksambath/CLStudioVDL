@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { FreeAsk, FreeSays } from "../../shared/types";
 
 const MARK = "ANSWER FORMAT:";
-export interface FreeOpts<T> { title: string; part?: [number, number]; signal?: AbortSignal; /** What is wrong with a complete answer (null = nothing). */ check?: (v: T) => string | null }
+export interface FreeOpts<T> { title: string; part?: [number, number]; busy?: boolean; signal?: AbortSignal; /** What is wrong with a complete answer (null = nothing). */ check?: (v: T) => string | null }
 
 let show: ((a: FreeAsk | number) => void) | null = null, last = 0;
 const waiting = new Map<number, { ask: FreeAsk; check: (answer: string) => string | null; stop: () => void }>();
@@ -27,13 +27,18 @@ export function freeJson<T>(schema: z.ZodType<T>, system: string, user: string, 
   return new Promise<T>((resolve, reject) => {
     const id = ++last, end = () => { waiting.delete(id); o.signal?.removeEventListener("abort", stop); };
     const stop = () => { end(); show?.(id); reject(new Error("Stopped.")); };
-    const ask: FreeAsk = { id, title: o.title, part: o.part, text: freeText(schema, system, user) };
+    const ask: FreeAsk = { id, title: o.title, part: o.part, busy: o.busy, text: freeText(schema, system, user) };
     waiting.set(id, { ask, stop, check: text => { const r = readAnswer(schema, text, o.check); if (typeof r === "string") return r; end(); resolve(r.value); return null; } });
     if (o.signal?.aborted) return stop();
     o.signal?.addEventListener("abort", stop);
     show!(ask);
   });
 }
+
+/** The service of the key is only busy, or the limit of the key is used up. The request itself is fine. */
+export const isBusy = (e: unknown): boolean => { const x = e as { status?: number; message?: string } | null, s = Number(x?.status ?? 0); return s === 429 || s >= 500 || /credit balance is too low/i.test(x?.message ?? ""); };
+/** Works with the user's key. When its service is busy the work goes on in a free AI chat; every other problem is said at once. */
+export const orFree = <T>(work: () => Promise<T>, free: (busy: boolean) => Promise<T>): Promise<T> => work().catch(e => { if (show && isBusy(e)) return free(true); throw e; });
 
 export const freeText = (schema: z.ZodType, system: string, user: string): string => `${system}\n\n${user}\n\n${MARK} one JSON object in one code block (\`\`\`json) and nothing before or after it. ` +
   `Write everything completely, never "..." or "and so on". Keep the field names exactly as they are. JSON schema:\n${JSON.stringify({ ...z.toJSONSchema(schema), $schema: undefined })}`;

@@ -3,7 +3,7 @@ import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { gemini } from "../gemini";
-import { freeJson } from "../ai/free";
+import { freeJson, orFree } from "../ai/free";
 import { aiFor } from "../grow/ai";
 import type { AudioAnalysis, LyricLine, MusicRenderSettings, Scene, Shot, SongPlan, SongSection } from "../../shared/music";
 
@@ -125,39 +125,43 @@ export async function writeScenePrompts(
   keys: { geminiKey?: string; claudeKey?: string },
   singing = false,
 ): Promise<Scene[]> {
-  const input = scenePromptInput(song, scenes, aspect, clipSeconds, dna, singing);
-  let out: z.infer<typeof ScenePromptsSchema>;
+  type Prompts = z.infer<typeof ScenePromptsSchema>;
   const use = aiFor(ai, keys);
-  if (!use) {          // a free AI chat: it cuts long answers off, so 12 scenes at a time
-    out = { scenes: [] };
+  const free = async (busy?: boolean): Promise<Prompts> => {          // a free AI chat: it cuts long answers off, so 12 scenes at a time
+    const out: Prompts = { scenes: [] };
     for (let i = 0; i < scenes.length; i += 12) {
-      const part = scenes.slice(i, i + 12), missing = (v: typeof out) => part.filter(s => !v.scenes.some(x => x.id === s.id)).map(s => s.id);
+      const part = scenes.slice(i, i + 12), missing = (v: Prompts) => part.filter(s => !v.scenes.some(x => x.id === s.id)).map(s => s.id);
       const r = await freeJson(ScenePromptsSchema, SCENE_SYSTEM, scenePromptInput(song, part, aspect, clipSeconds, dna, singing), {
-        title: "Scenes", part: scenes.length > 12 ? [i / 12 + 1, Math.ceil(scenes.length / 12)] : undefined, check: v => (missing(v).length ? `Scenes are missing: id ${missing(v).join(", ")}.` : null),
+        title: "Scenes", busy, part: scenes.length > 12 ? [i / 12 + 1, Math.ceil(scenes.length / 12)] : undefined, check: v => (missing(v).length ? `Scenes are missing: id ${missing(v).join(", ")}.` : null),
       });
       out.scenes.push(...r.scenes);
     }
-  } else if (use.provider === "claude") {
-    const client = new Anthropic({ apiKey: keys.claudeKey });
-    const stream = client.beta.messages.stream({
-      model: ai.claudeModel, max_tokens: 64000,
-      betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-      system: SCENE_SYSTEM, messages: [{ role: "user", content: input }],
-      output_config: { effort: "medium", format: betaZodOutputFormat(ScenePromptsSchema) },
-    });
-    const msg = await stream.finalMessage();
-    if (msg.stop_reason === "refusal") throw new Error("Claude declined to write these scenes.");
-    const text = msg.content.map(b => (b.type === "text" ? b.text : "")).join("");
-    out = ScenePromptsSchema.parse(JSON.parse(text));
-  } else {
+    return out;
+  };
+  const withKey = async (): Promise<Prompts> => {
+    const input = scenePromptInput(song, scenes, aspect, clipSeconds, dna, singing);
+    if (use!.provider === "claude") {
+      const client = new Anthropic({ apiKey: keys.claudeKey });
+      const stream = client.beta.messages.stream({
+        model: ai.claudeModel, max_tokens: 64000,
+        betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+        system: SCENE_SYSTEM, messages: [{ role: "user", content: input }],
+        output_config: { effort: "medium", format: betaZodOutputFormat(ScenePromptsSchema) },
+      });
+      const msg = await stream.finalMessage();
+      if (msg.stop_reason === "refusal") throw new Error("Claude declined to write these scenes.");
+      const text = msg.content.map(b => (b.type === "text" ? b.text : "")).join("");
+      return ScenePromptsSchema.parse(JSON.parse(text));
+    }
     const g = gemini(keys.geminiKey!);
     const res = await g.models.generateContent({
       model: ai.geminiModel, contents: input,
       config: { systemInstruction: SCENE_SYSTEM, responseMimeType: "application/json", responseJsonSchema: z.toJSONSchema(ScenePromptsSchema), temperature: 0.9 },
     });
     if (!res.text) throw new Error("Gemini returned no scenes.");
-    out = ScenePromptsSchema.parse(JSON.parse(res.text));
-  }
+    return ScenePromptsSchema.parse(JSON.parse(res.text));
+  };
+  const out = await (use ? orFree(withKey, free) : free());
   const by = new Map(out.scenes.map(s => [s.id, s]));
   return scenes.map(s => {
     const p = by.get(s.id);
