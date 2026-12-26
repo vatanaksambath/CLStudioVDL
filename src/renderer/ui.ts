@@ -23,7 +23,14 @@ export const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t 
 export async function copyText(text: string, b?: HTMLElement) {
   try { await navigator.clipboard.writeText(text); }
   catch { const t = document.createElement("textarea"); t.value = text; document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); }
-  if (b) { const o = b.innerHTML; b.innerHTML = icon("check"); setTimeout(() => (b.innerHTML = o), 1000); }
+  if (b) flash(b, "Copied");
+}
+const looks = new WeakMap<HTMLElement, { html: string; end: number }>();
+/** A button says something for a moment ("Saved") and then looks as before, with its icon, also after several quick clicks. */
+export function flash(b: HTMLElement, text = "Saved") {
+  const x = looks.get(b) ?? { html: b.innerHTML, end: 0 }; clearTimeout(x.end); looks.set(b, x);
+  b.innerHTML = icon("check") + (b.textContent!.trim() ? ` ${esc(text)}` : "");          // a button that is only an icon stays small
+  x.end = window.setTimeout(() => { looks.delete(b); b.innerHTML = x.html; }, 1300);
 }
 
 /** The microphone, or null when there is none or the user did not allow it. (A Mac asks the user the first time; only the main process can start that question.) */
@@ -220,7 +227,7 @@ function children(from: Node, to: Node) {
 /** Draws a part of the page again. */
 export function redraw(el: HTMLElement, html: string) {
   const a = document.activeElement as HTMLElement | null, k = a && el.contains(a) ? a.dataset.k : undefined, t = document.createElement("template");
-  t.innerHTML = html;
+  t.innerHTML = html; hydrateIcons(t.content);          // first the icons: the page has them already, so nothing is different
   children(el, t.content);
   if (k && !a!.isConnected) el.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`)?.focus();
 }

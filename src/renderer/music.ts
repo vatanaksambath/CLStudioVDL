@@ -4,7 +4,7 @@ import { openEdit } from "./editor";
 import type { Aspect, LyricLine, MusicProject, MusicRenderSettings, PostItem, Scene, SceneMedia } from "../shared/music";
 import type { SafetyReport } from "../shared/grow";
 import { projectFormats } from "../shared/music";
-import { AUDIO_EXT, IMAGE_EXT, ask as askAny, askAbout, dropFiles, emptyState, errMsg, icon, redraw, showError, toast } from "./ui";
+import { AUDIO_EXT, IMAGE_EXT, ask as askAny, askAbout, copyText, dropFiles, emptyState, errMsg, flash, icon, redraw, showError, toast } from "./ui";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -31,7 +31,7 @@ async function run<T>(label: string, fn: () => Promise<T>): Promise<T | undefine
 async function refreshList(select?: string) {
   const list = await api.music.list();
   const sel = $<HTMLSelectElement>("mProject");
-  sel.innerHTML = list.map(p => `<option value="${esc(p.id)}">${p.hasVideo ? "✅" : p.hasAudio ? "🎧" : "✍️"} ${esc(p.title)} · ${new Date(p.createdAt).toLocaleDateString()}</option>`).join("");
+  sel.innerHTML = list.map(p => `<option value="${esc(p.id)}">${p.hasVideo ? "✅" : p.hasAudio ? "🎧" : "✍️"} ${esc(p.title)} · ${new Date(p.createdAt).toLocaleDateString()}</option>`).join("") || `<option value="">(no projects yet)</option>`;
   const id = select ?? cur?.id ?? list[0]?.id;
   if (id) { sel.value = id; await load(id); } else { cur = null; show(); }
 }
@@ -163,15 +163,13 @@ async function saveSong() {
     visualConcept: inp("mVisual").value, character: { ...cur!.song!.character, dna: inp("mDna").value } } });
   await refreshList(cur!.id);
 }
-$("mSaveSong").onclick = () => run("Save", async () => { await saveSong(); flash("mSaveSong"); });
+$("mSaveSong").onclick = () => run("Save", async () => { await saveSong(); flash($("mSaveSong")); });
 $("mSuno").onclick = () => api.openUrl("https://suno.com/create");
-document.addEventListener("click", e => {
+$("tab-music").addEventListener("click", e => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-copy]");
-  if (!b) return;
-  void navigator.clipboard.writeText(inp(b.dataset.copy!).value);
-  const t = b.textContent; b.textContent = "✅ Copied"; setTimeout(() => (b.textContent = t), 1200);
+  if (b) void copyText(inp(b.dataset.copy!).value, b);
 });
-$("mCopyCap").onclick = () => navigator.clipboard.writeText(`${inp("mCaption").value}\n\n${inp("mTags").value}`);
+$("mCopyCap").onclick = () => copyText(`${inp("mCaption").value}\n\n${inp("mTags").value}`, $("mCopyCap"));
 
 // ------------------------------------------------------------ ② audio
 function showAudio() {
@@ -242,7 +240,7 @@ $("mAlignAi").onclick = () => cur && run("Auto-time", async () => {
 $("mAlignSpread").onclick = () => cur && run("Timing", () => api.music.syncLyrics(cur!.id, "spread", inp("mLyrics").value || undefined));
 $("mLrcIn").onclick = async () => { const f = await api.pickLrc(); if (f && cur) await run("Import", () => api.music.importLrc(cur!.id, f)); };
 $("mLrcOut").onclick = () => cur && run("Export", () => api.music.exportLrc(cur!.id));
-$("mSaveLyr").onclick = () => cur && run("Save", async () => { await api.music.setLyrics(cur!.id, lyr); flash("mSaveLyr"); });
+$("mSaveLyr").onclick = () => cur && run("Save", async () => { await api.music.setLyrics(cur!.id, lyr); flash($("mSaveLyr")); });
 
 $("mTap").onclick = () => {
   if (!cur?.audio || !lyr.length) return void toast("Load the song and time the lyrics once (Spread evenly) before tap-syncing.", "warn");
@@ -414,7 +412,7 @@ async function saveRender(): Promise<void> {
   cur = await api.music.patch(cur!.id, { render: r });
   if (cutsChanged && cur.scenes.length) cur = await api.music.plan(cur.id, false).catch(() => cur!);
 }
-$("rSave").onclick = () => cur && run("Save", async () => { await saveRender(); flash("rSave"); });
+$("rSave").onclick = () => cur && run("Save", async () => { await saveRender(); flash($("rSave")); });
 $("rDraft").onclick = () => cur && run("Preview", async () => { await saveRender(); await api.music.render(cur!.id, "draft"); });
 $("rFinal").onclick = () => cur && run("Render", async () => {
   await saveRender();
@@ -437,13 +435,8 @@ $("mOut").addEventListener("click", async e => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
   if (!b || !cur) return;
   if (b.dataset.show) void api.showItem(b.dataset.show);
-  if (b.dataset.review) await run("Review", async () => { await api.music.queuePost(cur!.id, b.dataset.review as "full" | "hook" | "alt"); flash(b, "✅ In Review"); });
+  if (b.dataset.review) await run("Review", async () => { await api.music.queuePost(cur!.id, b.dataset.review as "full" | "hook" | "alt"); flash(b, "In Review"); });
 });
-
-function flash(el: string | HTMLElement, text = "✅ Saved") {
-  const b = typeof el === "string" ? $(el) : el, t = b.textContent;
-  b.textContent = text; setTimeout(() => (b.textContent = t), 1500);
-}
 
 // ------------------------------------------------------------ 📮 review & post
 let times: { label: string; iso: string }[] = [];

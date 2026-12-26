@@ -23,8 +23,8 @@ async function run<T>(label: string, fn: () => Promise<T>): Promise<T | undefine
   catch (e) { showError(label, e); return undefined; }
 }
 async function withBtn<T>(b: HTMLButtonElement, label: string, fn: () => Promise<T>) {
-  const t = b.textContent; b.disabled = true; b.textContent = "⏳ " + (t ?? "").replace(/^\S+\s/, "");
-  try { return await run(label, fn); } finally { b.disabled = false; b.textContent = t; }
+  b.disabled = true; b.classList.add("busy");
+  try { return await run(label, fn); } finally { b.disabled = false; b.classList.remove("busy"); }
 }
 // copy buttons anywhere in the tab: data-copy = id of an input/textarea, or data-copytext = the text
 $("tab-grow").addEventListener("click", e => {
@@ -181,7 +181,8 @@ window.addEventListener("grow-kit", async e => {
 
 // 2. post pack
 function packHtml(p: PostPack & { file: string }) {
-  const field = (id: string, label: string, v: string, rows = 0) => `<label>${label}<span class="copyrow">${rows ? `<textarea id="${id}" rows="${rows}">${esc(v)}</textarea>` : `<input id="${id}" value="${esc(v)}" />`}<button class="copy" data-copy="${id}">📋</button></span></label>`;
+  // every field is as high as its text: the user sees all of it before it is copied
+  const field = (id: string, label: string, v: string, rows = 1) => `<label>${label}<span class="copyrow"><textarea id="${id}" rows="${rows}">${esc(v)}</textarea><button class="copy" data-copy="${id}">📋</button></span></label>`;
   return `<div class="pk">
     ${p.warnings.map(w => `<div class="warn">⚠ ${esc(w)}</div>`).join("")}
     <b>Title options (test A/B: change the title after 2-3 days if views are low)</b>

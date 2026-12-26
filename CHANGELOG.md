@@ -12,7 +12,7 @@ Read the [User guide](docs/USER_GUIDE.md) to get started.
 ### Fixed
 - **Mac: no more question for the keychain when the app opens.** Your keys are now in the app's own encrypted file. If you have keys from an older version, the app asks once whether it should move them; then macOS asks one last time.
 - **"This model is currently experiencing high demand":** when Google's Gemini is busy, the app waits a little and tries again by itself, for texts also with other Gemini models. Before, it stopped after the first try.
-- **All pages fit the window again**, also on a small Mac: the menu on the left is always complete, buttons and fields stand in one line, texts are not cut off, and all buttons have clear icons that look the same on every computer.
+- **All pages fit the window again**, also on a small Mac: the menu on the left is always complete, buttons and fields stand in one line, texts are not cut off, and all buttons have clear icons that look the same on every computer. Every choice in a list can be read, the voices in Dubbing are sorted into women and men, and the post kit shows all tags.
 
 ### Download
 - **Windows**: `CLStudioVDL-1.4.0-portable.exe`: one file, no install. Double-click to start. Or `CLStudioVDL-1.4.0-win-x64.zip`: unzip anywhere, then open `CLStudioVDL.exe` (starts faster than the one-file version). Windows 10 or 11, 64-bit. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app is not code-signed yet).

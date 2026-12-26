@@ -46,6 +46,9 @@ export async function launch({ tmp, shots, env = {}, args = [], cleanup = () => 
     }
     return bad;
   });
+  /** Buttons with nothing to see on them, and buttons or headings with an emoji where the app's own icon belongs. */
+  const noIcon = () => win.evaluate(() => [...document.querySelectorAll(".nav button, .panel.active :is(button, legend, h2, h3, h4, summary), .modal :is(button, h2, h3, h4)")].filter(x => x.checkVisibility()).flatMap(x =>
+    x.matches("button") && !x.textContent.trim() && !x.querySelector("svg, img, i, span") && !x.matches(".busy") ? [`EMPTY BUTTON: ${x.outerHTML.slice(0, 120)}`] : /^\s*\p{Extended_Pictographic}/u.test(x.textContent) ? [`EMOJI: "${x.textContent.trim().slice(0, 40)}"`] : []));
   /** What a person would call "not shown properly": text that is cut off, a label broken into two lines, a field too small for its text, things that lie over each other.
    *  tight 1.06 = texts in fields and lists are 6 percent wider: finds places that just fit here, but not on a Mac or on Windows. */
   const layout = (tight = 1) => win.evaluate(tight => {
@@ -98,7 +101,7 @@ export async function launch({ tmp, shots, env = {}, args = [], cleanup = () => 
       const w = Math.min(p.r, q.r) - Math.max(p.l, q.l), h = Math.min(p.b, q.b) - Math.max(p.t, q.t); if (w > 3 && h > 4) bad.add(`OVER EACH OTHER: ${say(a)} and ${say(b)}`);
     }
     return [...bad];
-  }, tight).catch(e => [`the check itself failed: ${e.message.split("\n")[0]}`]);
+  }, tight).then(async list => [...list, ...await noIcon()]).catch(e => [`the check itself failed: ${e.message.split("\n")[0]}`]);
   /** Problems that are real: the noise of the test browser is left out. */
   const real = () => errors.filter(e => !/Autofill|devtools|Electron Security Warning/i.test(e));
   /** Closes the app like a user does. A test must never hang here: an app that does not end is stopped, and that is an error. */
@@ -123,6 +126,11 @@ export async function launch({ tmp, shots, env = {}, args = [], cleanup = () => 
   };
   const shot = async (name, sel) => {
     if (process.env.UI_LAYOUT) for (const b of await layout()) fs.appendFileSync(process.env.UI_LAYOUT, `${SIZE.width}\t${name}\t${b}\n`);          // UI_LAYOUT=file: writes down what is not shown properly
+    for (const b of await noIcon()) errors.push(`${name}: ${b}`);
+    // a player shows its loading circle a little longer than it loads: no circle in the pictures of the guide
+    if (await win.evaluate(() => [...document.querySelectorAll(".panel.active video")].some(v => v.controls && v.currentSrc && v.checkVisibility()))) {
+      await win.waitForFunction(() => [...document.querySelectorAll(".panel.active video")].every(v => !v.controls || !v.currentSrc || !v.checkVisibility() || v.readyState > 1 || v.error), null, { timeout: 4000 }).catch(() => undefined); await win.waitForTimeout(1200);
+    }
     return (sel ? win.locator(sel) : win).screenshot({ path: path.join(shots, `${name}.png`), timeout: 30_000 * SLOW });
   };
   const tab = t => win.click(`button[data-tab="${t}"]`);

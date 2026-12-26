@@ -367,10 +367,12 @@ await step("06c Import button: a GIF with a strange name, and a clear message fo
   const mine = await win.$eval("#eProject", s => s.value);
   await win.evaluate(async main => {
     const wait = ms => new Promise(r => setTimeout(r, ms)), s = document.querySelector("#eProject");
-    document.querySelector("#eDel").click(); await wait(50); s.value = main; s.dispatchEvent(new Event("change", { bubbles: true })); await wait(400); document.querySelector("#askOk")?.click(); await wait(400);
+    const before = s.title; document.querySelector("#eDel").click(); document.querySelector("#askOk").dataset.auto = "1";          // no automatic OK here: the answer comes when the other edit is really open
+    s.value = main; s.dispatchEvent(new Event("change", { bubbles: true })); for (let i = 0; s.title === before; i++) { if (i > 600) throw new Error("the other edit did not open"); await wait(50); }
+    document.querySelector("#askOk").click(); await wait(400);
   }, main);
   const left = await win.evaluate(async () => (await window.api.editor.list()).map(p => p.id));
-  if (!left.includes(main) || !left.includes(mine)) throw new Error(`A question about one edit deleted another one: ${left}`);
+  if (!left.includes(main) || !left.includes(mine)) throw new Error(`The question was about ${mine}, then ${main} was opened, and one of them is deleted: ${left}`);
   await win.selectOption("#eProject", mine);
   await win.waitForFunction(() => document.querySelectorAll("#eTrackV .eclip").length === 1);
   await deleteEdit(mine, main);
@@ -464,6 +466,11 @@ await step("13 Grow: post kit (titles A/B, description, tags, chapters), thumbna
   await win.evaluate(() => document.querySelector("#kPackOut").scrollIntoView({ block: "start" }));
   await win.evaluate(() => document.querySelector("main").scrollBy(0, -140));
   await shot("13a-grow-post-kit");
+  // a copy button says that it copied, and then it looks as before, also after two quick clicks
+  const looks = () => win.$$eval("#kPackOut button.copy", bs => bs.map(b => b.innerHTML).join("\n")), first = await looks();
+  await win.evaluate(() => { for (const b of document.querySelectorAll("#kPackOut button.copy")) { b.click(); b.click(); } });
+  if ((await looks()) === first) throw new Error("The copy buttons do not show that they copied.");
+  await win.waitForFunction(was => [...document.querySelectorAll("#kPackOut button.copy")].map(b => b.innerHTML).join("\n") === was, first, { timeout: 6000 });
   await win.uncheck("#kThAi");
   await win.selectOption("#kThN", "2");
   await win.click("#kThumbs");

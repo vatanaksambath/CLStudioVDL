@@ -215,7 +215,7 @@ kbd { font-family: inherit; font-size: 11.5px; font-weight: 600; background: var
 .hdrop b { color: var(--text); font-size: 15px; }
 .hgrid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; margin-bottom: 18px; }
 .qa { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.qa button { flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px; height: auto; white-space: normal; text-align: left; border-radius: var(--r); }
+.qa button { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; padding: 14px; height: auto; white-space: normal; text-align: left; border-radius: var(--r); }
 .qa button .ic { width: 20px; height: 20px; color: var(--accent-text); margin-bottom: 4px; }
 .qa button span { color: var(--muted); font-weight: 400; font-size: 12px; } .qa button:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
 .check { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
@@ -420,7 +420,7 @@ main:has(#tab-dub.wide.active) { padding: 10px 12px; overflow: hidden; }
 .dper { border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); } .dper.open { border-color: color-mix(in srgb, var(--c) 60%, var(--line)); }
 .dper1 { display: flex; align-items: center; gap: 8px; padding: 5px 4px 5px 9px; cursor: pointer; } .dper1 > div { flex: 1; min-width: 0; } .dper1 b, .dper1 small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dper1 b { font-weight: 600; font-size: 13px; } .dper1 small { color: var(--muted); font-size: 11.5px; }
 .ddot { width: 11px; height: 11px; border-radius: 50%; background: var(--c); flex: none; }
-.dper2 { display: flex; flex-direction: column; gap: 7px; padding: 6px 9px 9px; border-top: 1px solid var(--line); } .dper2 label { font-size: 11px; gap: 3px; } .dper2 :is(select, input:not([type=color], [type=range])) { padding: 5px 7px; width: 100%; font-size: 12.5px; } .dper2 .dtwo select { padding: 5px 0 5px 5px; font-size: 12px; } .dper2 .dtwo { gap: 6px; } .dper2 input[type=color] { height: 31px; width: 40px; }
+.dper2 { display: flex; flex-direction: column; gap: 7px; padding: 6px 9px 9px; border-top: 1px solid var(--line); } .dper2 label { font-size: 11px; gap: 3px; } .dper2 :is(select, input:not([type=color], [type=range])) { padding: 5px 7px; width: 100%; font-size: 12.5px; } .dper .dper2 select { padding: 5px 0 5px 5px; font-size: 12px; } .dper2 .dtwo { gap: 6px; } .dper2 input[type=color] { height: 31px; width: 40px; }
 .dtwo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; } .dper2 .dtwo { grid-template-columns: 1fr; } .dper2 .dtwo:first-child { grid-template-columns: 1fr 40px; } .dper1 small { white-space: normal !important; } .dtwo > * { min-width: 0; }
 .dslide { gap: 0; } .dslide > span { display: flex; justify-content: space-between; } .dslide output { color: var(--text); font-variant-numeric: tabular-nums; } .dslide input { width: 100%; height: 18px; margin: 0; }
 .dplay { display: flex; flex-direction: column; container: dplay / inline-size; }
@@ -497,7 +497,7 @@ html[lang=km] :is(.dstep b, .dstep small, .dper1 b, .dper1 small, .etab span, .t
 .kitgrid video { width: 260px; max-height: 460px; background: #000; border-radius: 12px; }
 .copyrow { display: flex; gap: 6px; align-items: center; margin: 4px 0; } .copyrow input { flex: 1; }
 .copyrow button, button.copy { padding: 4px 10px; font-size: 12px; }
-.pk label { margin-top: 6px; }
+.pk label { margin-top: 6px; } .pk textarea { flex: 1; min-width: 0; field-sizing: content; min-height: 36px; max-height: 340px; } .pk .copyrow { align-items: flex-start; } .pk .copyrow > button { margin-top: 3px; }
 .loc { border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 8px; }
 .loc h4 { margin: 4px 0; font-size: 13px; display: flex; align-items: center; gap: 6px; }
 .thumbs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
@@ -544,7 +544,7 @@ dialog::backdrop { background: rgba(5, 7, 10, .55); backdrop-filter: blur(3px); 
 .subtabs button.active .num { background: var(--accent-ink); color: var(--accent); }
 .subtabs button .badge { margin-left: 2px; }
 .subtabs button.active .badge { background: var(--accent-ink); color: var(--accent); }
-button.busy { cursor: progress; } button.busy::before { content: ""; width: 13px; height: 13px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+button.busy { cursor: progress; } button.busy > .ic { display: none; } button.busy::before { content: ""; flex: none; box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
 .hdrop.busy { opacity: .6; pointer-events: none; }
 .linkb { background: none; border: 0; padding: 0; color: var(--run); font-size: inherit; font-weight: 550; } .linkb:hover { background: none; text-decoration: underline; }

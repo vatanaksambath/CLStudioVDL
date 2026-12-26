@@ -21,7 +21,7 @@ const marked = new Set<string>(), busy = new Map<string, DubProgress>(), jobs = 
 const h = (en: string, v?: Record<string, string | number>) => esc(t(en, v)), title = () => t("Dubbing"), sure = askAbout(() => cur?.id);
 const option = (value: string, text: string, now: string, more = "") => `<option value="${esc(value)}" ${value === now ? "selected" : ""} ${more}>${esc(text)}</option>`;
 /** A language: its name in the user's language, and in lists also its own name. */
-const word = (code: string) => t(dubLangName(code)), langName = (code: string) => { const own = dubLanguage(code)?.own; return !own || own === word(code) ? word(code) : `${own} (${word(code)})`; };
+const word = (code: string) => t(dubLangName(code)), langName = (code: string) => { const own = dubLanguage(code)?.own; return !own || own === word(code) ? word(code) : `${own} (${/\(([^)]+)\)$/.exec(word(code))?.[1] ?? word(code)})`; };          // "Português (Brazil)", not "Português (Portuguese (Brazil))"
 /** Names the app gives ("Woman 1") are shown in the user's language; names the user writes stay. */
 const called = (name: string) => { const m = /^(.+) (\d+)$/.exec(name); return m ? `${t(m[1])} ${m[2]}` : t(name); };
 const fail = (what: string, e: unknown) => failText(what, new Error(tSaid(errMsg(e))));
@@ -152,7 +152,13 @@ function drawPeople() {
 }
 function personCard(c: DubCharacter): string {
   const p = cur!, v = p.used[c.id], n = p.lines.filter(l => l.speaker === c.id).length, open = person === c.id, list = voices?.list;
-  const group = (e: VoiceEngine) => { const l = list?.[e] ?? [], off = (e === "azure" && !st.hasAzure) || (e === "gemini" && !st.hasGemini); return l.length ? `<optgroup label="${h(ENGINES.find(x => x.id === e)!.name)}${off ? ` (${h("needs a key")})` : ""}">${l.map(x => option(`${e}|${x.id}`, `${nice(x)}${x.hint ? `, ${t(x.hint)}` : ""}${x.gender === "unknown" ? "" : ` (${x.gender === "male" ? t("man") : t("woman")})`}`, c.voice ? `${c.voice.engine}|${c.voice.id}` : "", off ? "disabled" : "")).join("")}</optgroup>` : ""; };
+  const group = (e: VoiceEngine) => {          // women and men in their own groups: short texts that fit into the narrow list
+    const off = (e === "azure" && !st.hasAzure) || (e === "gemini" && !st.hasGemini);
+    return (["female", "male", "unknown"] as const).map(g => {
+      const l = (list?.[e] ?? []).filter(x => x.gender === g); if (!l.length) return "";
+      return `<optgroup label="${h(ENGINES.find(x => x.id === e)!.name)}${g === "unknown" ? "" : ` · ${h(g === "male" ? "Man" : "Woman")}`}${off ? ` (${h("needs a key")})` : ""}">${l.map(x => option(`${e}|${x.id}`, `${nice(x)}${x.hint ? `, ${t(x.hint)}` : ""}`, c.voice ? `${c.voice.engine}|${c.voice.id}` : "", off ? "disabled" : "")).join("")}</optgroup>`;
+    }).join("");
+  };
   return `<div class="dper ${open ? "open" : ""}" data-k="p-${c.id}" data-person="${c.id}" style="--c:${c.color}"><div class="dper1" data-d="person" data-id="${c.id}"><i class="ddot"></i><div><b>${esc(called(c.name))}</b><small>${v ? `${esc(nice(v))}${ready(v) ? "" : ` (${h("needs a key")})`}` : h("no voice")} · ${esc(many(n, "1 line", "{n} lines"))}</small></div><button class="icon ghost" data-d="try" data-id="${c.id}" title="${h("Hear this voice")}" ${v ? "" : "disabled"}>${icon("play")}</button></div>
     ${open ? `<div class="dper2"><div class="dtwo"><input data-k="cname" data-c="name" value="${esc(called(c.name))}" maxlength="40" title="${h("Name")}" /><input type="color" data-c="color" value="${c.color}" title="${h("Colour")}" /></div>
       <label><span>${h("Voice")}${v ? ` <span class="muted">· ${h(engineOf(v))}</span>` : ""}</span><select data-c="voice">${option("", t("Automatic"), c.voice ? "x" : "")}${group("azure")}${group("gemini")}${group("local")}</select></label>
