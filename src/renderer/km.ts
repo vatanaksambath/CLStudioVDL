@@ -9,7 +9,7 @@ export const KM: Record<string, string> = {
   "Keyboard shortcuts (?)": "គ្រាប់ចុចកាត់ (?)", "Setup guide": "ការណែនាំដំឡើង", "User guide (opens in your browser)": "សៀវភៅណែនាំ (បើកក្នុង Browser)", "Check for a new version": "ពិនិត្យមើលកំណែថ្មី", "Light mode": "ផ្ទៃភ្លឺ", "Dark mode": "ផ្ទៃងងឹត",
   // common
   "Cancel": "បោះបង់", "OK": "យល់ព្រម", "Start": "ចាប់ផ្តើម", "End": "ចប់", "Stop": "បញ្ឈប់", "Open": "បើក", "Open Settings": "បើកការកំណត់", "Delete": "លុប", "Remove": "ដកចេញ", "Replace": "ជំនួស", "Name": "ឈ្មោះ", "Undo": "ត្រឡប់វិញ", "Redo": "ធ្វើឡើងវិញ",
-  "Search": "ស្វែងរក", "More": "ច្រើនទៀត", "Saved": "បានរក្សាទុក", "Import": "នាំចូល", "ready": "រួចរាល់", "Automatic": "ស្វ័យប្រវត្តិ", "Automatic: {name}": "ស្វ័យប្រវត្តិ៖ {name}", "Find out": "រកមើលដោយស្វ័យប្រវត្តិ", "Get it": "ទាញយក", "Get them": "ទាញយក", "Show file": "បង្ហាញឯកសារ", "a video": "វីដេអូ",
+  "Search": "ស្វែងរក", "More": "ច្រើនទៀត", "Saved": "បានរក្សាទុក", "Import": "នាំចូល", "ready": "រួចរាល់", "Automatic": "ស្វ័យប្រវត្តិ", "Find out": "រកមើលដោយស្វ័យប្រវត្តិ", "Get it": "ទាញយក", "Get them": "ទាញយក", "Show file": "បង្ហាញឯកសារ", "a video": "វីដេអូ",
   // first page
   "Your video in another language: the app listens, translates, speaks with new voices and mixes the sound.": "វីដេអូរបស់អ្នកជាភាសាផ្សេង៖ កម្មវិធីស្តាប់ បកប្រែ និយាយដោយសំឡេងថ្មី ហើយលាយសំឡេងឲ្យ។",
   "Drop a video here": "ទម្លាក់វីដេអូនៅទីនេះ", "Or click to choose one. MP4, MOV, MKV or WebM.": "ឬចុចដើម្បីជ្រើសរើស។ MP4, MOV, MKV ឬ WebM។", "Drop a video first.": "សូមទម្លាក់វីដេអូជាមុនសិន។",

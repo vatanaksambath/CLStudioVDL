@@ -207,7 +207,7 @@ test("Test buttons: one small request, and the reason when a source cannot be us
   settings.studio.dtkBase = ""; await assert.rejects(s.testSource("dtk"), /Repurpose → Sources/);
   assert.match(await s.testSource("direct"), /needs no key/); await assert.rejects(s.testSource("nope"), /Unknown source/);
   const st = s.state();
-  assert.deepEqual([st.sources.find(x => x.id === "tikhub")!.missing, st.platforms.length, st.platforms.find(p => p.id === "youtube")!.can.files, st.api.running], [null, 9, null, false], "YouTube has no files: Attach file");
+  assert.deepEqual([st.sources.find(x => x.id === "tikhub")!.missing, st.platforms.length, st.platforms.find(p => p.id === "youtube")!.can.files, st.api.running], [null, 13, null, false], "YouTube has no files: Attach file");
 });
 
 test("local API: key, address and origin are checked; errors are JSON with a code", async () => {

@@ -16,6 +16,8 @@ export const SOURCE_PLATFORMS: { id: SourcePlatform; name: string; group: "free"
 ];
 export const platformName = (id: string) => SOURCE_PLATFORMS.find(p => p.id === id)?.name ?? id;
 export const isFree = (id: string) => SOURCE_PLATFORMS.find(p => p.id === id)?.group === "free";
+/** Searched together as "Public videos": the sites (or collections) where somebody checks the rights. */
+export const CHECKED_SITES: SourcePlatform[] = ["commons", "nasa", "archive"];
 export const isChinese = (id: SourcePlatform) => SOURCE_PLATFORMS.find(p => p.id === id)?.group === "china";
 
 // ------------------------------------------------------------ rights
@@ -33,7 +35,7 @@ export interface RightsRecord {
   expires_on: string | null;     // YYYY-MM-DD, when a license or permission ends
   confirmed_at: string;
 }
-export interface RightsInput { status: ConfirmedRights | "rejected" | "unverified"; proof?: string; attribution?: string; expires_on?: string | null; confirm?: boolean; from_license?: boolean }        // from_license: take the open license the site shows (`SourceVideo.license`)
+export interface RightsInput { status: ConfirmedRights | "rejected" | "unverified"; proof?: string; attribution?: string; expires_on?: string | null; confirm?: boolean; from_license?: boolean; page_checked?: boolean }        // from_license: take the open license the site shows (`SourceVideo.license`)
 export const RIGHTS_OK: RightsStatus[] = ["owned", "licensed", "approved", "public_domain"];
 
 /** true when a person confirmed the rights and the permission has not ended. */
@@ -43,7 +45,8 @@ export function rightsOk(v: { rights_status: RightsStatus; rights: RightsRecord 
 }
 
 /** An open license that allows changes and earning money, and the credit line that has to stand in the post. */
-export interface OpenLicense { name: string; url: string; status: "licensed" | "public_domain"; credit: string }
+/** `by`: "site" = a library checked it; "uploader" = only the person who uploaded it says so, and people also upload copies of other people's videos. */
+export interface OpenLicense { name: string; url: string; status: "licensed" | "public_domain"; credit: string; by: "site" | "uploader" }
 
 // ------------------------------------------------------------ source videos (one shape for every platform)
 export type Orientation = "portrait" | "landscape" | "square";

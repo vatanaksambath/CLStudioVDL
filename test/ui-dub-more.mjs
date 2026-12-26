@@ -109,7 +109,7 @@ const stillEnglish = [], english = async where => { const left = await win.evalu
   const out = [], skip = "textarea, #dSource, #dTarget, #dLang, #dName, [data-c=name], .rt b, .dout b, #dNote span, .dsub, .dpeek, .seg [data-lang], script, style, .toast, .foot, .brand", see = e => e.offsetParent !== null || getComputedStyle(e).position === "fixed";
   for (const box of document.querySelectorAll("#tab-dub.active, .menu, .modal, aside, nav")) {
     for (const w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); w.nextNode();) { const e = w.currentNode.parentElement; if (!e.closest(skip) && !/^“/.test(w.currentNode.nodeValue.trim()) && see(e.closest("option")?.parentElement ?? e)) out.push(w.currentNode.nodeValue); }
-    for (const e of box.querySelectorAll("[title], [placeholder]")) if (!e.closest(".dout b, .rt b") && see(e)) out.push(e.title, e.getAttribute("placeholder") ?? "");
+    for (const e of box.querySelectorAll("[title], [placeholder]")) if (!e.closest(".dout b, .rt b, .foot") && see(e)) out.push(e.title, e.getAttribute("placeholder") ?? "");
   }
   return out;
 }); const bad = [...new Set(left.map(x => x.replace(FINE, " ")).filter(x => /[A-Za-z]{3,}/.test(x)).map(x => x.trim()))]; stillEnglish.push(...bad.map(x => `${where}: ${x}`)); };

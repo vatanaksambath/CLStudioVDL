@@ -212,12 +212,13 @@ The buttons at the top show the steps: **1 Find videos → 2 Check rights → 3 
 - **Paste links**: links to videos or creators, one per line. You can paste the whole share text.
 - **Find public videos**: write one or two words (English works best, for example *bamboo*) and press **Find videos**. No login, no key.
 
-**Public videos: free to use.** The app searches four sites: **Wikimedia Commons, NASA, Internet Archive and PeerTube**. It shows only videos that you may **change** and **post on pages that earn money**, and it gets the real file. Press **Use this video**, read the short text, then **Yes, use it**. The video is ready for **Make clips**. You can tick several videos and use them together.
+**Public videos: free to use.** The app searches three sites where the rights are checked: **Wikimedia Commons, NASA and the old films and stock shots of Internet Archive**. It shows only videos that you may **change** and **post on pages that earn money**, and it gets the real file. Press **Use this video**, read the short text, then **Yes, use it**. The video is ready for **Make clips**. You can tick several videos and use them together.
 
 ![Use this video](screenshots/20a2-repurpose-use.png)
 
 - The line with the name of the creator goes into the text of your post by itself. Leave it there: for "CC BY" videos it is the rule.
-- Everybody can upload on Internet Archive and PeerTube. Press **Open the page** and check that it is the person's own video. A copied film, TV show or song is not free, also when the page says so.
+- More videos: choose **PeerTube** in **Where**, or paste a link from Internet Archive. There everybody can upload, so these cards say **Uploader says**. Press **Open the page** and check that this person made the video. A copied film, TV show or song is not free, also when the page says so.
+- "Too much to do right now": a site is busy or wants a pause. The videos of the other sites are there; press **Find videos** again after a minute.
 - Make the clip your own: your voice, your captions, your order. The apps show copied videos to fewer people and may not pay for them.
 
 **TikTok, Douyin, Bilibili, YouTube, Instagram, Facebook.** Everybody can watch these videos, but they belong to their creators. In **Where** you can choose these platforms to see what is popular. Cards with **Idea only, no file** cannot be loaded: press **Use the idea** to make your own story from it in Story Studio, or **I have the file** when it is your own video or the owner sent it to you. Some platforms need a key first: see [Sources](#sources-connect-platforms) below.
@@ -306,7 +307,8 @@ The files are in your [output folder](#1-download-and-start), in `Studio` (butto
 
 | Source | What you get | Cost |
 |---|---|---|
-| **Wikimedia Commons, NASA, Internet Archive, PeerTube** | Public videos you may change and use on pages that earn money, with the file | Free, no key, no login |
+| **Wikimedia Commons, NASA, Internet Archive** | Public videos you may change and use on pages that earn money, with the file | Free, no key, no login |
+| **PeerTube** | The same from thousands of small video sites. Only the uploader says that a video is free, so check its page | Free, no key, no login |
 | **YouTube** | Trending, search, hashtags, creators | Free key (Settings → Connections) |
 | **Your Facebook Page and Instagram** | Your own videos with their files, Instagram hashtags | Free, with your Facebook token |
 | **Bilibili** | Popular list, hot words, links | Free, no key |

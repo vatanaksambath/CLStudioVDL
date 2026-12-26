@@ -110,6 +110,7 @@ export class Library {
     let r = { ...input, status: input.status };
     if (r.from_license) {
       if (!v.license) throw new StudioError("bad_request", `The site shows no open license for "${v.title.slice(0, 60)}".`, { hint: "Choose how you may use it: own, licensed, creator said yes." });
+      if (v.license.by !== "site" && !r.page_checked) throw new StudioError("bad_request", `Only the uploader says that "${v.title.slice(0, 60)}" is free.`, { hint: "Open the page, check that this person made the video, and tick the box." });
       r = { ...r, status: v.license.status, proof: `${v.license.name} ${v.license.url} (shown on ${v.source_url}, ${now.toISOString().slice(0, 10)})`, attribution: r.attribution?.trim() || v.license.credit };
     }
     if (!RIGHTS_OK.includes(r.status)) throw new StudioError("bad_request", "Choose how you got the right to use this video.");

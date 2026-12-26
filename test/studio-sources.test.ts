@@ -203,15 +203,21 @@ test("open licenses: only the ones that allow changes and earning money", () => 
   for (const no of ["https://creativecommons.org/licenses/by-nc/4.0/", "https://creativecommons.org/licenses/by-nd/4.0/", "CC BY-NC-SA 4.0", "Attribution - Non Commercial", "Attribution - No Derivatives", "All Rights Reserved", "Fair use", "GFDL", "", null]) assert.equal(openLicense(no), null, String(no));
 });
 
-test("public videos without a login: four sites, only free ones, the credit line, and a file of the right size", async () => {
+test("public videos without a login: checked sites, only free ones, the credit line, and a file of the right size", async () => {
   const c = ctx(), { d, library: l } = studio(c), r = await d.trends({ platform: "free", mode: "keyword", keyword: "bamboo", limit: 10 });
-  assert.deepEqual(r.items.map(v => v.id), ["commons_102", "nasa_jsc2024m000101", "archive_bamboo-workshop-1958", "peertube_9c9de5e8-0a1e-484a-b099-e80766180a6d", "commons_101", "archive_bamboo_house_timelapse"], "one from each site in turn; copied films, non-commercial, fair use and all rights reserved are left out");
+  assert.deepEqual(r.items.map(v => v.id), ["commons_102", "nasa_jsc2024m000101", "archive_bamboo-workshop-1958", "commons_101", "archive_bamboo_house_timelapse"], "one from each site in turn; copied films, non-commercial and fair use are left out");
+  assert.ok(r.items.every(v => v.license!.by === "site"), "only sites where somebody checks the rights");
+  // PeerTube: everybody can upload, so it is asked only when the user chooses it, and the page has to be looked at
+  r.items.push(...(await d.trends({ platform: "peertube", mode: "keyword", keyword: "bamboo" })).items);
+  assert.deepEqual(r.items.slice(5).map(v => [v.id, v.license!.by]), [["peertube_9c9de5e8-0a1e-484a-b099-e80766180a6d", "uploader"]], "all rights reserved and adult videos are left out");
   assert.ok(r.items.every(v => v.license && v.rights_status === "unverified" && v.thumbnail_url), "nothing is confirmed by the app itself");
   const by = (id: string) => r.items.find(v => v.id.startsWith(id))!;
   assert.equal(by("commons_101").license!.credit, 'Video: "Bamboo bridge in the forest" by Dara & Kim, CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0), changed. https://commons.wikimedia.org/wiki/File:Bamboo_bridge_in_the_forest.webm');
   assert.deepEqual([by("archive_bamboo-w").duration, by("archive_bamboo-w").engagement.views, by("peertube").orientation, by("commons_102").title], [751, 48210, "portrait", "ស្ពានឫស្សី"]);
   const link = async (id: string) => { const v = by(id); return ADAPTERS.find(a => a.id === v.platform)!.media!(v, false, c); }, name = (u?: string) => decodeURIComponent(u!.split("/").pop()!);
   assert.deepEqual([name((await link("commons_101"))!.url), (await link("commons_101"))!.ext], ["wm-101-1080p.vp9.webm", ".webm"], "not the original with 512 MB, and no streaming list");
+  const asked = () => fake.calls.filter(x => x.path === "/wm/w/api.php").length, before = asked(); await d.trends({ platform: "commons", mode: "keyword", keyword: "bamboo" }); await link("commons_102");
+  assert.equal(asked(), before + 1, "the link comes with the search answer: Wikimedia is asked once"); await link("commons_102"); assert.equal(asked(), before + 2, "a second try asks for a fresh link");
   assert.deepEqual([(await link("archive_bamboo-w"))!.url, (await link("archive_bamboo-w"))!.ext], [`${fake.base}/ia/download/bamboo-workshop-1958/Master%20copy.mp4`, ".mp4"]);
   assert.equal(name((await link("nasa"))!.url), "nasa~large.mp4");
   assert.equal(name((await link("peertube"))!.url), "pt-1080.mp4");
@@ -220,6 +226,8 @@ test("public videos without a login: four sites, only free ones, the credit line
   fake.state.apart = false; fake.state.noDownload = true;
   await assert.rejects(link("peertube"), (e: StudioError) => e.code === "download_not_allowed");
   fake.state.noDownload = false;
+  // preview pictures: one that is refused ("too fast") is asked for once more
+  fake.state.coverBusy = 2; const shown = r.items.filter(v => /cover/.test(v.thumbnail_url ?? "")); assert.ok(shown.length >= 4); assert.equal(await d.thumbs(shown), shown.length); assert.equal(fake.state.coverBusy, 0);
   // links of the same sites; the same video is not added twice
   const again = await d.links(`${by("archive_bamboo_h").source_url} ${by("commons_101").source_url} https://images.nasa.gov/details/jsc2024m000101 ${by("peertube").source_url}`);
   assert.deepEqual([again.added, again.updated], [0, 4]);
@@ -231,11 +239,20 @@ test("public videos without a login: four sites, only free ones, the credit line
   l.upsert([V("77")]); assert.throws(() => l.setRights("douyin_77", { status: "licensed", from_license: true, confirm: true }), /no open license/);
   // popular ones come from checked collections; Khmer words are explained; one site that is down does not stop the others
   const pop = await d.trends({ platform: "free", mode: "trending" });
-  assert.deepEqual([...new Set(pop.items.map(v => v.platform))], ["nasa", "archive", "peertube"]);
+  assert.deepEqual([...new Set(pop.items.map(v => v.platform))], ["nasa", "archive"]);
+  // a video where only the uploader says "free": the page has to be checked first
+  const film = (await d.links("https://archive.org/details/bamboo-film-copy")).items[0]; assert.deepEqual([film.license!.name, film.license!.by], ["Public domain", "uploader"]);
+  assert.throws(() => l.setRights(film.id, { status: "public_domain", from_license: true, confirm: true }), /Only the uploader says/);
+  assert.equal(l.setRights(film.id, { status: "public_domain", from_license: true, confirm: true, page_checked: true }).rights_status, "public_domain");
+  // nothing has both words: any of them. A busy Wikimedia is asked again; when it stays busy, the others still come and a line says why
+  assert.deepEqual((await d.trends({ platform: "free", mode: "keyword", keyword: "bamboo zebra" })).items.length, 5);
+  fake.state.wmBusy = 2; assert.equal((await d.trends({ platform: "commons", mode: "keyword", keyword: "bamboo" })).items.length, 2);
+  fake.state.wmBusy = 3; const busy = await d.trends({ platform: "free", mode: "keyword", keyword: "bamboo" });
+  assert.equal(busy.items.length, 3); assert.ok(busy.notes.some(x => x.platform === "commons" && /too much to do right now\. Press the button again/.test(x.message)), JSON.stringify(busy.notes));
   assert.ok((await d.trends({ platform: "free", mode: "keyword", keyword: "ឫស្សី" })).notes.some(x => /English words/.test(x.message)));
   fake.state.down.add("/ia");
   const rest = await d.trends({ platform: "free", mode: "keyword", keyword: "bamboo" });
-  assert.ok(rest.items.length === 4 && rest.notes.some(x => x.platform === "archive")); fake.state.down.clear();
+  assert.ok(rest.items.length === 3 && rest.notes.some(x => x.platform === "archive")); fake.state.down.clear();
 });
 
 test("Meta: own Page and own Instagram videos have files; other pages are refused in plain words", async () => {

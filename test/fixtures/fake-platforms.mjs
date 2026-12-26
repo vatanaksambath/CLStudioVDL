@@ -28,6 +28,7 @@ export async function fakePlatforms(o = {}) {
 
       // ---------------------------------------------------------------- files
       // Internet Archive gives its files at /download/<id>/<file>
+      if (/cover/.test(p) && state.coverBusy > 0) { state.coverBusy--; return json(res, {}, 429, { "Retry-After": "2" }); }
       if (p.startsWith("/files/") || p.startsWith("/ia/download/") || p.startsWith("/ia/services/img/")) {
         const name = p.startsWith("/ia/services") ? "cover" : p.split("/").pop();
         if (/cover/.test(name)) { const b = (typeof state.cover === "function" ? state.cover() : state.cover) ?? Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"); res.writeHead(200, { "Content-Type": "image/png" }); return res.end(b); }
@@ -46,29 +47,31 @@ export async function fakePlatforms(o = {}) {
       }
 
       // ---------------------------------------------------------------- public videos with an open license: Internet Archive, Wikimedia Commons, NASA, PeerTube
+      const nothing = s => /zebra/.test(s ?? "") && !/ OR /.test(s);          // "bamboo zebra": nothing has both words
       const CC = "https://creativecommons.org", IA = [
         { identifier: "bamboo-workshop-1958", title: "Bamboo Workshop (1958)", creator: "Prelinger Archives", licenseurl: `${CC}/publicdomain/mark/1.0/`, downloads: 48210, publicdate: "2019-04-02T10:00:00Z", subject: ["bamboo", "craft"], runtime: "12:31", collection: ["prelinger"] },
-        { identifier: "bamboo_house_timelapse", title: "Bamboo house, one week in two minutes", creator: "Forest Makers", licenseurl: `${CC}/licenses/by/4.0/`, downloads: 9120, publicdate: "2024-05-12T08:00:00Z", subject: "bamboo; house", runtime: "0:02:04", collection: ["opensource_movies", "community"] },
+        { identifier: "bamboo_house_timelapse", title: "Bamboo house, one week in two minutes", creator: "Forest Makers", licenseurl: `${CC}/licenses/by/4.0/`, downloads: 9120, publicdate: "2024-05-12T08:00:00Z", subject: "bamboo; house", runtime: "0:02:04", collection: ["stock_footage", "moviesandfilms"] },
         { identifier: "bamboo-film-copy", title: "Bamboo, the whole film", creator: "someone", licenseurl: `${CC}/publicdomain/mark/1.0/`, downloads: 99999, publicdate: "2024-05-12T08:00:00Z", subject: "bamboo", collection: ["opensource_movies", "community"] },
         { identifier: "bamboo-nc", title: "Bamboo, not for money", creator: "X", licenseurl: `${CC}/licenses/by-nc/4.0/`, downloads: 5, publicdate: "2024-05-12T08:00:00Z", collection: ["opensource_movies"] },
       ];
-      if (p === "/ia/advancedsearch.php") return json(res, { responseHeader: { status: 0 }, response: { numFound: IA.length, start: 0, docs: /prelinger/.test(q.q) ? IA.slice(0, 1) : IA } });
+      if (p === "/ia/advancedsearch.php") return json(res, { responseHeader: { status: 0 }, response: { numFound: IA.length, start: 0, docs: nothing(q.q) ? [] : IA.filter(d => !/collection:/.test(q.q) || d.collection.some(x => q.q.includes(x))) } });
       if (p.startsWith("/ia/metadata/")) {
         const d = IA.find(x => x.identifier === p.split("/").pop());
         return json(res, d ? { created: NOW(), server: "ia800.example", dir: "/1/items", metadata: { ...d, mediatype: "movies" }, files: [{ name: `${d.identifier}_meta.xml`, format: "Metadata", size: "800" }, { name: "Master copy.mpeg", source: "original", format: "MPEG2", size: "900000000", width: "720", height: "480", length: "751.2" }, { name: "Master copy.mp4", source: "derivative", format: "h.264", size: "60000000", width: "640", height: "480", length: "751.2" }, { name: "Master copy.ogv", source: "derivative", format: "Ogg Video", size: "50000000", width: "400", height: "300" }] } : {});
       }
+      if (p === "/wm/w/api.php" && state.wmBusy > 0) { state.wmBusy--; return json(res, { error: { code: "cirrussearch-too-busy-error", info: "Search is currently too busy. Please try again later." }, servedby: "mw" }); }          // with "200 OK", like the real one
       if (p === "/wm/w/api.php") {
         const file = (pageid, title, lic, x = {}) => ({ pageid, ns: 6, title: `File:${title}.webm`, index: x.index ?? 1, videoinfo: [{ timestamp: "2023-11-03T09:12:00Z", user: "DaraK", size: 512000000, width: 3840, height: 2160, duration: 41.5, thumburl: `${base}/files/cover.jpg`, thumbwidth: 500, thumbheight: 281, url: `${base}/files/wm-${pageid}-original.webm`, descriptionurl: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(title.replace(/ /g, "_"))}.webm`, mime: "video/webm",
           extmetadata: { ObjectName: { value: title }, ImageDescription: { value: "<p>Building a bridge #bamboo</p>" }, Artist: { value: '<a href="//commons.wikimedia.org/wiki/User:DaraK">Dara &amp; Kim</a>' }, LicenseShortName: { value: lic }, ...(x.url ? { LicenseUrl: { value: x.url } } : {}) },
           derivatives: [{ src: `${base}/files/wm-${pageid}-original.webm`, type: "video/webm", width: 3840, height: 2160 }, ...["360p.vp9", "1080p.vp9", "720p.vp9"].map(k => ({ src: `${base}/files/wm-${pageid}-${k}.webm`, type: "video/webm; codecs=\"vp9, opus\"", transcodekey: `${k}.webm`, width: parseInt(k) * 16 / 9, height: parseInt(k) })), { src: `${base}/files/wm-${pageid}.m3u8`, type: "application/vnd.apple.mpegurl", transcodekey: "hls", width: 1920, height: 1080 }] }] });
         const all = [file(101, "Bamboo bridge in the forest", "CC BY-SA 4.0", { url: `${CC}/licenses/by-sa/4.0`, index: 2 }), file(102, "ស្ពានឫស្សី", "CC0", { index: 1 }), file(103, "Bamboo logo film", "Fair use", { index: 3 }), { pageid: 104, ns: 6, title: "File:Bamboo.pdf", index: 4, videoinfo: [{ mime: "application/pdf", width: 100, height: 100, url: "x" }] }];
-        const pages = q.generator === "search" ? all : q.pageids ? all.filter(x => String(x.pageid) === q.pageids) : all.filter(x => x.title === q.titles);
-        return json(res, { batchcomplete: true, query: { pages: pages.length ? pages : [{ ns: 6, title: q.titles, missing: true }] } });
+        const pages = q.generator === "search" ? (nothing(q.gsrsearch) ? [] : all) : q.pageids ? all.filter(x => String(x.pageid) === q.pageids) : all.filter(x => x.title === q.titles);
+        return json(res, { batchcomplete: true, ...(q.generator && !pages.length ? {} : { query: { pages: pages.length ? pages : [{ ns: 6, title: q.titles, missing: true }] } }) });
       }
       if (p === "/nasa/search") {
         const item = (nasa_id, title, description) => ({ href: `${base}/nasa/x.json`, data: [{ nasa_id, title, description, media_type: "video", center: "JSC", date_created: "2024-07-20T00:00:00Z", keywords: ["Moon", "Forest"] }], links: [{ href: `${base}/files/cover ${nasa_id}~thumb.jpg`, rel: "preview", render: "image" }] });
         const all = [item("jsc2024m000101", "Forests seen from space", "The green Earth."), item("other 7", "A song from orbit", "Music © 2020 Some Band")];
-        return json(res, { collection: { version: "1.0", items: q.nasa_id ? all.filter(x => x.data[0].nasa_id === q.nasa_id) : all, metadata: { total_hits: 2 } } });
+        return json(res, { collection: { version: "1.0", items: q.nasa_id ? all.filter(x => x.data[0].nasa_id === q.nasa_id) : nothing(q.q) ? [] : all, metadata: { total_hits: 2 } } });
       }
       if (p.startsWith("/nasa/asset/")) return json(res, { collection: { items: ["orig", "large", "medium", "mobile", "preview"].map(k => ({ href: `${base}/files/nasa~${k}.mp4` })).concat([{ href: `${base}/files/cover~thumb.jpg` }, { href: `${base}/files/nasa.srt` }]) } });
       const PT = "9c9de5e8-0a1e-484a-b099-e80766180a6d", tube = (o = {}) => ({ id: 5, uuid: PT, shortUUID: "kkGMgK9ZtnKfYAgnEtQxbv", name: "Building a bamboo raft", url: `${base}/w/kkGMgK9ZtnKfYAgnEtQxbv`, duration: 95, licence: { id: 1, label: "Attribution" }, language: { id: "en", label: "English" }, isLive: false, nsfw: false, aspectRatio: 0.5625, views: 1520, likes: 88, comments: 4, publishedAt: "2026-10-01T08:00:00Z", previewUrl: `${base}/files/cover.jpg`, thumbnailUrl: `${base}/files/cover.jpg`, tags: ["bamboo", "raft"], account: { name: "river", displayName: "River Crafts", url: `${base}/accounts/river` }, channel: { name: "river_channel", displayName: "River Crafts", url: `${base}/video-channels/river_channel` }, ...o });

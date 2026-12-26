@@ -3,7 +3,7 @@
 import type { Api, StudioState } from "../preload/preload";
 import type { Settings } from "../shared/types";
 import { MARKETS } from "../shared/markets";
-import {
+import { CHECKED_SITES,
   CLIP_LANGUAGES, LAYOUTS, PRESETS, RIGHTS_LABEL, RIGHTS_OK, SOURCE_PLATFORMS, TEMPLATES_INFO, isFree, TEMPLATE_SETTINGS, VOICES, cleanOptions, defaultCredit, isMyAccount, platformName, postText, rightsOk,
   type ClipPreset, type ConfirmedRights, type DiscoveryMode, type DiscoveryResult, type QueuePage, type RepurposeOptions, type RightsStatus, type SourceFilters, type SourcePlatform, type SourceVideo, type StudioClip,
   type StudioJob, type StudioJobItem, type StudioSettings, type Watch,
@@ -56,6 +56,7 @@ function badges() {
 
 export function showSub(name: string) {
   if (!tab.classList.contains("active")) openTab("repurpose");
+  if (name !== sub && marked.size) { marked.clear(); tab.querySelectorAll<HTMLInputElement>("[data-mark]:checked").forEach(x => { x.checked = false; x.closest(".vcard")?.classList.remove("on"); }); }          // ticks belong to one page
   sub = name;
   document.querySelectorAll<HTMLButtonElement>("#rSubs button").forEach(b => b.classList.toggle("active", b.dataset.sub === name));
   tab.querySelectorAll<HTMLElement>(":scope > .sub").forEach(x => x.classList.toggle("active", x.id === `rsub-${name}`));
@@ -72,7 +73,7 @@ export function showSub(name: string) {
 function stateChip(v: SourceVideo): string {
   if (rightsOk(v)) return `<span class="st ready" title="${esc(v.rights?.proof || "")}">${icon("shield")} ${esc(RIGHTS_LABEL[v.rights_status])}${v.rights?.expires_on ? ` until ${esc(v.rights.expires_on)}` : ""}</span>`;
   if (RIGHTS_OK.includes(v.rights_status)) return `<span class="st failed">Permission ended ${esc(v.rights?.expires_on ?? "")}</span>`;
-  if (canUse(v)) return `<span class="st ready">${icon("check")} Free to use: ${esc(v.license!.name)}</span>`;
+  if (canUse(v)) return v.license!.by === "site" ? `<span class="st ready">${icon("check")} Free to use: ${esc(v.license!.name)}</span>` : `<span class="st pending" title="Everybody can upload on ${esc(platformName(v.platform))}. Open the page and check that this person made the video.">${icon("info")} Uploader says: ${esc(v.license!.name)}</span>`;
   if (ideaOnly(v)) return `<span class="st">${icon("bulb")} Idea only, no file</span>`;
   return `<span class="st ${v.rights_status === "rejected" ? "" : "pending"}">${esc(RIGHTS_LABEL[v.rights_status])}</span>`;
 }
@@ -136,9 +137,10 @@ function drawConn() {
   $("rPlat").innerHTML = platformOptions(p, m);
   $("rKwL").hidden = m === "trending"; $("rKwT").textContent = mode.label; inp("rKw").placeholder = free && m === "keyword" ? "bamboo" : mode.ph;
   if (m === "niche" && !inp("rKw").value) inp("rKw").value = settings.grow.niche;
-  const list = st.platforms.filter(x => x.on && x.can[canKey(m)] && (p === "all" || x.id === p || (p === "free" && x.group === "free"))), paid = list.some(x => x.can[canKey(m)] === "TikHub");
+  const list = st.platforms.filter(x => x.on && x.can[canKey(m)] && (p === "all" || x.id === p || (p === "free" && CHECKED_SITES.includes(x.id)))), paid = list.some(x => x.can[canKey(m)] === "TikHub");
   const names = list.map(x => `<b>${esc(pname(x))}</b>`).join(", "), instead = 'For videos you can use, choose <button class="linkb" data-act="tofree">Public videos</button>: no login, no key.';
-  $("rConn").innerHTML = list.length && free ? `${icon("shield")} From ${names}. You may change these videos and earn money with them, and the app gets the real file. No login.`
+  $("rConn").innerHTML = p === "peertube" && list.length ? `${icon("info")} Asks ${names}: thousands of small video sites, no login. Everybody can upload there: check the page of each video before you use it. ${instead}`
+    : list.length && free ? `${icon("shield")} From ${names}. You may change these videos and earn money with them, and the app gets the real file. No login.`
     : list.length === 1 && !list[0].can.files ? `Asks ${names}. It shows what is popular, but gives the app no file: good for ideas. ${instead}`
     : list.length ? `Asks ${names}.${p === "all" && list.length < 4 ? ' More platforms: <button class="linkb" data-act="sub" data-id="sources">connect them in Sources</button>.' : ""}${paid ? " TikHub takes credit from your TikHub account for every request." : ""}`
     : free ? '<span class="warn">These sites cannot be searched this way.</span> Choose <b>Words</b> above.'
@@ -207,12 +209,14 @@ async function loadQueue() {
   drawBulk(); void countsAgain();
 }
 function drawBulk() {
-  for (const [bar, box] of [["rBulk", "rList"], ["rBulkF", "rFound"]]) drawBar($(bar), videoIds($(box)));
+  const find = $("rsub-find").classList.contains("active");          // only the bar of the page that is open
+  drawBar($("rBulkF"), find ? videoIds($("rFound")) : []); drawBar($("rBulk"), find ? [] : videoIds($("rList")));
 }
 function drawBar(el: HTMLElement, all: string[]) {
   const n = marked.size, ids = [...marked], ready = ids.filter(id => seen.has(id) && rightsOk(seen.get(id)!)).length, free = n > 0 && ids.every(id => seen.has(id) && canUse(seen.get(id)!));
   el.hidden = !all.length;
-  el.innerHTML = `<label class="chk"><input type="checkbox" data-all ${all.length && all.every(id => marked.has(id)) ? "checked" : ""}> ${n ? `<b>${n} selected</b>` : "Select all"}</label>${n ? `
+  if (!all.length) { el.innerHTML = ""; return; }
+  el.innerHTML = `<label class="chk"><input type="checkbox" data-all ${all.every(id => marked.has(id)) ? "checked" : ""}> ${n ? `<b>${n} selected</b>` : "Select all"}</label>${n ? `
     ${free ? `<button class="primary" data-act="muse">${icon("check")} Use ${n === 1 ? "this video" : `these ${n} videos`}</button>` : `<button data-act="mrights">${icon("shield")} Confirm rights</button>`}<button data-act="mskip">Skip</button>
     <button data-act="mmake" ${ready ? "" : "disabled"}>${icon("scissors")} Make clips</button><button data-act="mdown" ${ready ? "" : "disabled"}>${icon("download")} Download</button>
     <button data-act="mboth" ${ready ? "" : "disabled"} title="Download, then make clips with the settings you used last">${icon("zap")} Download + clips</button>
@@ -278,11 +282,12 @@ async function rightsDialog(ids: string[]): Promise<void> {
 function useDialog(ids: string[]) {
   const vs = ids.flatMap(id => { const v = seen.get(id); return v && canUse(v) ? [v] : []; }), v = vs[0];
   if (!v) return;
-  const many = vs.length > 1, names = [...new Set(vs.map(x => x.license!.name))], sites = vs.map(x => x.platform);
+  const many = vs.length > 1, names = [...new Set(vs.map(x => x.license!.name))], unsure = vs.filter(x => x.license!.by !== "site");
   const m = modal(`<div class="mhead"><h3>${icon("check")} Use ${many ? `these ${vs.length} videos` : "this video"}?</h3><button class="ghost icon" data-x title="Close">${icon("x")}</button></div>
     <div class="small muted rwhat">${many ? vs.slice(0, 5).map(x => esc(x.title.slice(0, 50))).join(" · ") : `${esc(v.title.slice(0, 120))}<br>${esc(v.author.name)} · ${esc(platformName(v.platform))} · <button class="linkb" data-open="${esc(v.source_url)}">Open the page</button>`}</div>
-    <div class="hint ok">${icon("shield")}<span><b>${esc(names.join(", "))}</b>: you may change ${many ? "them" : "it"} and post ${many ? "them" : "it"}, also on pages that earn money. ${many ? "" : `<button class="linkb" data-open="${esc(v.license!.url)}">Read the license</button>`}</span></div>
-    ${sites.some(p => p === "archive" || p === "peertube") ? `<div class="hint">${icon("info")}<span>Everybody can upload on ${sites.includes("archive") ? "Internet Archive" : "PeerTube"}. Open the page and check that it is the person's own video. A copied film, TV show or song is not free, also when the page says so.</span></div>` : ""}
+    <div class="hint ok">${icon("shield")}<span><b>${esc(names.join(", "))}</b>${unsure.length ? " (the uploader says so)" : ""}: you may change ${many ? "them" : "it"} and post ${many ? "them" : "it"}, also on pages that earn money. ${many ? "" : `<button class="linkb" data-open="${esc(v.license!.url)}">Read the license</button>`}</span></div>
+    ${unsure.length ? `<div class="hint warn">${icon("info")}<span>Everybody can upload on ${esc(platformName(unsure[0].platform))}, and only the uploader says that ${unsure.length > 1 ? "these videos are" : "this video is"} free. A copied film, TV show or song is not free, also when the page says so.</span></div>
+      <label class="chk"><input type="checkbox" id="ruSeen"> <span>I opened the page${unsure.length > 1 ? " of each video" : ""}: this person made the video.</span></label>` : ""}
     ${names.some(n => /-SA/.test(n)) ? `<div class="hint">${icon("info")}<span>"SA" means: other people may use your finished clip in the same way.</span></div>` : ""}
     ${many ? `<div class="small muted">The name of each creator goes into the text of the post.</div>` : `<label>This line goes into the text of the post<textarea id="ruCredit" rows="3">${esc(v.license!.credit)}</textarea></label>`}
     <div id="ruErr" class="err"></div>
@@ -293,9 +298,11 @@ function useDialog(ids: string[]) {
     if (b.hasAttribute("data-x")) return m.close();
     if (b.dataset.open) return void api.openUrl(b.dataset.open);
     if (b.id !== "ruOk") return;
+    const seen = m.el.querySelector<HTMLInputElement>("#ruSeen");
+    if (seen && !seen.checked) { m.el.querySelector("#ruErr")!.textContent = "Open the page and check whose video it is. Then tick the box."; seen.focus(); return; }
     b.disabled = true;
     try {
-      const r = await api.studio.rights(vs.map(x => x.id), { status: v.license!.status, from_license: true, confirm: true, attribution: many ? undefined : m.el.querySelector<HTMLTextAreaElement>("#ruCredit")!.value });
+      const r = await api.studio.rights(vs.map(x => x.id), { status: v.license!.status, from_license: true, confirm: true, page_checked: !!seen?.checked, attribution: many ? undefined : m.el.querySelector<HTMLTextAreaElement>("#ruCredit")!.value });
       for (const id of r.done) marked.delete(id);
       await one(r.done[0] ?? v.id); await after(r.done);
       if (r.errors.length) { m.el.querySelector("#ruErr")!.textContent = r.errors[0].message; return; }
@@ -567,8 +574,8 @@ function watchDialog(w?: Watch) {
 
 // ------------------------------------------------------------ sources
 const ABOUT: Record<string, string> = {
-  commons: "Free videos of nature, building, animals, cities and science, checked by its helpers. No key, no login.", nasa: "Videos of space and the Earth. No key, no login.",
-  archive: "Old films and stock shots without copyright, and videos with an open license. No key, no login.", peertube: "Thousands of small video sites; only videos with an open license. No key, no login.",
+  commons: "Videos of nature, building, animals, cities and science; helpers of Wikipedia check them. No key, no login.", nasa: "Videos of space and the Earth. No key, no login.",
+  archive: "Old films and stock shots that its librarians checked. No key, no login.", peertube: "Thousands of small video sites. Everybody can upload there, so check the page of each video. No key, no login.",
   youtube: "Trending, search, hashtags and creators. Free key (Google allows 10,000 points a day; one search takes about 100).",
   meta: "Your own Facebook Page and Instagram videos with their files, and Instagram hashtags. Uses your Facebook token.",
   tikhub: "One key for Douyin, Kuaishou, Xiaohongshu, Bilibili, TikTok and Instagram. A paid service of another company: every request takes credit from your TikHub account, also in Auto-fetch.",

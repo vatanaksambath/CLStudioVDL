@@ -139,7 +139,7 @@ Claude needs a Claude API key (Settings → Connections). For local development 
 
 ## 📱 Repurpose: many 9:16 clips from one video
 
-For **owned, licensed or approved** videos only (wide or portrait). Public videos with an open license are found without a login: Wikimedia Commons, NASA, Internet Archive, PeerTube (`adapters/open.ts`; only CC BY, CC BY-SA, CC0 and public domain). Four steps in the app: find → check rights → make clips → jobs & export. How to use it: [user guide](docs/USER_GUIDE.md#6-repurpose-many-short-clips-from-one-video). For scripts: [local API](docs/API.md).
+For **owned, licensed or approved** videos only (wide or portrait). Public videos with an open license are found without a login: Wikimedia Commons, NASA, the checked collections of Internet Archive, and on request PeerTube (`adapters/open.ts`; only CC BY, CC BY-SA, CC0 and public domain). Four steps in the app: find → check rights → make clips → jobs & export. How to use it: [user guide](docs/USER_GUIDE.md#6-repurpose-many-short-clips-from-one-video). For scripts: [local API](docs/API.md).
 
 ```
 sources (adapters) ─> one list, one format ─> a person confirms the rights ─> download ─> analyze ─> 1-10 clips ─> checklist ─> ZIP

@@ -1,6 +1,7 @@
-// Public videos that everybody may edit and post, also on pages that earn money: Internet Archive, Wikimedia Commons, NASA, PeerTube.
+// Public videos that everybody may edit and post, also on pages that earn money: Wikimedia Commons, NASA, Internet Archive (only its checked collections), PeerTube.
 // No key and no login, and the app gets the real file. Only open licenses are shown (CC BY, CC BY-SA, CC0, public domain):
 // "non-commercial" (NC) and "no changes" (ND) are left out. The license comes from the site; a person still says yes in the app.
+// Where everybody can upload, people also put "free" on films they copied. Such videos are marked (`by: "uploader"`) and are not part of the common search.
 import type { OpenLicense, SourceVideo } from "../../../shared/studio";
 import { StudioError } from "../http";
 import type { LinkRef } from "../urls";
@@ -12,7 +13,8 @@ const HEAD = { "User-Agent": "video-studio/1.0 (desktop video editor)" };
 const LICENSE_PAGE = "https://creativecommons.org";
 
 /** Reads a link to a license or its short name ("CC BY-SA 4.0"). null = money or changes are not allowed, or the license is unknown. */
-export function openLicense(text: unknown): Omit<OpenLicense, "credit"> | null {
+type Terms = Omit<OpenLicense, "credit" | "by">;
+export function openLicense(text: unknown): Terms | null {
   const s = String(text ?? "").toLowerCase().replace(/[-_]/g, " ");
   if (!s.trim() || /\bnc\b|non ?commercial|\bnd\b|no ?deriv|all rights reserved/.test(s)) return null;
   if (/publicdomain\/zero|\bcc ?0\b|cc zero|public domain dedication/.test(s)) return { name: "CC0", url: `${LICENSE_PAGE}/publicdomain/zero/1.0/`, status: "public_domain" };
@@ -23,19 +25,31 @@ export function openLicense(text: unknown): Omit<OpenLicense, "credit"> | null {
   return { name: `CC BY${sa ? "-SA" : ""} ${m[2] || ""}`.trim(), url: `${LICENSE_PAGE}/licenses/by${sa ? "-sa" : ""}/${v}/`, status: "licensed" };
 }
 /** The license together with the line that has to stand in the post. */
-export function withCredit(l: Omit<OpenLicense, "credit"> | null, title: string, author: string, page: string): OpenLicense | null {
+export function withCredit(l: Terms | null, title: string, author: string, page: string, by: OpenLicense["by"] = "site"): OpenLicense | null {
   if (!l) return null;
   const t = title.replace(/\s+/g, " ").trim(), short = t.length > 70 ? `${t.slice(0, 67)}…` : t;
-  return { ...l, credit: `Video: "${short}" by ${author || "unknown"}, ${l.name}${l.status === "licensed" ? ` (${l.url.replace(/^https:\/\/|\/$/g, "")}), changed` : ""}. ${page}` };
+  return { ...l, by, credit: `Video: "${short}"${author && l.name.startsWith(author) ? "" : ` by ${author || "unknown"}`}, ${l.name}${l.status === "licensed" ? ` (${l.url.replace(/^https:\/\/|\/$/g, "")}), changed` : ""}. ${page}` };
 }
 const hint = (l: OpenLicense | null) => (!l ? null : l.status === "public_domain" ? `${l.name}: free for everyone, also to earn money.` : `${l.name}: free to use, also to earn money. Name the creator.`);
 const plain = (v: unknown) => String(v ?? "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 const list = (v: unknown): J[] => (Array.isArray(v) ? (v.filter(x => x && typeof x === "object") as J[]) : []);
 const texts = (v: unknown): string[] => (Array.isArray(v) ? v : v ? String(v).split(/[;,]/) : []).map(x => String(x).trim()).filter(x => x && x.length < 40);
-const ask = (c: AdapterContext, url: string, service: string, signal?: AbortSignal) => c.http<J>(url, { service, signal, gapMs: 400, headers: HEAD });
+/** One question. A site that is busy is not waited for longer than a few seconds: the others have their answers ready. */
+async function ask(c: AdapterContext, url: string, service: string, signal?: AbortSignal): Promise<J> {
+  try { return await c.http<J>(url, { service, signal, gapMs: 400, headers: HEAD, maxPauseMs: 6000 }); } catch (e) {
+    if (e instanceof StudioError && (e.code === "rate_limited" || e.code === "server")) throw new StudioError(e.code, `${service} has too much to do right now.`, { ...e.o, hint: "Press the button again in a minute." });
+    throw e;
+  }
+}
 const query = (o: [string, string | number][]) => new URLSearchParams(o.map(([k, v]) => [k, String(v)])).toString();
 /** Words without the signs that mean something to a search engine. */
 const words = (s: string) => s.replace(/^#/, "").replace(/[^\p{L}\p{M}\p{N}\s]+/gu, " ").replace(/\s+/g, " ").trim().split(" ").filter(w => !/^(and|or|not|to)$/i.test(w)).join(" ");
+
+/** Several words find little on small sites. When there is nothing with all of them, ask again with any of them. */
+async function allOrAny<T>(w: string, find: (words: string[], any: boolean) => Promise<T[]>): Promise<T[]> {
+  const l = w.split(" ").filter(Boolean), r = await find(l, false);
+  return r.length || l.length < 2 ? r : find(l, true);
+}
 
 interface FileInfo { url: string; name: string; height: number; size: number; mp4: boolean }
 /** The best file first: sharp, but not bigger than 1080p needs, and an .mp4 before others of the same size. */
@@ -51,15 +65,12 @@ function mediaOf(files: FileInfo[]): MediaLink | null {
 
 // ------------------------------------------------------------ Internet Archive
 const iaPage = (id: string) => `https://archive.org/details/${id}`;
-/** Collections with checked rights: old films and stock shots without copyright. */
-const IA_CHECKED = ["prelinger", "stock_footage", "home_movies", "avgeeks", "fedflix", "academic_films"];
-const IA_OPEN_TO_ALL = /^(opensource_movies|opensource|community|opensource_media)$/;
+/** Collections that a librarian looks after: old films and stock shots. In the rest of the site even new cinema films are called "public domain". */
+const IA_CHECKED = ["prelinger", "stock_footage"];
 function iaVideo(d: J, c: AdapterContext): SourceVideo | null {
-  const id = String(d.identifier ?? ""), title = plain([d.title].flat()[0]) || id, author = plain([first(d, "creator") ?? first(d, "uploader")].flat()[0]) || "Internet Archive", from = texts(d.collection);
+  const id = String(d.identifier ?? ""), title = plain([d.title].flat()[0]) || id, author = plain([first(d, "creator")].flat().find(x => /\p{L}{2}/u.test(String(x)))) || "Internet Archive", from = texts(d.collection);
   if (!id) return null;
-  let open = openLicense(d.licenseurl);
-  if (open?.name === "Public domain" && from.some(x => IA_OPEN_TO_ALL.test(x)) && !from.some(x => IA_CHECKED.includes(x))) open = null;          // people write "public domain" on films they copied
-  const l = withCredit(open, title, author, iaPage(id));
+  const checked = from.some(x => IA_CHECKED.includes(x)), l = withCredit(openLicense(d.licenseurl), title, author, iaPage(id), checked ? "site" : "uploader");
   return makeSource({ platform: "archive", video_id: id, title, source_url: iaPage(id), author: { name: author }, hashtags: texts(d.subject).slice(0, 12), duration: seconds([d.runtime].flat()[0]), engagement: { views: count(d.downloads) }, published_at: when(d.publicdate),
     thumbnail_url: `${c.base("archive")}/services/img/${id}`, license: l, license_hint: hint(l) });
 }
@@ -69,10 +80,13 @@ export const archive: SourceAdapter = {
   modes: () => ["trending", "keyword", "hashtag"],
   async check(c) { return `Internet Archive answers: ${(await archive.discover!({ platform: "archive", mode: "trending", keyword: "", limit: 5, filters: {} }, c)).length} free videos.`; },
   async discover(q, c) {
-    const w = words(q.keyword), popular = q.mode === "trending" || !w, about = popular ? ` AND collection:(${IA_CHECKED.join(" OR ")})` : ` AND (title:(${w}) OR subject:(${w})${q.mode === "keyword" ? ` OR description:(${w})` : ""})`;
-    const s = `mediatype:movies AND licenseurl:*creativecommons.org* AND NOT licenseurl:*nc* AND NOT licenseurl:*nd*${about}`;
-    const j = await ask(c, `${c.base("archive")}/advancedsearch.php?${query([["q", s], ...["identifier", "title", "creator", "licenseurl", "downloads", "publicdate", "subject", "runtime", "collection"].map(f => ["fl[]", f] as [string, string]), ["sort[]", popular ? "week desc" : "downloads desc"], ["rows", Math.min(100, q.limit * 2)], ["page", 1], ["output", "json"]])}`, "Internet Archive", q.signal);
-    return list(first(j, "response.docs")).flatMap(d => iaVideo(d, c) ?? []).filter(v => v.license).slice(0, q.limit);
+    const popular = q.mode === "trending" || !words(q.keyword);
+    return allOrAny(popular ? "" : words(q.keyword), async (l, any) => {
+      const w = l.join(any ? " OR " : " AND "), about = popular ? "" : ` AND (title:(${w}) OR subject:(${w})${q.mode === "keyword" ? ` OR description:(${w})` : ""})`;
+      const s = `mediatype:movies AND collection:(${IA_CHECKED.join(" OR ")}) AND licenseurl:*creativecommons.org* AND NOT licenseurl:*nc* AND NOT licenseurl:*nd*${about}`;
+      const j = await ask(c, `${c.base("archive")}/advancedsearch.php?${query([["q", s], ...["identifier", "title", "creator", "licenseurl", "downloads", "publicdate", "subject", "runtime", "collection"].map(f => ["fl[]", f] as [string, string]), ["sort[]", popular ? "week desc" : "downloads desc"], ["rows", Math.min(100, q.limit * 2)], ["page", 1], ["output", "json"]])}`, "Internet Archive", q.signal);
+      return list(first(j, "response.docs")).flatMap(d => iaVideo(d, c) ?? []).filter(v => v.license?.by === "site").slice(0, q.limit);
+    });
   },
   async byLink(ref, c, signal) {
     const j = await ask(c, `${c.base("archive")}/metadata/${encodeURIComponent(ref.id)}`, "Internet Archive", signal), v = first(j, "metadata") ? iaVideo({ ...(j.metadata as J), identifier: ref.id }, c) : null;
@@ -89,12 +103,27 @@ export const archive: SourceAdapter = {
 
 // ------------------------------------------------------------ Wikimedia Commons
 const WM_INFO: [string, string][] = [["prop", "videoinfo"], ["viprop", "url|size|mime|extmetadata|derivatives|user|timestamp"], ["viurlwidth", "500"], ["viextmetadatafilter", "LicenseShortName|LicenseUrl|Artist|ObjectName|ImageDescription"]];
-const wmAsk = (c: AdapterContext, q: [string, string | number][], signal?: AbortSignal) => ask(c, `${c.base("commons")}/w/api.php?${query([["action", "query"], ["format", "json"], ["formatversion", 2], ...q, ...WM_INFO])}`, "Wikimedia Commons", signal);
+async function wmAsk(c: AdapterContext, q: [string, string | number][], signal?: AbortSignal, tries = 3): Promise<J> {
+  const j = await ask(c, `${c.base("commons")}/w/api.php?${query([["action", "query"], ["format", "json"], ["formatversion", 2], ...q, ...WM_INFO])}`, "Wikimedia Commons", signal);
+  const e = first(j, "error.code");          // a problem also comes with "200 OK"
+  if (e && tries > 1 && /busy|lag/.test(String(e))) { await c.wait(2500, signal); return wmAsk(c, q, signal, tries - 1); }
+  if (e) throw /busy|limit|lag|readonly/.test(String(e)) ? new StudioError("server", "Wikimedia Commons has too much to do right now.", { hint: "Press the button again in a minute." }) : new StudioError("bad_response", `Wikimedia Commons: ${String(first(j, "error.info") ?? e).slice(0, 200)}`);
+  return j;
+}
+/** Every answer already has the links to the files. They are kept for the download, because Wikimedia answers only a few questions a minute. */
+const wmLinks = new Map<string, MediaLink>();
+function wmFile(i: J | undefined): MediaLink | null {
+  // the first entry is the original; the others are smaller copies. Lists for streaming (.m3u8, .mpd) are no files.
+  const all = [...(i?.url ? [{ src: i.url, width: i.width, height: i.height, size: i.size } as J] : []), ...list(i?.derivatives).filter(d => d.transcodekey && !/mpegurl|dash/i.test(String(d.type)) && !/\.(m3u8|mpd)(\?|$)/i.test(String(d.src)))];
+  return mediaOf(all.flatMap(d => { const url = links(d.src)[0]; return url ? [{ url, name: url.replace(/\?.*$/, ""), height: Math.min(Number(d.height) || 0, Number(d.width) || Infinity), size: Number(d.size) || 0, mp4: /\.(mp4|mov)(\?|$)/i.test(url) }] : []; }));
+}
 function wmVideo(p: J): SourceVideo | null {
   const i = list(p.videoinfo)[0], file = String(p.title ?? "").replace(/^File:/, "");
   if (!i || !file || !p.pageid || !/^(video\/|application\/ogg)/.test(String(i.mime ?? "")) || !(Number(i.width) > 0)) return null;
   const meta = (k: string) => plain(first(i, `extmetadata.${k}.value`)), page = String(i.descriptionurl ?? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file.replace(/ /g, "_"))}`), author = (meta("Artist") || String(i.user ?? "")).slice(0, 80);
   const title = (meta("ObjectName") || file.replace(/\.\w+$/, "")).slice(0, 200), l = withCredit(openLicense(meta("LicenseUrl")) ?? openLicense(meta("LicenseShortName")), title, author, page);
+  const link = wmFile(i);
+  if (link) { wmLinks.delete(String(p.pageid)); wmLinks.set(String(p.pageid), link); if (wmLinks.size > 1000) wmLinks.delete(wmLinks.keys().next().value!); }
   return makeSource({ platform: "commons", video_id: String(p.pageid), title, source_url: page, author: { name: author }, hashtags: hashtagsIn(meta("ImageDescription")), duration: seconds(i.duration), width: Number(i.width), height: Number(i.height), published_at: when(i.timestamp),
     thumbnail_url: links(i.thumburl)[0] ?? null, license: l, license_hint: hint(l) });
 }
@@ -104,8 +133,11 @@ export const commons: SourceAdapter = {
   modes: () => ["keyword", "hashtag"],
   async check(c) { return `Wikimedia Commons answers: ${(await commons.discover!({ platform: "commons", mode: "keyword", keyword: "bamboo", limit: 5, filters: {} }, c)).length} free videos about bamboo.`; },
   async discover(q, c) {
-    const j = await wmAsk(c, [["generator", "search"], ["gsrsearch", `filetype:video ${words(q.keyword)}`], ["gsrnamespace", 6], ["gsrlimit", Math.min(50, q.limit * 2)]], q.signal);
-    return list(first(j, "query.pages")).sort((a, b) => Number(a.index) - Number(b.index)).flatMap(p => wmVideo(p) ?? []).filter(v => v.license).slice(0, q.limit);
+    return allOrAny(words(q.keyword), async (l, any) => {
+      const j = await wmAsk(c, [["generator", "search"], ["gsrsearch", `filetype:video ${l.join(any ? " OR " : " ")}`], ["gsrnamespace", 6], ["gsrlimit", Math.min(50, q.limit * 2)]], q.signal);
+      const blurry = (v: SourceVideo) => Number(Math.min(v.dimensions?.width ?? 0, v.dimensions?.height ?? 0) < 720);          // sharp ones first, otherwise in the order of the site
+      return list(first(j, "query.pages")).sort((a, b) => Number(a.index) - Number(b.index)).flatMap(p => wmVideo(p) ?? []).filter(v => v.license).sort((a, b) => blurry(a) - blurry(b)).slice(0, q.limit);
+    });
   },
   async byLink(ref, c, signal) {
     const v = list(first(await wmAsk(c, [["titles", `File:${ref.id}`]], signal), "query.pages")).flatMap(p => wmVideo(p) ?? [])[0];
@@ -113,15 +145,14 @@ export const commons: SourceAdapter = {
     return v;
   },
   async media(v, _own, c, signal) {
-    const i = list(list(first(await wmAsk(c, [["pageids", v.video_id]], signal), "query.pages"))[0]?.videoinfo)[0];
-    // the first entry is the original; the others are smaller copies. Copies for streaming (.m3u8) are no files.
-    const all = [...(i?.url ? [{ src: i.url, width: i.width, height: i.height, size: i.size } as J] : []), ...list(i?.derivatives).filter(d => d.transcodekey && !/mpegurl|dash/i.test(String(d.type)))];
-    return mediaOf(all.flatMap(d => { const url = links(d.src)[0]; return url ? [{ url, name: url.replace(/\?.*$/, ""), height: Math.min(Number(d.height) || 0, Number(d.width) || Infinity), size: Number(d.size) || 0, mp4: /\.(mp4|mov)(\?|$)/i.test(url) }] : []; }));
+    const known = wmLinks.get(v.video_id);
+    if (known && wmLinks.delete(v.video_id)) return known;          // used once: a second try asks for fresh links
+    return wmFile(list(list(first(await wmAsk(c, [["pageids", v.video_id]], signal), "query.pages"))[0]?.videoinfo)[0]);
   },
 };
 
 // ------------------------------------------------------------ NASA
-const NASA: Omit<OpenLicense, "credit"> = { name: "NASA, public domain", url: "https://www.nasa.gov/nasa-brand-center/images-and-media/", status: "public_domain" };
+const NASA: Terms = { name: "NASA, public domain", url: "https://www.nasa.gov/nasa-brand-center/images-and-media/", status: "public_domain" };
 function nasaVideo(x: J): SourceVideo | null {
   const d = list(x.data)[0], id = String(d?.nasa_id ?? ""), about = `${d?.description ?? ""} ${d?.secondary_creator ?? ""} ${d?.photographer ?? ""}`;
   if (!d || !id || String(d.media_type) !== "video") return null;
@@ -135,9 +166,12 @@ export const nasa: SourceAdapter = {
   modes: () => ["trending", "keyword", "hashtag"],
   async check(c) { return `NASA answers: ${(await nasa.discover!({ platform: "nasa", mode: "keyword", keyword: "moon", limit: 5, filters: {} }, c)).length} free videos about the moon.`; },
   async discover(q, c) {
-    const w = words(q.keyword), year = new Date(c.now()).getUTCFullYear();
-    const j = await ask(c, `${c.base("nasa")}/search?${query([["media_type", "video"], ["page_size", Math.min(100, q.limit * 2)], ...(q.mode === "trending" || !w ? [["year_start", year - 1] as [string, number]] : [["q", w] as [string, string]])])}`, "NASA", q.signal);
-    return list(first(j, "collection.items")).flatMap(x => nasaVideo(x) ?? []).filter(v => v.license).slice(0, q.limit);
+    const popular = q.mode === "trending" || !words(q.keyword), year = new Date(c.now()).getUTCFullYear();
+    return allOrAny(popular ? "" : words(q.keyword), async (l, any) => {          // NASA knows no "or": the longest word says the most
+      const w = any ? [...l].sort((a, b) => b.length - a.length)[0] : l.join(" ");
+      const j = await ask(c, `${c.base("nasa")}/search?${query([["media_type", "video"], ["page_size", Math.min(100, q.limit * 2)], ...(popular ? [["year_start", year - 1] as [string, number]] : [["q", w] as [string, string]])])}`, "NASA", q.signal);
+      return list(first(j, "collection.items")).flatMap(x => nasaVideo(x) ?? []).filter(v => v.license).slice(0, q.limit);
+    });
   },
   async byLink(ref, c, signal) {
     const v = list(first(await ask(c, `${c.base("nasa")}/search?${query([["nasa_id", ref.id]])}`, "NASA", signal), "collection.items")).flatMap(x => nasaVideo(x) ?? [])[0];
@@ -157,7 +191,7 @@ const PT_LICENSE: Record<number, string> = { 1: "CC BY 4.0", 2: "CC BY-SA 4.0", 
 function ptVideo(d: J): SourceVideo | null {
   const url = links(d.url)[0], id = String(d.uuid ?? "");
   if (!url || !id || d.isLive === true) return null;
-  const title = plain(d.name) || id, author = plain(first(d, "channel.displayName", "account.displayName", "account.name")), kind = PT_LICENSE[Number(first(d, "licence.id"))], l = withCredit(kind ? openLicense(kind) : null, title, author, url), r = Number(d.aspectRatio);
+  const title = plain(d.name) || id, author = plain(first(d, "channel.displayName", "account.displayName", "account.name")), kind = PT_LICENSE[Number(first(d, "licence.id"))], l = withCredit(kind ? openLicense(kind) : null, title, author, url, "uploader"), r = Number(d.aspectRatio);
   return makeSource({ platform: "peertube", video_id: id, title, source_url: url, author: { name: author, id: String(first(d, "channel.name") ?? "") || null, url: links(first(d, "channel.url", "account.url"))[0] ?? null }, hashtags: texts(d.tags), duration: seconds(d.duration),
     orientation: r ? (r > 1.05 ? "landscape" : r < 0.95 ? "portrait" : "square") : null, engagement: { views: count(d.views), likes: count(d.likes), comments: count(d.comments) }, published_at: when(d.publishedAt),
     thumbnail_url: links(first(d, "previewUrl", "thumbnailUrl", "thumbnails.0.fileUrl"))[0] ?? null, license: l, license_hint: hint(l) });

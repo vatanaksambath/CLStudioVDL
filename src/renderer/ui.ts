@@ -23,7 +23,7 @@ export const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t 
 export async function copyText(text: string, b?: HTMLElement) {
   try { await navigator.clipboard.writeText(text); }
   catch { const t = document.createElement("textarea"); t.value = text; document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); }
-  if (b) { const o = b.innerHTML; b.textContent = "✅"; setTimeout(() => (b.innerHTML = o), 1000); }
+  if (b) { const o = b.innerHTML; b.innerHTML = icon("check"); setTimeout(() => (b.innerHTML = o), 1000); }
 }
 
 /** The microphone, or null when there is none or the user did not allow it. (A Mac asks the user the first time; only the main process can start that question.) */

@@ -111,7 +111,8 @@ input[type=range] { padding: 0; accent-color: var(--accent); border: 0; backgrou
 .chk { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 13px; }
 label.inline { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; }
 fieldset { border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); margin: 0; min-width: 0; }
-legend { color: var(--text); font-weight: 650; font-size: 13.5px; padding: 0 6px; display: flex; align-items: center; gap: 6px; }
+/* float: the title stands inside the card, not on its border line */
+legend { float: left; width: 100%; color: var(--text); font-weight: 650; font-size: 13.5px; padding: 0; display: flex; align-items: center; gap: 6px; }
 legend .ic { color: var(--accent-text); }
 summary { cursor: pointer; color: var(--muted); }
 
@@ -352,7 +353,7 @@ main:has(#tab-edit.active) { padding: 10px 12px; overflow: hidden; }
 .etransport { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; border-top: 1px solid var(--line); }
 .etransport button { padding: 4px 10px; } @media (max-width: 1080px) { .etransport button { padding: 4px 6px; } .etransport > .grow { display: none; } .etransport > .sep { flex: 0 0 100%; height: 0; margin: 0; } #eTime { font-size: 11px; } .etransport label { flex: 1; font-size: 0; gap: 0; } .etransport input[type=range] { width: 100%; min-width: 0; } }      /* two lines: play, then cut */
 .etransport label { flex-direction: row; align-items: center; gap: 6px; } .etransport input[type=range] { width: 110px; }
-@media (max-width: 1320px) { .etransport button:has(svg) { font-size: 0; gap: 0; } #eProject { max-width: 156px; } #eRes { max-width: 122px; } .ebar { gap: 5px; } .ebar .sep { margin: 0 1px; } }      /* one line: the icons stay, their names are in the tips */
+@media (max-width: 1320px) { .etransport button:has(svg) { font-size: 0; gap: 0; } #eProject { max-width: 150px; } #eQuality { max-width: 102px; } #eRes { max-width: 122px; } .ebar { gap: 5px; } .ebar button, .ebar select { padding: 6px 8px; } .ebar .sep { margin: 0 1px; } }      /* one line: the icons stay, their names are in the tips */
 @media (max-width: 1100px) { .grid3 { grid-template-columns: 1fr 1fr; } }
 .eside { display: flex; flex-direction: column; overflow: hidden; }
 .etabs { display: flex; border-bottom: 1px solid var(--line); }

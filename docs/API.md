@@ -36,7 +36,7 @@ curl -H "Authorization: Bearer cls_your_key" http://127.0.0.1:8765/api
 
 | Parameter | Example | Meaning |
 |---|---|---|
-| `platform` | `free` | `free` = public videos with an open license, no key needed (`commons` Wikimedia Commons, `nasa`, `archive` Internet Archive, `peertube`); or one of these four, `douyin`, `kuaishou`, `xiaohongshu`, `bilibili`, `tiktok`, `instagram`, `facebook`, `youtube`, `other` (your licensed libraries) or `all` (standard) |
+| `platform` | `free` | `free` = public videos with an open license, no key needed (`commons` Wikimedia Commons, `nasa`, `archive` Internet Archive); or one of these three, `peertube` (open licenses too, but only the uploader says so: `license.by` is `uploader`), `douyin`, `kuaishou`, `xiaohongshu`, `bilibili`, `tiktok`, `instagram`, `facebook`, `youtube`, `other` (your licensed libraries) or `all` (standard) |
 | `mode` | `hashtag` | `trending`, `keyword`, `hashtag`, `creator`, `niche`. Standard: `keyword` when there is a keyword, else `trending` |
 | `keyword` | `bamboo house` | words, #hashtag, creator name or link, or your niche |
 | `limit` | `20` | videos per platform, at most 50 (standard 20) |

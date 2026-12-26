@@ -3,9 +3,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { SOURCE_PLATFORMS, isChinese, isFree, platformName, type DiscoveryResult, type HotTopic, type SourceFilters, type SourcePlatform, type SourceVideo, type TrendQuery, type Watch } from "../../shared/studio";
+import { CHECKED_SITES, SOURCE_PLATFORMS, isChinese, isFree, platformName, type DiscoveryResult, type HotTopic, type SourceFilters, type SourcePlatform, type SourceVideo, type TrendQuery, type Watch } from "../../shared/studio";
 import type { AiJson } from "../grow/ai";
-import { StudioError, errorInfo } from "./http";
+import { StudioError, errorInfo, retryAfterSeconds } from "./http";
 import { ADAPTERS, candidates, firstThatWorks, type AdapterContext, type Note, type SourceAdapter } from "./adapters/index";
 import { makeSource } from "./adapters/normalize";
 import { passes, readJson, writeJson, type Library } from "./library";
@@ -54,7 +54,7 @@ export class Discovery {
   async trends(q: TrendQuery, signal?: AbortSignal, foundBy?: string): Promise<DiscoveryResult> {
     const mode = q.mode ?? (q.keyword ? "keyword" : "trending"), kw = (q.keyword ?? "").trim();
     if (mode !== "trending" && !kw) throw new StudioError("bad_request", "Write what to look for.");
-    const platforms = q.platform === "all" ? this.readyPlatforms(mode) : q.platform === "free" ? this.readyPlatforms(mode).filter(isFree) : [q.platform], per = new Map<SourcePlatform, SourceVideo[]>();
+    const platforms = q.platform === "all" ? this.readyPlatforms(mode) : q.platform === "free" ? this.readyPlatforms(mode).filter(p => CHECKED_SITES.includes(p)) : [q.platform], per = new Map<SourcePlatform, SourceVideo[]>();
     if (!platforms.length) throw new StudioError("not_ready", "No source is connected for this kind of search yet.", { hint: "Open Repurpose → Sources and connect at least one. YouTube is free." });
     const limit = Math.min(50, Math.max(1, Math.round(q.limit ?? 20))), notes: Note[] = [], found: SourceVideo[] = [], errors: StudioError[] = [];
     const filters: SourceFilters = { min_views: q.min_views, min_likes: q.min_likes, min_duration: q.min_duration, max_duration: q.max_duration, region: q.region?.toUpperCase(), since_days: q.since_days, orientation: q.orientation, cc_only: q.cc_only };
@@ -144,7 +144,7 @@ export class Discovery {
 
   /** Small local copies of the preview pictures: the app's window loads nothing from the internet. */
   async thumbs(items: SourceVideo[], signal?: AbortSignal): Promise<number> {
-    const dir = path.join(this.d.dir, "thumbs"), todo = items.filter(v => v.thumbnail_url && !(v.thumbnail_file && fs.existsSync(v.thumbnail_file)));
+    const dir = path.join(this.d.dir, "thumbs"), todo = items.filter(v => v.thumbnail_url && !(v.thumbnail_file && fs.existsSync(v.thumbnail_file))), again = new Set<string>();
     let done = 0, i = 0, got = new Map<string, string>();
     const keep = () => { const g = got; got = new Map(); done += this.d.library.setThumbnails(g); };
     await Promise.all(Array.from({ length: 4 }, async () => {
@@ -153,6 +153,7 @@ export class Discovery {
         try {
           const r = await this.d.ctx.fetchImpl(v.thumbnail_url!, { signal: AbortSignal.timeout(15_000), headers: { Referer: new URL(v.source_url || v.thumbnail_url!).origin + "/", ...(isFree(v.platform) ? { "User-Agent": "video-studio/1.0 (desktop video editor)" } : {}) } });
           const type = r.headers.get("content-type") ?? "", ext = /png/.test(type) ? "png" : /webp/.test(type) ? "webp" : /gif/.test(type) ? "gif" : "jpg";
+          if (r.status === 429 && !again.has(v.id)) { again.add(v.id); todo.push(v); await this.d.ctx.wait(Math.min(15, retryAfterSeconds(r.headers.get("retry-after")) ?? 5) * 1000, signal); continue; }          // too fast: once more, later
           if (!r.ok || !/^image\//.test(type)) continue;
           const buf = Buffer.from(await r.arrayBuffer());
           if (!buf.length || buf.length > 6_000_000) continue;

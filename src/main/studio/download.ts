@@ -83,7 +83,7 @@ export async function downloadVideo(link: MediaLink, out: string, o: DownloadOpt
       return { ...m, path: out, name: path.basename(out) };
     } catch (e) {
       fs.rmSync(part, { force: true });
-      if (e instanceof StudioError && ["cancelled", "disk_full", "too_large"].includes(e.code)) throw e;
+      if (e instanceof StudioError && ["cancelled", "disk_full", "too_large", "rate_limited"].includes(e.code)) throw e;          // rate_limited: the other links are on the same computer
       last = e instanceof StudioError ? e : new StudioError("network", (e as Error).message);
     }
   }
