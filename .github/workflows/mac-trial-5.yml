@@ -1,0 +1,50 @@
+name: trial
+# Are all pages and windows shown properly on a real Mac? Pictures of the pages come back to this branch, what is not right goes into the notes of the run.
+on:
+  push:
+    branches: [mac-trial-5]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  pages:
+    runs-on: macos-26-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm install --no-save playwright@1 && npm run build
+      - name: All pages
+        env: { LOOK_SIZES: "1220x792 980x612", LOOK_LOOKS: "en-pro-dark km-pro-light en-simple-light", LOOK_SHOTS: "^1220 (en|km)-pro|^980 en-pro" }
+        run: node test/ui-look.mjs look || true
+      - name: The disk image of the stopped run
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          l=look/dmg.txt; gh run download 51929696838 --repo "$GITHUB_REPOSITORY" -n files-mac -D files 2>&1 | tail -3 >> $l; ls -la files >> $l
+          for n in 1 2 3 4; do d="$RUNNER_TEMP/disk $n"; date >> $l; hdiutil attach files/*.dmg -nobrowse -readonly -mountpoint "$d" >> $l 2>&1; echo "attach $n: $?" >> $l; ls "$d" >> $l 2>&1; hdiutil detach "$d" -force >> $l 2>&1; sleep 5; done
+          hdiutil verify files/*.dmg 2>&1 | tail -3 >> $l
+        continue-on-error: true
+      - name: Keep the pictures
+        run: |
+          cd look && for f in *.png; do sips -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" > /dev/null; done; rm -f *.png; cd ..
+          git add -f look && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Pictures of the pages on a Mac" -- look && git push -q origin HEAD:mac-trial-5
+  windows-of-the-app:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { part: [ui-all, ui-studio, ui-studio-clips, ui-dub, ui-dub-more] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm install --no-save playwright@1 && node scripts/mac-parts.mjs && npm run build
+      - run: node scripts/ui-tests.mjs ${{ matrix.part }} > log.txt 2>&1 || true
+        env: { UI_SIZE: 1220x792, UI_LAYOUT: found.txt, UI_SHOTS: shots, UI_SLOW: "4", UI_MINUTES: "50", UI_KEEP_GOING: "1" }
+      - run: |
+          node -e '
+            const fs = require("fs"), read = f => fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "", esc = s => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+            const found = [...new Set(read("found.txt").split("\n").filter(Boolean))], log = read("log.txt").split("\n"), bad = log.flatMap((l, i) => /FAILED|passed/.test(l) ? log.slice(i, i + 4) : []);
+            console.log("::notice title=Shown on ${{ matrix.part }}::" + esc(found.length + " places\n" + found.join("\n").slice(0, 30000)));
+            console.log("::notice title=Log ${{ matrix.part }}::" + esc(bad.join("\n").slice(0, 12000)));'
