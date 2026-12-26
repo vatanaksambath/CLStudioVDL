@@ -9,14 +9,14 @@ import { makeHttp, RateLimiter, StudioError, backoffMs, errorInfo } from "../src
 import { expandShort, findLinks, parseLink } from "../src/main/studio/urls.ts";
 import { count, makeSource, seconds, when } from "../src/main/studio/adapters/normalize.ts";
 import { ADAPTERS, candidates, givesFiles, type AdapterContext } from "../src/main/studio/adapters/index.ts";
-import { openLicense } from "../src/main/studio/adapters/open.ts";
+import { bestFiles, openLicense } from "../src/main/studio/adapters/open.ts";
 import { tikhub } from "../src/main/studio/adapters/tikhub.ts";
 import { dtk, dtkVersion } from "../src/main/studio/adapters/dtk.ts";
 import { meta } from "../src/main/studio/adapters/meta.ts";
 import { Discovery } from "../src/main/studio/discover.ts";
 import { Library, passes } from "../src/main/studio/library.ts";
 import { nextRun, Scheduler, WatchStore } from "../src/main/studio/schedule.ts";
-import { DEFAULT_STUDIO, isMyAccount, rightsOk, type SourceVideo, type StudioSettings } from "../src/shared/studio.ts";
+import { shortCredit, DEFAULT_STUDIO, isMyAccount, rightsOk, type SourceVideo, type StudioSettings } from "../src/shared/studio.ts";
 import type { AiJson } from "../src/main/grow/ai.ts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "fas-studio Zara's វីដេអូ-"));
@@ -226,6 +226,11 @@ test("public videos without a login: checked sites, only free ones, the credit l
   fake.state.apart = false; fake.state.noDownload = true;
   await assert.rejects(link("peertube"), (e: StudioError) => e.code === "download_not_allowed");
   fake.state.noDownload = false;
+  // on the picture the line is short; a line that is only a link stays
+  assert.deepEqual([by("commons_101").license!.credit, by("nasa").license!.credit, "https://x.example/a", "Video: @maker (TikTok)"].map(shortCredit), ['Video: "Bamboo bridge in the forest" by Dara & Kim, CC BY-SA 4.0', 'Video: "Forests seen from space", NASA, public domain', "https://x.example/a", "Video: @maker (TikTok)"]);
+  // a ready copy goes before an original of the same size (Wikimedia lets programs wait for originals); a sharper original goes first
+  const f = (height: number, original = false) => ({ url: "", name: "", height, size: 0, mp4: false, original });
+  assert.deepEqual([bestFiles([f(1080, true), f(1080)])[0].original, bestFiles([f(720, true), f(480)])[0].original, bestFiles([f(2160, true), f(1080), f(480)])[0].height], [false, true, 1080]);
   // preview pictures: one that is refused ("too fast") is asked for once more
   fake.state.coverBusy = 2; const shown = r.items.filter(v => /cover/.test(v.thumbnail_url ?? "")); assert.ok(shown.length >= 4); assert.equal(await d.thumbs(shown), shown.length); assert.equal(fake.state.coverBusy, 0);
   // links of the same sites; the same video is not added twice

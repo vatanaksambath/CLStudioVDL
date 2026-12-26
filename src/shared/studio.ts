@@ -92,6 +92,8 @@ export function isMyAccount(v: SourceVideo, accounts: string[]): boolean {
   return [v.author.name, v.author.id ?? "", v.author.url?.replace(/\/+$/, "").split("/").pop() ?? ""].some(x => x && mine.has(norm(x)));
 }
 /** Credit line the app suggests. */
+/** The credit line for the picture: without the links, which nobody can press there. The whole line is in the text of the post. */
+export const shortCredit = (s: string) => s.replace(/\s*https?:\/\/\S+/g, "").replace(/\s*\((?:www\.)?creativecommons\.org[^)]*\)/gi, "").replace(/,\s*changed\b\.?/i, "").replace(/[\s.,·|]+$/, "").trim() || s.trim();
 export const defaultCredit = (v: SourceVideo) => (v.license ? v.license.credit : v.platform === "upload" ? "" : `Video: ${v.author.id && /^[\w.]+$/.test(v.author.id) && !/^\d+$/.test(v.author.id) ? `@${v.author.id}` : v.author.name} (${platformName(v.platform)})`);
 
 export type DiscoveryMode = "trending" | "keyword" | "hashtag" | "creator" | "niche";

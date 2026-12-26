@@ -6,7 +6,7 @@ Read the [User guide](docs/USER_GUIDE.md) to get started.
 ## v1.4.0 (2026-12-26)
 
 ### New
-- **Repurpose finds public videos without a login and without a key.** Write a word, for example *bamboo*, and press **Find videos**. The app searches Wikimedia Commons, NASA and Internet Archive and shows only videos you may change and use on pages that earn money. Press **Use this video**: the app loads the real file, and the line with the creator's name goes into your post by itself.
+- **Repurpose finds public videos without a login and without a key.** Write a word, for example *bamboo*, and press **Find videos**. The app searches Wikimedia Commons, NASA and Internet Archive and shows only videos you may change and use on pages that earn money. Press **Use this video**: the app loads the real file, and the line with the creator's name goes into your post by itself. More videos are on **PeerTube**: choose it in **Where**. Everybody can upload there, so the app asks you to look at the page of the video first.
 - **Videos that cannot be loaded are marked.** Bilibili, YouTube and some other platforms give their videos to no other app. Their cards now say **Idea only, no file**, and **Use the idea** hands the idea to Story Studio, so you make your own video from it.
 
 ### Fixed

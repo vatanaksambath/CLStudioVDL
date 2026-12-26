@@ -34,5 +34,6 @@ for (const [lang, mode, theme] of LOOKS) {
 }
 const out = [...found].map(([k, v]) => `${k}\t(${[...new Set(v)].join(", ")})`).sort();
 fs.writeFileSync(path.join(shots, "found.txt"), out.join("\n") + "\n");
+if (out.length) console.log(out.slice(0, 40).join("\n"));
 console.log(`${out.length} places are not shown properly. List: ${path.join(shots, "found.txt")}`);
 await finish(out.length ? 1 : 0);

@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { orientationOf, presetSpec, type ClipPatch, type ClipPreset, type ClipSource, type RepurposeOptions, type SourceVideo, type StudioClip, type StudioJob, type StudioSettings, type TimedText } from "../../shared/studio";
+import { shortCredit, orientationOf, presetSpec, type ClipPatch, type ClipPreset, type ClipSource, type RepurposeOptions, type SourceVideo, type StudioClip, type StudioJob, type StudioSettings, type TimedText } from "../../shared/studio";
 import type { MediaItem } from "../../shared/editor";
 import type { AiJson } from "../grow/ai";
 import { frameHashes, similarity } from "../grow/safety";
@@ -94,7 +94,7 @@ export class ClipMaker implements JobWork {
       const link = await a.media!(source, own, this.d.ctx, x.signal);
       if (!link) return null;
       out = this.place(source.platform, source.video_id, link.ext);
-      return downloadVideo(link, out, { fetchImpl: this.d.ctx.fetchImpl, signal: x.signal, wait: this.d.ctx.wait, onProgress: (done, total) => x.stage("fetching_stream", total ? 4 + (90 * done) / total : 20) });
+      return downloadVideo(link, out, { fetchImpl: this.d.ctx.fetchImpl, signal: x.signal, wait: this.d.ctx.wait, onPause: () => x.stage("site_pause", 3), onProgress: (done, total) => x.stage("fetching_stream", total ? 4 + (90 * done) / total : 20) });
     }, notes, this.d.adapters);
     x.stage("checking_file", 95);
     const v = await this.adopt(source.id, out, m);
@@ -319,7 +319,7 @@ export class ClipMaker implements JobWork {
     fs.mkdirSync(path.dirname(cover), { recursive: true });
     const ai = [data.voice?.ai ? "voice" : "", clip.disclosure.ai_edited ? "pictures" : ""].filter(Boolean);
     const r = await renderClip({
-      file: v.file!, info, signals, span, look, layout: clip.layout, focus: clip.focus, options: { ...o, source_volume: volume }, hook, captions: clip.captions, credit: o.credit && clip.attribution.trim() && !own ? clip.attribution.trim() : "", handle, narration, index,
+      file: v.file!, info, signals, span, look, layout: clip.layout, focus: clip.focus, options: { ...o, source_volume: volume }, hook, captions: clip.captions, credit: o.credit && clip.attribution.trim() && !own ? shortCredit(clip.attribution) : "", handle, narration, index,
       tags: { title: hook || v.title.slice(0, 120), artist: handle, copyright: clip.attribution.trim(), comment: [`Source: ${v.source_url || (own ? "own video" : v.title)}`, ai.length ? `Made with AI: ${ai.join(", ")}` : ""].filter(Boolean).join(" | ") },
       work: path.join(this.d.dataDir, "work", clip.clip_id), out: p => path.join(dir, name(p)), cover, fontsDir: this.d.fontsDir, signal, onProgress: n => pct(20 + n * 0.79),
     });
@@ -364,7 +364,7 @@ export class ClipMaker implements JobWork {
     if (p.hook_title !== undefined) clip.hook_title = str(p.hook_title, 120).trim();
     if (p.caption_draft !== undefined) clip.caption_draft = str(p.caption_draft, 2200);
     if (p.hashtags) clip.hashtags = p.hashtags.map(t => str(t, 60).trim()).filter(Boolean).map(t => (t.startsWith("#") ? t : `#${t}`)).slice(0, 30);
-    if (p.attribution !== undefined) clip.attribution = str(p.attribution, 200).trim();
+    if (p.attribution !== undefined) clip.attribution = str(p.attribution, 400).trim();
     if (p.layout === "auto") clip.layout_reason = ""; else if (p.layout && (p.layout !== clip.layout || !clip.layout_reason)) { clip.layout = p.layout; clip.layout_reason = "Chosen by you."; }
     if (p.focus !== undefined) clip.focus = p.focus === null ? null : Math.min(1, Math.max(0, num(p.focus, 0.5)));
     if (p.disclosure) clip.disclosure = { ai_voice: !!p.disclosure.ai_voice, ai_edited: !!p.disclosure.ai_edited, paid_partnership: !!p.disclosure.paid_partnership };

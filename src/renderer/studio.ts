@@ -443,7 +443,7 @@ async function go(b: HTMLButtonElement) {
 // ------------------------------------------------------------ 4. jobs
 const open = new Set<string>(), drawn = new Map<string, string>();
 const STAGE: Record<string, string> = {
-  waiting: "Waiting", finding_link: "Getting the file", fetching_stream: "Downloading", checking_file: "Checking the file", already_downloaded: "Already on this computer", downloaded: "Downloaded", waiting_for_render: "Waiting for its turn",
+  waiting: "Waiting", finding_link: "Getting the file", site_pause: "The site wants a short pause", fetching_stream: "Downloading", checking_file: "Checking the file", already_downloaded: "Already on this computer", downloaded: "Downloaded", waiting_for_render: "Waiting for its turn",
   analyzing: "Looking at the video", listening: "Listening to what is said", choosing_moments: "Choosing the best moments", writing_texts: "Writing hooks and texts", rendering_clips: "Making the clips", ready_to_export: "Clips are ready",
 };
 const WORD: Record<string, [string, string]> = {

@@ -51,10 +51,10 @@ async function allOrAny<T>(w: string, find: (words: string[], any: boolean) => P
   return r.length || l.length < 2 ? r : find(l, true);
 }
 
-interface FileInfo { url: string; name: string; height: number; size: number; mp4: boolean }
-/** The best file first: sharp, but not bigger than 1080p needs, and an .mp4 before others of the same size. */
+interface FileInfo { url: string; name: string; height: number; size: number; mp4: boolean; original?: boolean }
+/** The best file first: sharp, but not bigger than 1080p needs, and an .mp4 before others of the same size. The original only when no copy is as sharp: it is big, and Wikimedia lets programs wait for it. */
 export function bestFiles(files: FileInfo[]): FileInfo[] {
-  const short = (f: FileInfo) => f.height || 480, score = (f: FileInfo) => (short(f) > 1100 ? 1080 - short(f) / 20 : short(f)) + (f.mp4 ? 60 : 0) - (f.size > 1_900_000_000 ? 5000 : 0);
+  const short = (f: FileInfo) => f.height || 480, score = (f: FileInfo) => (short(f) > 1100 ? 1080 - short(f) / 20 : short(f)) + (f.mp4 ? 60 : 0) - (f.original ? 100 : 0) - (f.size > 1_900_000_000 ? 5000 : 0);
   return [...files].sort((a, b) => score(b) - score(a) || b.size - a.size);
 }
 function mediaOf(files: FileInfo[]): MediaLink | null {
@@ -114,8 +114,8 @@ async function wmAsk(c: AdapterContext, q: [string, string | number][], signal?:
 const wmLinks = new Map<string, MediaLink>();
 function wmFile(i: J | undefined): MediaLink | null {
   // the first entry is the original; the others are smaller copies. Lists for streaming (.m3u8, .mpd) are no files.
-  const all = [...(i?.url ? [{ src: i.url, width: i.width, height: i.height, size: i.size } as J] : []), ...list(i?.derivatives).filter(d => d.transcodekey && !/mpegurl|dash/i.test(String(d.type)) && !/\.(m3u8|mpd)(\?|$)/i.test(String(d.src)))];
-  return mediaOf(all.flatMap(d => { const url = links(d.src)[0]; return url ? [{ url, name: url.replace(/\?.*$/, ""), height: Math.min(Number(d.height) || 0, Number(d.width) || Infinity), size: Number(d.size) || 0, mp4: /\.(mp4|mov)(\?|$)/i.test(url) }] : []; }));
+  const all = [...(i?.url ? [{ src: i.url, width: i.width, height: i.height, size: i.size, original: true } as J] : []), ...list(i?.derivatives).filter(d => d.transcodekey && !/mpegurl|dash/i.test(String(d.type)) && !/\.(m3u8|mpd)(\?|$)/i.test(String(d.src)))];
+  return mediaOf(all.flatMap(d => { const url = links(d.src)[0]; return url ? [{ url, name: url.replace(/\?.*$/, ""), height: Math.min(Number(d.height) || 0, Number(d.width) || Infinity), size: Number(d.size) || 0, mp4: /\.(mp4|mov)(\?|$)/i.test(url), original: d.original === true }] : []; }));
 }
 function wmVideo(p: J): SourceVideo | null {
   const i = list(p.videoinfo)[0], file = String(p.title ?? "").replace(/^File:/, "");
