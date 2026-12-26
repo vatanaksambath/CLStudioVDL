@@ -2,6 +2,7 @@
 // and the whole way of a project with stand-ins for all services (test/fixtures/fake-dub.mjs, fake-speech.cjs, fake-gemini.mjs).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -11,6 +12,7 @@ import { azureFor, azureText, azureVoices, chooseVoice, cleanVoice, finishVoice,
 import { duckTrack, louder, readWav, speechLevel, voiceTrack, VOICE_LEVEL, writeWav } from "../src/main/dub/sound";
 import { dubAss, lookFilters, makeVideo, mixSound, outSize, subViews } from "../src/main/dub/mix";
 import { maxLetters, shortenLines, translateDub } from "../src/main/dub/translate";
+import { BUSY } from "../src/main/gemini";
 import { hearWithGemini } from "../src/main/dub/listen";
 import { EditorService } from "../src/main/editor/service";
 import { DubService } from "../src/main/dub/service";
@@ -363,6 +365,13 @@ test("captions of the other pages without a key: the app asks for the model firs
     const r = await ed.autoCaptions(id); assert.ok(r.count >= 4 && !r.needs, JSON.stringify(r).slice(0, 200)); assert.ok(r.project.texts.some(x => x.kind === "caption" && /[ក-៓]/.test(x.text)));
     const fresh = service({ data: "d7" }), e2 = new EditorService({ settings: () => settings, keys: () => ({}), fontsDir: FONTS, log: () => undefined, emit: () => undefined, hear: (...a) => fresh.hearFile(...a) });
     assert.equal((await e2.autoCaptions(id)).needs?.id, "base", "the window can ask");
+    // with a key, while Gemini is busy: the same ears; a wrong key is said
+    let status = 503; const google = http.createServer((_q, a) => { a.writeHead(status, { "Content-Type": "application/json" }); a.end(JSON.stringify({ error: { code: status, message: status === 503 ? "high demand" : "API key not valid", status: "X" } })); }); await new Promise<void>(y => google.listen(0, "127.0.0.1", y));
+    const base = process.env.GOOGLE_GEMINI_BASE_URL; process.env.GOOGLE_GEMINI_BASE_URL = `http://127.0.0.1:${(google.address() as { port: number }).port}`; BUSY.waits.fill(1);
+    try {
+      const said: string[] = [], e3 = new EditorService({ settings: () => settings, keys: () => ({ geminiKey: "k" }), fontsDir: FONTS, log: m => said.push(m), emit: () => undefined, hear: (...a) => s.hearFile(...a) });
+      const b = await e3.autoCaptions(id); assert.ok(b.count >= 4, "captions while Gemini is busy"); assert.ok(said.some(m => /listens on this computer/.test(m)), said.join(" | ")); status = 400; await assert.rejects(e3.autoCaptions(id), /key/i);
+    } finally { if (base) process.env.GOOGLE_GEMINI_BASE_URL = base; else delete process.env.GOOGLE_GEMINI_BASE_URL; google.closeAllConnections(); google.close(); }
   } finally { say.set({ language: "en", lines: TALK.map(({ hz, text, who }) => ({ hz, text, who })) }); }
 });
 

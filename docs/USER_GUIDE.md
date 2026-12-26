@@ -105,7 +105,7 @@ Only these need a key: pictures from Nano Banana Pro, lip-sync, Claude in the Vi
 
 A long story comes in parts, so the chat can write it: the window then says *part 1 of 3*.
 
-The same window opens when you have a key but Gemini is busy, or when the free limit of your key is used up. So you never have to wait for Google.
+The same window opens when you have a key but Gemini is busy, or when the free limit of your key is used up. Automatic captions are then made on your computer. So you do not have to wait for Google.
 
 No time now? Press **Later**. The work waits, and a small note stays at the edge of the window: press **Open** there when you are ready.
 
@@ -630,7 +630,7 @@ The tiers are only a guide: real CPM changes with the niche, the season (higher 
 | Mac: the microphone does not work | **System Settings → Privacy & Security → Microphone**: switch on CLStudioVDL, then open the app again. |
 | Antivirus stops the portable `.exe` | Use the `.zip` version instead. |
 | "Google does not accept this Gemini API key" (older versions: `API key not valid`, `ACCESS_TOKEN_TYPE_UNSUPPORTED`) | Google does not know the key: it was not copied completely, it was deleted, or it is too new. Go to aistudio.google.com → **Get API key** → **Create API key**, copy it with the copy button, wait one minute, paste it in Settings → Connections and press **Test**. Still not accepted? Create the key in a **new project** there. |
-| "Gemini has too much to do right now" | Too many people use Google's Gemini at this moment. The app already tried several times, also with other Gemini models. For texts a window opens, and a [free AI chat](#no-key-it-works-too) writes them. For pictures and voices wait a few minutes and press the button again. Your key is fine. |
+| "Gemini has too much to do right now" | Too many people use Google's Gemini at this moment. The app already tried several times, also with other Gemini models. For texts a window opens, and a [free AI chat](#no-key-it-works-too) writes them; captions are made on your computer. For pictures and voices wait a few minutes and press the button again. Your key is fine. |
 | "No Gemini API key" / "Add a key in Settings" | Settings → Connections: paste the key, press **Test**, then **Save settings**. |
 | "Couldn't sign you in: this browser or app may not be secure" | You have version 1.3.0 or older. Install the newest version: it opens Flow in your own browser. |
 | Clips do not start | Flow account → **Open Google Flow** and sign in. Leave this browser window open. |

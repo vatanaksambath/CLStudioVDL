@@ -40,6 +40,10 @@ export const isBusy = (e: unknown): boolean => { const x = e as { status?: numbe
 /** Works with the user's key. When its service is busy the work goes on in a free AI chat; every other problem is said at once. */
 export const orFree = <T>(work: () => Promise<T>, free: (busy: boolean) => Promise<T>): Promise<T> => work().catch(e => { if (show && isBusy(e)) return free(true); throw e; });
 
+/** Listens with Gemini. When Gemini is busy this computer listens itself, if it can (`own`). */
+export const hearOrOwn = <T>(withKey: () => Promise<T>, own: (() => Promise<T>) | undefined, log: (text: string, level?: "warn") => void): Promise<T> =>
+  withKey().catch(e => { if (!own || !isBusy(e)) throw e; log("Gemini is busy, so the app listens on this computer.", "warn"); return own(); });
+
 export const freeText = (schema: z.ZodType, system: string, user: string): string => `${system}\n\n${user}\n\n${MARK} one JSON object in one code block (\`\`\`json) and nothing before or after it. ` +
   `Write everything completely, never "..." or "and so on". Keep the field names exactly as they are. JSON schema:\n${JSON.stringify({ ...z.toJSONSchema(schema), $schema: undefined })}`;
 

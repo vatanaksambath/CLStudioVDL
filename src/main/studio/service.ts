@@ -13,6 +13,7 @@ import type { PostItem } from "../../shared/music";
 import type { SecretName, Settings } from "../../shared/types";
 import { aiWithKey, type AiJson, type AiKeys } from "../grow/ai";
 import { ffmpeg, mediaDuration } from "../music/ffmpeg";
+import { hearOrOwn } from "../ai/free";
 import { transcribeWithGemini } from "../editor/captions";
 import { ADAPTERS, givesFiles, noFile, type AdapterContext, type SourceAdapter } from "./adapters/index";
 import { StudioApi, type ApiStatus } from "./api";
@@ -107,8 +108,8 @@ export class StudioService {
   private ai(): AiJson | undefined { if (this.d.aiJson) return this.d.aiJson; return aiWithKey(this.d.settings().ai, this.d.keys()); }
   private listener(): Listener | undefined {
     if (this.d.listener) return this.d.listener;
-    const key = this.d.keys().geminiKey;
-    return key ? (audio, seconds) => transcribeWithGemini(audio, key, this.d.settings().ai.geminiModel, seconds) : this.d.ear?.() ?? undefined;
+    const key = this.d.keys().geminiKey, own = this.d.ear?.() ?? undefined;
+    return key ? (audio, seconds) => hearOrOwn(() => transcribeWithGemini(audio, key, this.d.settings().ai.geminiModel, seconds), own && (() => own(audio, seconds)), this.d.log) : own;
   }
   private speaker(): Speaker | undefined {
     if (this.d.speaker) return this.d.speaker;

@@ -11,6 +11,7 @@ import { canvasSize, type EditProject, type ExportOptions, type MediaItem } from
 import { applyOp, type EditOp } from "./ops";
 import { probe, thumbnail, detectSilence, detectScenes } from "./media";
 import { renderEdit, mixdownAudio, exportHeight } from "./render";
+import { hearOrOwn } from "../ai/free";
 import { transcribeWithGemini, captionsFromSegments, type CaptionStyle } from "./captions";
 import * as T from "./timeline";
 import { ffmpeg, steady } from "../music/ffmpeg";
@@ -237,8 +238,8 @@ export class EditorService {
     if (!key && !this.d.hear) throw new Error("Auto captions use Gemini to listen. Add a Gemini API key in Settings.");
     const mp3 = path.join(p.dir, "captions-audio.mp3");
     const dur = await mixdownAudio(p, mp3, signal);
-    const segs = key ? await transcribeWithGemini(mp3, key, this.d.settings().ai.geminiModel, dur, language)
-      : await this.d.hear!(mp3, dur, language, { signal, onStage: (stage, share) => this.d.emit("editor:progress", { id: p.id, stage, done: Math.round(share * 100), total: 100 }) });
+    const own = this.d.hear && (() => this.d.hear!(mp3, dur, language, { signal, onStage: (stage, share) => this.d.emit("editor:progress", { id: p.id, stage, done: Math.round(share * 100), total: 100 }) }));
+    const segs = await (key ? hearOrOwn(() => transcribeWithGemini(mp3, key, this.d.settings().ai.geminiModel, dur, language), own, this.d.log) : own!());
     const items = captionsFromSegments(segs, style, maxWords);
     p.texts = p.texts.filter(t => t.kind !== "caption");
     for (const it of items) T.addText(p, it);

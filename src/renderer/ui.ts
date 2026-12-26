@@ -237,9 +237,9 @@ export const taken = (t: HTMLInputElement) => { if (!/^(checkbox|radio)$/.test(t
 
 /** Captions without a key: the app listens on this computer. It asks before it downloads the model for it. False = the user does not want that. */
 export async function ears(needs?: EarModel): Promise<boolean> {
-  const m = needs ?? ((await api.getSettings()).ai.hasGeminiKey ? null : await api.dub.ear());
+  const key = (await api.getSettings()).ai.hasGeminiKey, m = needs ?? (key ? null : await api.dub.ear());
   if (!m?.mb) return true;
-  if (!(await ask("Let the app listen on this computer?", words(`This works without a key. The app downloads a free speech model once (${m.name}, ${m.mb} MB). After that it also works without internet.`), { ok: `Download ${m.mb} MB` }))) return false;
+  if (!(await ask("Let the app listen on this computer?", words(`${key ? "Gemini is busy right now. " : ""}This works without a key. The app downloads a free speech model once (${m.name}, ${m.mb} MB). After that it also works without internet.`), { ok: `Download ${m.mb} MB` }))) return false;
   await getModel(m.id, "Getting the speech model"); return true;
 }
 /** An AI voice without a key: the user reads what the free voices are and how they may be used, then they are downloaded once. */
