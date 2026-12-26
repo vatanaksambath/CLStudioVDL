@@ -1,7 +1,7 @@
 // Checks the PACKAGED app, the thing people download: it starts, opens the setup guide, finds its own fonts and ffmpeg,
 // and makes a real video, thumbnails, a compilation and two 9:16 clips (Repurpose) in a folder with a difficult name.
 // Then Dubbing with the REAL speech engine: it gets the models from the internet (415 MB), speaks English with two free voices,
-// hears its own video, dubs it into French, and hears the result again.
+// hears its own video, dubs it into French, and hears the result again. Last: captions and an AI voice without any key.
 // Run after `npm run dist:win` or `npm run dist:mac`:  node test/packaged.mjs          (SPEECH=0: without the real models)
 //   Windows: runs a copy of release/win-unpacked
 //   Mac:     opens the .dmg and copies the app out of it, like a user (works on Apple M chips and on Intel)
@@ -208,6 +208,20 @@ try {
       assert.deepEqual(french.made, { made: first.lines.length, failed: 0 }); assert.equal(french.subs.length, 4, JSON.stringify(french));
       const second = await hear(french.file), all = second.lines.map(l => l.text).join(" ").toLowerCase(), found = ["pluie", "toit", "nouvelle", "bambou", "rivière", "attention"].filter(w => all.includes(w));
       assert.equal(second.language, "fr", all); assert.ok(found.length >= 4, `French words: ${found.join(", ")} in: ${all}, made from ${JSON.stringify(text)}`); assert.ok(!/bamboo|river\b|stopped|morning|careful/.test(all), `an old voice is still there: ${all}`);
+    });
+    await step("Without any key: captions in the Video Editor, and a clip with captions and a free AI voice", async () => {
+      const r = await page.evaluate(async ({ file, say }) => {
+        const { editor: e, studio: s } = window.api, p = await e.create("Captions without a key", "16:9"); await e.importMedia(p.id, [file], true); const caps = await e.captions(p.id);
+        const up = await s.upload([file]), id = up.added[0].id; await s.rights([id], { status: "owned", confirm: true });
+        const { job_id } = await s.repurpose([id], { count: 1, min_sec: 8, max_sec: 12, language: "en", narration: "ai", source_volume: 0 });
+        const clip = async ready => { for (let i = 0; i < 1200; i++) { const j = await s.job(job_id), c = j.items[0].clips[0]; if (!["queued", "processing"].includes(j.status) && (!c || ready(c))) return c ?? { error: j.items[0].error }; await new Promise(d => setTimeout(d, 200)); } throw new Error("the clip is not ready"); };
+        const one = await clip(() => true); if (!one.clip_id) return { caps, one };
+        await s.patchClip(one.clip_id, { narration_text: say }); await s.renderClip(one.clip_id);
+        const two = await clip(c => c.disclosure.ai_voice && !c.needs_render && c.status !== "processing"); return { caps, one, two };
+      }, { file: english.file, say: "Welcome to the forest kitchen. Every pot hangs on a strong wooden hook." });
+      const all = TALK.flatMap(words), got = new Set(r.caps.project?.texts.flatMap(x => words(x.text)) ?? []);
+      assert.ok(!r.caps.needs && all.filter(w => got.has(w)).length >= all.length * 0.8, "captions of the Video Editor: " + JSON.stringify([...got])); assert.ok(r.one.captions?.length > 1, "captions of the clip: " + JSON.stringify(r.one).slice(0, 500));
+      const voice = (await hear(r.two.outputs[0].file)).lines.flatMap(l => words(l.text)); assert.ok(["welcome", "forest", "kitchen", "strong", "wooden"].filter(w => voice.includes(w)).length >= 4, "the AI voice is not in the clip: " + voice.join(" "));
     });
   }
   assert.deepEqual(errors, []);
