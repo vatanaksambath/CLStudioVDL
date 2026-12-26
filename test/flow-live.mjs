@@ -50,7 +50,7 @@ fs.writeFileSync(picture, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfF
 part("sign-in: on the real page, without the app", { user: "wait" }, async ({ flow, driver, clip, notes }) => {
   assert.deepEqual([(await driver.status()).step, (await driver.status()).open], ["closed", false]);
   await driver.open();
-  const s = await until("the page about Flow", async () => { const x = await driver.status(); return x.step === "sign_in" && x; });
+  const s = await until("the page about Flow", async () => { const x = await driver.status(); return x.step === "sign_in" && x.loggedIn !== null && x; });          // null = the page is not there yet (a slow computer)
   assert.equal(s.loggedIn, false);
   const e = await fails(driver.generate("too early", { signal: signal() }));
   assert.equal(e.what, "sign_in"); assert.equal(e.pause, true);

@@ -99,6 +99,7 @@ export const KM: Record<string, string> = {
   "Wait until the chat has finished, then copy its answer.": "រង់ចាំឲ្យ AI សរសេរចប់ រួចចម្លងចម្លើយ។", "Use the copy button at the top of the code block.": "ប្រើប៊ូតុងចម្លង នៅខាងលើប្រអប់កូដ។",
   "Bring the answer back to the app.": "យកចម្លើយត្រឡប់មកកម្មវិធីវិញ។", "Paste the answer": "បិទភ្ជាប់ចម្លើយ", "or paste it here": "ឬបិទភ្ជាប់នៅទីនេះ",
   "Copy this message for the chat": "ចម្លងសារនេះសម្រាប់ AI", "Send it in the same chat. Then copy the new answer.": "ផ្ញើវាក្នុងការជជែកដដែល។ រួចចម្លងចម្លើយថ្មី។",
+  "Later": "ពេលក្រោយ", "The work waits for a text from a free AI chat.": "ការងាររង់ចាំអត្ថបទពីជជែក AI ឥតគិតថ្លៃ។",
   "With a Gemini key (free plan) the app does this by itself.": "បើមាន Key Gemini (គម្រោងឥតគិតថ្លៃ) កម្មវិធីធ្វើការនេះដោយខ្លួនឯង។", "Add a key": "បន្ថែម Key",
   "Story": "រឿង", "Song": "ចម្រៀង", "Scenes": "ឈុត", "Shorter lines": "ប្រយោគខ្លីជាងមុន",
 };

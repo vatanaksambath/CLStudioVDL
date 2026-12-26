@@ -105,6 +105,8 @@ Only these need a key: pictures from Nano Banana Pro, lip-sync, Claude in the Vi
 
 A long story comes in parts, so the chat can write it: the window then says *part 1 of 3*.
 
+No time now? Press **Later**. The work waits, and a small note stays at the edge of the window: press **Open** there when you are ready.
+
 ---
 
 ## 3. The screen
