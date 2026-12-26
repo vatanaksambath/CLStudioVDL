@@ -572,7 +572,7 @@ button.chip { font-weight: 550; padding: 4px 12px; } .chip.on { background: var(
 .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
 .kind { flex-direction: row; align-items: flex-start; gap: 10px; border: 1px solid var(--line); border-radius: var(--r); padding: 11px 12px; cursor: pointer; background: var(--surface-2); color: var(--text); font-size: 13px; } .kind:hover { border-color: var(--line-strong); } .kind:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .kind b { display: block; } .kind small { color: var(--muted); font-size: 12px; font-weight: 400; } .kind input { margin: 2px 0 0; flex: none; }
-.hint.ok { background: var(--ok-soft); } .hint.ok .ic { color: var(--ok); } .modal.use .hint { font-size: 13px; }
+.hint.warn { background: var(--accent-soft); } .hint.warn .ic { color: var(--accent-text); } .hint.ok { background: var(--ok-soft); } .hint.ok .ic { color: var(--ok); } .modal.use .hint { font-size: 13px; }
 #rkErr, #wErr, #ruErr { margin-top: 8px; font-size: 13px; } .modal.rights .hint button { padding: 3px 9px; font-size: 12px; margin: 4px 4px 0 0; white-space: normal; }
 .modal.player { width: min(900px, calc(100vw - 40px)); } video.full { width: 100%; max-height: calc(100vh - 170px); background: #000; border-radius: var(--r); }
 
@@ -637,4 +637,4 @@ video[style*="display: none"] + .pvnote { display: none; }
 .fsteps { margin: 12px 0 0; padding: 0; list-style: none; counter-reset: fs; display: grid; gap: 14px; }
 .fsteps li { counter-increment: fs; position: relative; padding-left: 36px; display: grid; gap: 6px; }
 .fsteps li::before { content: counter(fs); position: absolute; left: 0; top: -2px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); font-weight: 700; font-size: 12.5px; }
-.fsteps small { color: var(--muted); font-size: 12.5px; } .fsteps .row { margin: 0; } .fsteps textarea { width: 100%; min-height: 58px; resize: vertical; } .fsay .hint { margin: 0; }
+.fsteps small { color: var(--muted); font-size: 12.5px; } .fsteps .row { margin: 0; } .fsteps textarea { width: 100%; min-height: 58px; resize: vertical; } .fsay .hint { margin: 0; } .fsay .hint span { display: grid; gap: 6px; justify-items: start; }

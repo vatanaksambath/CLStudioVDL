@@ -33,7 +33,7 @@ function draw() {
     const r = await api.free.answer(a.id, text);
     if (!r) { asks = asks.filter(x => x !== a); return draw(); }
     again = r.again ?? "";
-    say.innerHTML = `<div class="hint warn">${icon("warn")}<span>${esc(tSaid(r.text))}${again ? `<br><button data-f="again">${icon("copy")} ${h("Copy this message for the chat")}</button> <small>${h("Send it in the same chat. Then copy the new answer.")}</small>` : ""}</span></div>`;
+    say.innerHTML = `<div class="hint warn">${icon("warn")}<span>${esc(tSaid(r.text))}${again ? `<small>${h("Send it in the same chat. Then copy the new answer.")}</small><button data-f="again">${icon("copy")} ${h("Copy this message for the chat")}</button>` : ""}</span></div>`;
     box.value = "";
   };
   box.addEventListener("input", () => { if (box.value.trim().length > 1) void answer(box.value); });
