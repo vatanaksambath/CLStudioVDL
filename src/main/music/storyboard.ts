@@ -3,6 +3,8 @@ import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { gemini } from "../gemini";
+import { freeJson } from "../ai/free";
+import { aiFor } from "../grow/ai";
 import type { AudioAnalysis, LyricLine, MusicRenderSettings, Scene, Shot, SongPlan, SongSection } from "../../shared/music";
 
 /** Section at time t: from the timed lyrics, else from loudness (loud = chorus-like). */
@@ -125,8 +127,17 @@ export async function writeScenePrompts(
 ): Promise<Scene[]> {
   const input = scenePromptInput(song, scenes, aspect, clipSeconds, dna, singing);
   let out: z.infer<typeof ScenePromptsSchema>;
-  if (ai.provider === "claude") {
-    if (!keys.claudeKey) throw new Error("Add your Claude API key in Settings.");
+  const use = aiFor(ai, keys);
+  if (!use) {          // a free AI chat: it cuts long answers off, so 12 scenes at a time
+    out = { scenes: [] };
+    for (let i = 0; i < scenes.length; i += 12) {
+      const part = scenes.slice(i, i + 12), missing = (v: typeof out) => part.filter(s => !v.scenes.some(x => x.id === s.id)).map(s => s.id);
+      const r = await freeJson(ScenePromptsSchema, SCENE_SYSTEM, scenePromptInput(song, part, aspect, clipSeconds, dna, singing), {
+        title: "Scenes", part: scenes.length > 12 ? [i / 12 + 1, Math.ceil(scenes.length / 12)] : undefined, check: v => (missing(v).length ? `Scenes are missing: id ${missing(v).join(", ")}.` : null),
+      });
+      out.scenes.push(...r.scenes);
+    }
+  } else if (use.provider === "claude") {
     const client = new Anthropic({ apiKey: keys.claudeKey });
     const stream = client.beta.messages.stream({
       model: ai.claudeModel, max_tokens: 64000,
@@ -139,8 +150,7 @@ export async function writeScenePrompts(
     const text = msg.content.map(b => (b.type === "text" ? b.text : "")).join("");
     out = ScenePromptsSchema.parse(JSON.parse(text));
   } else {
-    if (!keys.geminiKey) throw new Error("Add your Gemini API key in Settings.");
-    const g = gemini(keys.geminiKey);
+    const g = gemini(keys.geminiKey!);
     const res = await g.models.generateContent({
       model: ai.geminiModel, contents: input,
       config: { systemInstruction: SCENE_SYSTEM, responseMimeType: "application/json", responseJsonSchema: z.toJSONSchema(ScenePromptsSchema), temperature: 0.9 },

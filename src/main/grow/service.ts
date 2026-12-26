@@ -12,7 +12,7 @@ import type { EditorService } from "../editor/service";
 import { duration as timelineDuration } from "../editor/timeline";
 import { probe } from "../editor/media";
 import { generateImage } from "../music/images";
-import { hasAi, makeAiJson, type AiJson, type AiKeys } from "./ai";
+import { aiWithKey, freeAi, type AiJson, type AiKeys } from "./ai";
 import { googleTrends, keywords, parseManual, suggestIdeas, youtubeNiche, youtubeTrending } from "./trends";
 import { buildPostPack, localizePack, packText } from "./seo";
 import { mainZone, marketLanguages, marketsOf } from "../../shared/markets";
@@ -71,7 +71,7 @@ export class GrowService {
   private ai(): AiJson | undefined {
     if (this.d.aiJson) return this.d.aiJson;
     const s = this.d.settings();
-    return hasAi(s.ai, this.d.keys()) ? makeAiJson(s.ai, this.d.keys()) : undefined;
+    return aiWithKey(s.ai, this.d.keys());
   }
   private get f() { return this.d.fetchImpl; }
   private progress(stage: string, done: number, total: number) { this.d.emit("grow:progress", { stage, done, total }); }
@@ -335,7 +335,7 @@ export class GrowService {
       const r = await this.resolve(src);
       const lines = r.lyrics ?? [];
       if (!lines.length) throw new Error(src.kind === "music" ? "Time the lyrics first (Music Video step ③)." : "This video has no captions: put a .srt with the same name next to the video.");
-      const ai = this.ai();
+      const ai = this.ai() ?? freeAi("Subtitles", signal);
       if (!ai) throw new Error("Translation needs a Gemini or Claude API key (Settings → Connections).");
       const dir = path.join(r.dir, "subtitles");
       const base = slug(r.title);

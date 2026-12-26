@@ -4,6 +4,7 @@ import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { gemini } from "../gemini";
+import { freeChat, freeJson } from "../ai/free";
 
 export interface AiConfig { provider: "gemini" | "claude"; geminiModel: string; claudeModel: string }
 export interface AiKeys { geminiKey?: string; claudeKey?: string }
@@ -13,8 +14,13 @@ export type AiJson = <T>(schema: z.ZodType<T>, system: string, user: string, ima
 
 const picture = (f: string) => ({ type: /\.png$/i.test(f) ? "image/png" as const : "image/jpeg" as const, data: fs.readFileSync(f).toString("base64") });
 
-/** True when the chosen AI provider has a key. Without one, features fall back to templates. */
-export const hasAi = (ai: AiConfig, keys: AiKeys) => (ai.provider === "claude" ? !!keys.claudeKey : !!keys.geminiKey);
+/** The AI that can be used: the chosen one, or the other one when only that has a key. Null = no key at all. */
+export const aiFor = (ai: AiConfig, keys: AiKeys): AiConfig | null =>
+  (ai.provider === "claude" ? keys.claudeKey : keys.geminiKey) ? ai : keys.geminiKey ? { ...ai, provider: "gemini" } : keys.claudeKey ? { ...ai, provider: "claude" } : null;
+/** The AI call with the user's keys. Undefined without a key: then features use templates, or `freeAi`. */
+export const aiWithKey = (ai: AiConfig, keys: AiKeys): AiJson | undefined => { const use = aiFor(ai, keys); return use ? makeAiJson(use, keys) : undefined; };
+/** The same call without a key: the user takes the request to a free AI chat. Undefined when there is no window to show it. */
+export const freeAi = (title: string, signal?: AbortSignal): AiJson | undefined => (freeChat.ready() ? (schema, system, user) => freeJson(schema, system, user, { title, signal }) : undefined);
 
 export function makeAiJson(ai: AiConfig, keys: AiKeys): AiJson {
   return async <T>(schema: z.ZodType<T>, system: string, user: string, images: string[] = []): Promise<T> => {

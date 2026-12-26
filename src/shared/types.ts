@@ -89,3 +89,6 @@ export interface LogLine { t: number; level: "info" | "warn" | "error"; msg: str
 export type PlayerProblem = "error" | "no-picture" | "no-sound";
 /** The app makes a small copy of a file that the window cannot play. `copy` = it is ready. */
 export interface PreviewProgress { file: string; kind: "picture" | "sound"; name: string; pct: number; copy?: string; failed?: boolean }
+
+/** AI texts without a key: a request that the user copies into a free AI chat. */
+export interface FreeAsk { id: number; title: string; part?: [number, number]; text: string }

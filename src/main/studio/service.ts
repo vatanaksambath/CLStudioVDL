@@ -11,7 +11,7 @@ import {
 import type { CheckItem, RepurposeUse } from "../../shared/grow";
 import type { PostItem } from "../../shared/music";
 import type { SecretName, Settings } from "../../shared/types";
-import { hasAi, makeAiJson, type AiJson, type AiKeys } from "../grow/ai";
+import { aiWithKey, type AiJson, type AiKeys } from "../grow/ai";
 import { ffmpeg, mediaDuration } from "../music/ffmpeg";
 import { transcribeWithGemini } from "../editor/captions";
 import { ADAPTERS, givesFiles, noFile, type AdapterContext, type SourceAdapter } from "./adapters/index";
@@ -99,7 +99,7 @@ export class StudioService {
   async stop(): Promise<void> { this.scheduler.stop(); await this.api.stop(); await this.jobs.stopAll(); }
 
   root(): string { return path.join(this.d.settings().outputDir, "Studio"); }
-  private ai(): AiJson | undefined { if (this.d.aiJson) return this.d.aiJson; const s = this.d.settings(), k = this.d.keys(); return hasAi(s.ai, k) ? makeAiJson(s.ai, k) : undefined; }
+  private ai(): AiJson | undefined { if (this.d.aiJson) return this.d.aiJson; return aiWithKey(this.d.settings().ai, this.d.keys()); }
   private listener(): Listener | undefined {
     if (this.d.listener) return this.d.listener;
     const key = this.d.keys().geminiKey;
