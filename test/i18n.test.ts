@@ -12,7 +12,7 @@ const all = (s: string, r: RegExp) => [...s.matchAll(r)], main = ["service", "li
 /** Texts in the code of the window: t("…"), h("…"), T("…") and both forms of many(n, "…", "…"). */
 function inCode(): Map<string, string> {
   const found = new Map<string, string>();
-  for (const f of ["dub.ts", "dubPlayer.ts", "ui.ts"]) {
+  for (const f of ["dub.ts", "dubPlayer.ts", "ui.ts", "free.ts"]) {
     const s = read(`src/renderer/${f}`);
     for (const m of all(s, new RegExp(`\\b[thT]\\(\\s*${TEXT}`, "g"))) found.set(plain(m[1]), f);
     for (const m of all(s, new RegExp(`\\b[thT]\\([^"()]*\\? ${TEXT} : ${TEXT}`, "g"))) { found.set(plain(m[1]), f); found.set(plain(m[2]), f); }
@@ -31,6 +31,7 @@ function names(): Map<string, string> {
     ...ENGINES.filter(e => e.id === "local").map(e => [e.name, "a service"]),
     ...all(main, new RegExp(`(?:\\bstage|onStage\\?\\.|this\\.task)\\((?:id, )?${TEXT}`, "g")).map(m => [plain(m[1]), "progress"]),
     ...all(main, new RegExp(`\\? ${TEXT} : ${TEXT}, x\\)`, "g")).flatMap(m => [[plain(m[1]), "progress"], [plain(m[2]), "progress"]]),
+    ...["story/story", "music/songwriter", "music/storyboard", "grow/service", "dub/service"].flatMap(f => all(read(`src/main/${f}.ts`), new RegExp(`(?:\\btitle: |freeAi\\(|this\\.ai\\()${TEXT}`, "g")).map(m => [plain(m[1]), "a request for a free AI chat"])),
   ] as [string, string][];
   return new Map(x);
 }
@@ -70,6 +71,6 @@ test("texts, numbers and messages in both languages", () => {
 });
 
 test("the messages in the Khmer list are really said by the app", () => {
-  const code = [main, ...["models", "client"].map(f => read(`src/main/speech/${f}.ts`)), read("src/main/studio/http.ts")].join("\n").replace(/\\"/g, "\"").replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, "{}");
+  const code = [main, ...["models", "client"].map(f => read(`src/main/speech/${f}.ts`)), read("src/main/studio/http.ts"), read("src/main/ai/free.ts")].join("\n").replace(/\\"/g, "\"").replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, "{}");
   assert.deepEqual(Object.keys(KM_SAID).filter(k => !code.includes(k.replace(/\{\w+\}/g, "{}"))), []);
 });

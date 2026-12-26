@@ -8,8 +8,9 @@ import { CHECKED_SITES,
   type ClipPreset, type ConfirmedRights, type DiscoveryMode, type DiscoveryResult, type QueuePage, type RepurposeOptions, type RightsStatus, type SourceFilters, type SourcePlatform, type SourceVideo, type StudioClip,
   type StudioJob, type StudioJobItem, type StudioSettings, type Watch,
 } from "../shared/studio";
+import { dubLanguage, LOCAL_VOICES } from "../shared/dub";
 import { t } from "./i18n";
-import { $, VIDEO_EXT, VIDEO_IMAGE_EXT, ask, copyText, dropFiles, emptyState, errMsg, esc, fileUrl, fmtNum, icon, mmss, modal, openTab, redraw, taken, toast } from "./ui";
+import { $, VIDEO_EXT, VIDEO_IMAGE_EXT, ask, copyText, dropFiles, ears, emptyState, errMsg, esc, fileUrl, fmtNum, freeVoices, icon, mmss, modal, openTab, redraw, taken, toast } from "./ui";
 import { openEdit } from "./editor";
 import { playUrl } from "./player";
 import { clipJobChanged, exportDialog, openClip, safeZones } from "./studioClip";
@@ -403,12 +404,12 @@ function drawMake() {
       <div class="row wrap">${pick("language", "Language", CLIP_LANGUAGES.map(l => [l.code, l.name]))}${pick("hook", "Hook at the start", [["text", "Text on the video"], ["card", "Title card (1.5 s)"], ["none", "None"]])}
         <label class="grow">End card (empty = none) <input data-o="outro" data-k="o-outro" value="${esc(o.outro)}" maxlength="80" placeholder="Follow for more"></label></div>
       <div class="row wrap low">${tick("captions", "Captions on the video")}${o.captions ? pick("caption_look", "Style", LOOKS) : ""}</div>
-      ${o.captions && !st.hears ? warn("Automatic captions need a Gemini key (free) in Settings → Connections. Without it you can type them in \"Change clip\".") : ""}
+      ${o.captions && !st.hears ? `<div class="hint">${icon("ear")}<span>For automatic captions the app has to listen to the video. Without a key it does this on this computer.</span><button data-act="ears">Get the free speech model</button></div>` : ""}
       ${!st.ai ? warn("Hooks and post texts come from the video's title. With a Gemini or Claude key in Settings → Connections the app writes and translates them.") : ""}</fieldset>
     <fieldset><legend>${icon("mic")} Voice and sound</legend>
-      <div class="row wrap">${pick("narration", "Voice-over", [["none", "None"], ["ai", "AI voice"], ["own", "I record my own voice"]])}${o.narration === "ai" ? pick("voice", "Speaker", VOICES.map(v => [v.id, v.name])) : ""}${slide("source_volume", "Sound of the video")}</div>
-      ${o.narration === "ai" && !st.speaks ? warn("The AI voice needs a Gemini key in Settings → Connections. You can also record your own voice.") : ""}
-      ${o.narration === "ai" && o.language === "km" ? warn("Listen to the Khmer AI voice before you post. If it does not sound right, record your own voice.") : ""}
+      <div class="row wrap">${pick("narration", "Voice-over", [["none", "None"], ["ai", "AI voice"], ["own", "I record my own voice"]])}${o.narration === "ai" ? pick("voice", "Speaker", VOICES.map((v, i) => [v.id, st.freeVoices ? LOCAL_VOICES[i].name : v.name])) : ""}${slide("source_volume", "Sound of the video")}</div>
+      ${o.narration === "ai" && !st.speaks ? `<div class="hint">${icon("mic")}<span>Without a key the app speaks with free voices on this computer (17 languages, not Khmer).</span><button data-act="voices">Get the free voices</button></div>` : ""}
+      ${o.narration === "ai" && st.freeVoices && o.language && !dubLanguage(o.language)?.free ? warn("The free voices do not speak this language. Record your own voice, or add a Gemini key in Settings → Connections.") : o.narration === "ai" && o.language === "km" ? warn("Listen to the Khmer AI voice before you post. If it does not sound right, record your own voice.") : ""}
       ${o.narration === "own" ? warn("First the clips are made. Then open each clip and record your voice while you watch it.") : ""}
       <div class="row wrap"><button data-act="music">${icon("music")} ${o.music ? esc(base(o.music)) : "Add music"}</button>${o.music ? `${slide("music_volume", "Music volume")}<button class="ghost icon" data-act="nomusic" title="Remove the music">${icon("x")}</button>` : `<span class="small muted">Only music you may use in videos that earn money. It gets quieter while somebody speaks.</span>`}</div></fieldset>
     <details class="rmore" ${o.broll.length || o.pip ? "open" : ""}><summary>${icon("layers")} Extra shots and reaction window</summary>
@@ -650,6 +651,8 @@ const ACTS: Record<string, Act> = {
   use: async id => { const v = await one(id); if (!v) gone(); else if (canUse(v)) useDialog([id]); else void rightsDialog([id]); }, muse: () => useDialog([...marked]), idea: async id => { const v = await one(id); if (v) await useIdea(v); else gone(); },
   mine: async (id, b) => { if (!await one(id)) return gone(); const v = await attach(id, b); if (v && !rightsOk(v)) void rightsDialog([id]); }, tofree: () => { inp("rPlat").value = "free"; if (inp("rMode").value === "creator") inp("rMode").value = "keyword"; drawConn(); inp("rKw").focus(); },
   mrights: () => rightsDialog([...marked]), mskip: () => skip([...marked]), mforget: () => forget([...marked]), mdown: (_, b) => start([...marked], false, b), mboth: (_, b) => start([...marked], true, b), mmake: () => { const ids = [...marked].filter(id => rightsOk(seen.get(id)!)); marked.clear(); makeFrom(ids); },
+  ears: async (_id, b) => { await act("Captions", async () => { if (await ears()) { st = await api.studio.state(); drawMake(); } }, b); },
+  voices: async (_id, b) => { await act("AI voice", async () => { if (await freeVoices()) { st = await api.studio.state(); drawMake(); } }, b); },
   music: () => pickFile("music"), broll: () => pickFile("broll"), pip: () => pickFile("pip"), nomusic: () => { opts = { ...opts, music: null }; drawMake(); }, nopip: () => { opts = { ...opts, pip: null }; drawMake(); }, nobroll: id => { opts = { ...opts, broll: opts.broll.filter((_, i) => i !== Number(id)) }; drawMake(); },
   go: (_, b) => go(b),
   jstop: (id, b) => act("Stop", () => api.studio.cancelJob(id), b), jretry: (id, b) => act("Retry", () => api.studio.retryJob(id), b), jzip: id => exportDialog(id), root: () => api.openPath(st.root),
@@ -724,6 +727,7 @@ export async function initStudio() {
   api.studio.onLibrary(() => { clearTimeout(soon); soon = setTimeout(() => void libraryChanged(), 400); });
   api.studio.onWatches(w => { st.watches = w; if (sub === "auto") drawWatches(); });
   api.studio.onJob(jobChanged);
+  api.dub.onModel(p => { if (p.what === "done") void api.studio.state().then(s => { st = s; if (sub === "make") drawMake(); }); });          // a speech model or the free voices came, also from another page
   window.addEventListener("settings-saved", () => void reload().then(() => { drawConn(); if (sub === "sources") drawSources(); }));
 }
 /** New preview pictures or files: only the pictures and texts of the shown cards change, so nothing jumps. */

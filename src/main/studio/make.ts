@@ -32,8 +32,8 @@ export interface MakerDeps {
   library: Library;
   studio(): StudioSettings;
   ai(): AiJson | undefined;
-  listener(): Listener | undefined;             // hears what is said (needs a Gemini key)
-  speaker(): Speaker | undefined;               // AI voice (needs a Gemini key)
+  listener(): Listener | undefined;             // hears what is said (Gemini, or the free speech model on this computer)
+  speaker(): Speaker | undefined;               // AI voice (Gemini, or the free voices on this computer)
   finder(): FaceFinder | null;
   niche(): string;
   aiMade(): boolean;                            // the user's own videos are made with AI
@@ -169,7 +169,7 @@ export class ClipMaker implements JobWork {
     if (have) return have;
     const ear = this.d.listener();
     if (!info.hasAudio) return [];
-    if (!ear) { o.notes.push("No automatic captions: they need a Gemini key (free) in Settings → Connections. You can also type captions in \"Change clip\"."); return []; }
+    if (!ear) { o.notes.push("No automatic captions: get the free speech model in \"Make clips\", or add a Gemini key (free) in Settings → Connections. You can also type captions in \"Change clip\"."); return []; }
     try {
       const lines = await hear(file, info, signals.silences, ear, path.join(this.cache(key), "hear"), o);
       writeJson(path.join(this.cache(key), "talk.json"), lines);
@@ -239,7 +239,8 @@ export class ClipMaker implements JobWork {
       words = await writeWords({ source: v, spans, said: texts, options: { ...o, narration: wantsVoice ? "ai" : "none" }, pictures, niche: v.rights_status === "owned" ? this.d.niche() : "" }, ai);
     } catch (e) { aiNote(e); } finally { fs.rmSync(path.join(this.cache(key), "see"), { recursive: true, force: true }); }
     else notes.push("Hooks and post texts come from the video's title. With a Gemini or Claude key (Settings → Connections) the app writes better ones.");
-    if (o.narration === "ai" && !wantsVoice) notes.push("No AI voice: it needs a Gemini key in Settings → Connections. You can record your own voice in \"Change clip\".");
+    if (o.narration === "ai" && !wantsVoice) notes.push("No AI voice: get the free voices in \"Make clips\", or add a Gemini key in Settings → Connections. You can record your own voice in \"Change clip\".");
+    if (wantsVoice && !ai) notes.push("Write what the AI voice should say: \"Change clip\" → Voice. Then press \"Make again\".");
     if (o.narration === "own" && spans.length > (o.narration_file ? 1 : 0)) notes.push("Record your voice for each clip in \"Change clip\".");
     stop();
     x.stage("writing_texts", 22);
@@ -289,8 +290,8 @@ export class ClipMaker implements JobWork {
       clip.disclosure.ai_voice = false;
     } else {
       const speak = this.d.speaker();
-      if (!speak) throw new StudioError("not_ready", "The AI voice needs a Gemini key.", { retryable: true, hint: "Add the key in Settings → Connections, record your own voice, or delete the voice text." });
-      const r = await voiceThatFits(text, o.voice, room.seconds, out, speak, signal);
+      if (!speak) throw new StudioError("not_ready", "The AI voice needs the free voices or a Gemini key.", { retryable: true, hint: "Get the free voices in Repurpose → Make clips → Voice-over, add the key in Settings → Connections, record your own voice, or delete the voice text." });
+      const r = await voiceThatFits(text, o.voice, room.seconds, out, speak, signal, o.language);
       clip.narration_text = r.text; seconds = r.seconds; caps = await voiceCaptions(r.text, out, room.at);
       if (r.note) notes.push(`${clip.clip_id}: ${r.note}`);
       clip.disclosure.ai_voice = true;

@@ -300,6 +300,8 @@ export type DubView = Omit<DubProject, "lines"> & {
 };
 /** `share` = 0…1. stage "" = nothing runs any more. */
 export interface DubProgress { id: string; stage: string; share: number; note?: string }
+/** The model that hears a video without a key, for the captions of the other pages. `mb` = what has to be downloaded first (0 = nothing). */
+export interface EarModel { id: SpeechModelId; name: string; mb: number }
 export interface DubState { models: ModelInfo[]; hasAi: boolean; hasGemini: boolean; hasAzure: boolean; running: DubProgress[]; settings: DubSettings }
 /** One finished voice for the player: with pitch, speed, loudness and effect. */
 export interface DubSoundFile { id: string; file: string; at: number; seconds: number }

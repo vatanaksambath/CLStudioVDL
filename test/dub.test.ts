@@ -12,8 +12,10 @@ import { duckTrack, louder, readWav, speechLevel, voiceTrack, VOICE_LEVEL, write
 import { dubAss, lookFilters, makeVideo, mixSound, outSize, subViews } from "../src/main/dub/mix";
 import { maxLetters, shortenLines, translateDub } from "../src/main/dub/translate";
 import { hearWithGemini } from "../src/main/dub/listen";
+import { EditorService } from "../src/main/editor/service";
 import { DubService } from "../src/main/dub/service";
 import { StudioError } from "../src/main/studio/http";
+import { VOICES } from "../src/shared/studio";
 import { aiNote, DEFAULT_DUB, DEFAULT_LOOK, DEFAULT_SOUND, DEFAULT_SUBS, DUB_LANGUAGES, EFFECTS, GEMINI_VOICES, LOCAL_VOICES, LOOKS, guessSeconds, letters, lookMatrix, oldGain, plan, readSubs, samePicture, spoken, subTimes, toSrt, toVtt, voiceService, voiceSpeed, type DubCharacter, type DubLine, type DubProject, type DubSettings } from "../src/shared/dub";
 import type { Settings } from "../src/shared/types";
 import { ffmpeg, ffmpegSays, hasFilter, mediaDuration } from "../src/main/music/ffmpeg";
@@ -347,6 +349,28 @@ test("Khmer in the video: the app asks for the model that can write it", async (
     assert.equal(await s.findSpeakers(p.id, 2), 2); assert.equal(new Set(s.view(p.id).lines.map(l => l.speaker)).size, 2);
     s.stop();
   } finally { say.set({ language: "en", lines: TALK.map(({ hz, text, who }) => ({ hz, text, who })) }); }
+});
+
+test("captions of the other pages without a key: the app asks for the model first, then it hears on this computer", async () => {
+  const s = service({ data: "d6" }), ear = s.ear(); assert.equal(ear.id, "base"); assert.ok(ear.mb > 0);
+  await assert.rejects(s.hearFile(video, 12), (e: any) => e.ear.id === "base" && /free speech model/.test(e.message)); await s.getModel("base"); assert.equal(s.ear().mb, 0);
+  assert.deepEqual((await s.hearFile(video, 12)).map(l => l.text), TALK.map(l => l.text)); assert.ok(!fs.readdirSync(at("d6")).some(f => /^hear-/.test(f)), "the sound for listening is gone");
+  say.set({ language: "km", lines: TALK.map(l => ({ hz: l.hz, who: l.who, text: KM[l.text] })) });
+  try {
+    await assert.rejects(s.hearFile(video, 12), (e: any) => e.ear.id === "omni"); assert.equal(s.ear("km").id, "omni"); await s.getModel("omni");
+    assert.equal((await s.hearFile(video, 12)).length, 4); assert.equal((await s.hearFile(video, 12, "Khmer")).length, 4);
+    const ed = new EditorService({ settings: () => settings, keys: () => ({}), fontsDir: FONTS, log: () => undefined, emit: () => undefined, hear: (...a) => s.hearFile(...a) }), id = ed.create("Zara", "16:9").id; await ed.importMedia(id, [video], true);
+    const r = await ed.autoCaptions(id); assert.ok(r.count >= 4 && !r.needs, JSON.stringify(r).slice(0, 200)); assert.ok(r.project.texts.some(x => x.kind === "caption" && /[ក-៓]/.test(x.text)));
+    const fresh = service({ data: "d7" }), e2 = new EditorService({ settings: () => settings, keys: () => ({}), fontsDir: FONTS, log: () => undefined, emit: () => undefined, hear: (...a) => fresh.hearFile(...a) });
+    assert.equal((await e2.autoCaptions(id)).needs?.id, "base", "the window can ask");
+  } finally { say.set({ language: "en", lines: TALK.map(({ hz, text, who }) => ({ hz, text, who })) }); }
+});
+
+test("an AI voice for the other pages without a key: every name of Google gets its own free voice, a language that is not there is said", async () => {
+  const s = service({ data: "d8" }), names = VOICES.map(v => v.id); assert.equal(s.freeVoice(names), null, "nothing is downloaded without a question"); await s.getModel("voices");
+  const speak = s.freeVoice(names)!, out = at("d8-voice.wav"); await speak("Bamboo is strong.", "Puck", out); assert.ok(readWav(out).samples.length > 20_000);
+  assert.deepEqual(VOICES.map((v, i) => GEMINI_VOICES.find(g => g.id === v.id)!.gender === LOCAL_VOICES[i].gender), VOICES.map(() => true), "a woman stays a woman");
+  await assert.rejects(speak("ឫស្សីរឹងមាំណាស់។", "Kore", out), /do not speak Khmer/); await speak("El bambú es fuerte.", "Kore", out, undefined, "es");
 });
 
 test("languages without spaces: a line is cut between two words, never inside one", async () => {

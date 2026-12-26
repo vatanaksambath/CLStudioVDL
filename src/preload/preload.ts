@@ -1,7 +1,7 @@
 // The only bridge between the UI and the main process. API keys never cross it in plain text
 // (the UI can set a key, but can only read whether one is set).
 import { contextBridge, ipcRenderer, webUtils } from "electron";
-import type { FlowStatus, Job, LogLine, NewJob, PlayerProblem, PreviewProgress, SecretName, Settings, StoryRequest } from "../shared/types";
+import type { FlowStatus, FreeAsk, FreeSays, Job, LogLine, NewJob, PlayerProblem, PreviewProgress, SecretName, Settings, StoryRequest } from "../shared/types";
 import type { LyricLine, MusicProject, PostItem } from "../shared/music";
 import type { EditProject, ExportOptions } from "../shared/editor";
 import type { BrandKit, CalendarItem, CompilationItem, Insight, Platform, PostPack, ReleaseMeta, SafetyReport, ShortMoment, StatsSnapshot, TrendItem, VideoIdea, ChannelStat } from "../shared/grow";
@@ -12,7 +12,7 @@ import type { ClipPatch, ClipSource, DiscoveryResult, HotTopic, QueuePage, Queue
 import type { DownloadRequest, StudioState } from "../main/studio/service";
 import type { ApiStatus } from "../main/studio/api";
 import type { WatchInput } from "../main/studio/schedule";
-import type { DubCharacter, DubExport, DubExportOptions, DubLine, DubListItem, DubListenOptions, DubLogo, DubProgress, DubProject, DubRights, DubSoundFile, DubState, DubView, Gender, ModelInfo, SpeechModelId, VoiceEngine, VoiceInfo } from "../shared/dub";
+import type { DubCharacter, DubExport, DubExportOptions, DubLine, DubListItem, DubListenOptions, DubLogo, DubProgress, DubProject, DubRights, DubSoundFile, DubState, DubView, EarModel, Gender, ModelInfo, SpeechModelId, VoiceEngine, VoiceInfo } from "../shared/dub";
 
 export type { StudioState };
 
@@ -44,6 +44,16 @@ const api = {
   pickImage: (): Promise<string | null> => ipcRenderer.invoke("dialog:image"),
   pickVideo: (): Promise<string | null> => ipcRenderer.invoke("dialog:video"),
   pathForFile: (f: File): string => webUtils.getPathForFile(f),
+
+  /** AI texts without a key: requests that the user takes to a free AI chat. A number = this request is not needed any more. */
+  free: {
+    open: (): Promise<FreeAsk[]> => ipcRenderer.invoke("free:open"),
+    onAsk: (cb: (a: FreeAsk | number) => void) => ipcRenderer.on("free:ask", (_e, a: FreeAsk | number) => cb(a)),
+    /** Null = the answer is fine and the work goes on. */
+    answer: (id: number, text: string): Promise<FreeSays | null> => ipcRenderer.invoke("free:answer", id, text),
+    stop: (id: number): Promise<void> => ipcRenderer.invoke("free:stop", id),
+    paste: (): Promise<string> => ipcRenderer.invoke("free:paste"),
+  },
 
   flowOpen: () => ipcRenderer.invoke("flow:open"),
   flowSignedIn: () => ipcRenderer.invoke("flow:signedIn"),
@@ -114,7 +124,7 @@ const api = {
     thumbs: (id: string): Promise<Record<string, string>> => ipcRenderer.invoke("editor:thumbs", id),
     filmstrip: (id: string, mediaId: string): Promise<string[]> => ipcRenderer.invoke("editor:filmstrip", id, mediaId),
     silences: (id: string, min?: number, db?: number): Promise<{ start: number; end: number }[]> => ipcRenderer.invoke("editor:silences", id, min, db),
-    captions: (id: string, style?: string, words?: number, lang?: string): Promise<{ project: EditProject; count: number; moved: boolean }> => ipcRenderer.invoke("editor:captions", id, style, words, lang),
+    captions: (id: string, style?: string, words?: number, lang?: string): Promise<{ project: EditProject; count: number; moved: boolean; needs?: EarModel }> => ipcRenderer.invoke("editor:captions", id, style, words, lang),
     exportVideo: (id: string, o: ExportOptions): Promise<{ file: string; seconds: number }> => ipcRenderer.invoke("editor:export", id, o),
     cancel: (id: string) => ipcRenderer.invoke("editor:cancel", id),
     fromMusic: (musicId: string, v?: 0 | 1): Promise<EditProject> => ipcRenderer.invoke("editor:fromMusic", musicId, v),
@@ -236,6 +246,8 @@ const api = {
     toEditor: (id: string): Promise<string> => ipcRenderer.invoke("dub:toEditor", id),
     cancel: (id: string): Promise<void> => ipcRenderer.invoke("dub:cancel", id),
     getModel: (m: SpeechModelId): Promise<ModelInfo[]> => ipcRenderer.invoke("dub:getModel", m),
+    /** The model that hears a video without a key, and what has to be downloaded first. */
+    ear: (language?: string): Promise<EarModel> => ipcRenderer.invoke("dub:ear", language),
     stopModel: (): Promise<void> => ipcRenderer.invoke("dub:stopModel"),
     removeModel: (m: SpeechModelId): Promise<ModelInfo[]> => ipcRenderer.invoke("dub:removeModel", m),
     pickSubs: (): Promise<string | null> => ipcRenderer.invoke("dialog:subs"),
@@ -251,6 +263,8 @@ const api = {
     safety: (id: string): Promise<SafetyReport> => ipcRenderer.invoke("posts:safety", id),
     safetyAll: (): Promise<Record<string, SafetyReport>> => ipcRenderer.invoke("posts:safetyAll"),
     reject: (id: string): Promise<PostItem[]> => ipcRenderer.invoke("posts:reject", id),
+    /** The user has posted it on the website. */
+    byHand: (id: string): Promise<PostItem[]> => ipcRenderer.invoke("posts:byHand", id),
     remove: (id: string): Promise<PostItem[]> => ipcRenderer.invoke("posts:remove", id),
     onChange: (cb: (items: PostItem[]) => void) => ipcRenderer.on("music:posts", (_e, i) => cb(i)),
     fbCheck: (): Promise<{ id: string; name: string }> => ipcRenderer.invoke("fb:check"),

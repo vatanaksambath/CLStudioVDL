@@ -6,7 +6,7 @@ import { TRANSITIONS, FILTERS, NO_ADJUST } from "../shared/editor";
 import type { EditOp } from "../main/editor/ops";
 import { at, clipLen, duration, layout } from "../main/editor/timeline";
 import { cmd, words } from "./i18n";
-import { AUDIO_EXT, VIDEO_EXT, VIDEO_IMAGE_EXT, askAbout, dropFiles, errMsg, openTab, showError, showShortcuts, toast } from "./ui";
+import { AUDIO_EXT, VIDEO_EXT, VIDEO_IMAGE_EXT, askAbout, dropFiles, ears, errMsg, openTab, showError, showShortcuts, toast } from "./ui";
 import { onCopy, playUrl, watchPlayer } from "./player";
 
 const api = (window as unknown as { api: Api }).api;
@@ -484,7 +484,9 @@ $("eSil").onclick = () => cur && run("Silences", async () => {
 });
 $("eCaps").onclick = () => cur && run("Captions", async () => {
   if (cur!.texts.some(x => x.kind === "caption") && !(await ask("Replace the existing captions?", "", { ok: "Replace" }))) return;
-  const r = await api.editor.captions(cur!.id, gv("eCapStyle"));
+  const id = cur!.id; if (!(await ears())) return;
+  let r = await api.editor.captions(id, gv("eCapStyle"));
+  if (r.needs) { if (!(await ears(r.needs))) return; r = await api.editor.captions(id, gv("eCapStyle")); }          // this language needs another model
   if (r.project.id === cur?.id) { cur = { ...r.project, canUndo: true }; show(); }
   if (r.moved) toast("You changed the clips while the captions were being made. Please check the times of the captions, or make them again.", "warn", { ms: 12000 });
 });

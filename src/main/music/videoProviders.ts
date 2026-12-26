@@ -8,6 +8,7 @@ import { HD, facts, stillInput } from "../editor/media";
 import type { Aspect, VideoProviderId } from "../../shared/music";
 
 export interface AnimateJob {
+  /** "" = Flow makes the clip from the words alone. */
   image: string; prompt: string; seconds: number; aspect: Aspect; out: string; signal?: AbortSignal; log?: (m: string) => void;
   sing?: boolean;                                   // the character sings to camera (mouth movement allowed)
   onMeta?: (m: { videoId?: string }) => void;       // Kling's id of the made video (needed for lip-sync)
@@ -173,7 +174,7 @@ export class FlowProvider implements VideoProvider {
   id = "flow" as const;
   constructor(private driver: FlowLike) {}
   async animate(job: AnimateJob): Promise<string> {
-    const url = await this.driver.generate(job.prompt, { imagePath: job.image, aspect: job.aspect, seconds: Math.round(job.seconds), signal: job.signal ?? new AbortController().signal });
+    const url = await this.driver.generate(job.prompt, { imagePath: job.image || undefined, aspect: job.aspect, seconds: Math.round(job.seconds), signal: job.signal ?? new AbortController().signal });
     return this.driver.download(url, job.out);
   }
 }

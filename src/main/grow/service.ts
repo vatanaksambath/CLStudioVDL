@@ -403,14 +403,14 @@ export class GrowService {
       const music = [...new Set(this.calendar.list().filter(x => ids.includes(x.id) && x.musicId).map(x => x.musicId!))];
       const ready = music.filter(id => { try { const p = this.d.music.get(id); return !!p.audio && !p.outputs.full; } catch { return false; } });
       if (!ready.length) throw new Error("No planned video has its song yet. Drop each song file into its music project first.");
-      const ai = hasAi(this.d.settings().ai, this.d.keys());
+      const ai = !!this.ai();
       for (const [i, id] of ready.entries()) {
         if (signal.aborted) break;
         const t = this.d.music.get(id).song?.title ?? id;
         this.progress(`Video ${i + 1}/${ready.length}: ${t}`, i, ready.length);
         try {
           await this.d.music.planStoryboard(id, ai);
-          await this.d.music.generateImages(id);
+          if (!this.d.music.fromWords()) await this.d.music.generateImages(id);
           await this.d.music.animate(id);
           if (this.d.music.canLipSync()) await this.d.music.lipSync(id);
           await this.d.music.render(id, "final");

@@ -98,7 +98,7 @@ async function setupChecks(s: Settings): Promise<Check[]> {
   const conn = () => openTab("settings", ".conns");
   return [
     { done: localStorage.getItem("mkSet") === "1", title: "Choose your countries", text: "High-paying markets: US, UK, Germany, Nordics…", go: () => openTab("settings", "#mkFs") },
-    { done: s.ai.hasGeminiKey, title: "Add a Gemini key", text: "Pictures (Nano Banana Pro), lyric timing, songs", go: conn },
+    { done: s.ai.hasGeminiKey, title: "Add a Gemini key", text: "Texts, pictures and lyric timing run by themselves. Without it you copy and paste with a free AI chat.", go: conn, optional: true },
     { done: flowOk, title: "Sign in to Google Flow", text: "Animates scenes with your Google AI plan", go: () => openTab("flow") },
     { done: s.ai.hasClaudeKey, title: "Add a Claude key", text: "Claude edits videos for you in the Video Editor", go: conn, optional: true },
     { done: s.grow.hasYoutubeKey, title: "Add a YouTube key", text: "Trends and your channel numbers", go: conn, optional: true },
@@ -188,9 +188,9 @@ export async function openOnboarding() {
       picker = marketPicker(page.querySelector("#oMk")!, page.querySelector("#oPre"), c => void changed(c));
       picker.set(codes); await changed(codes);
     }
-    if (step === 2) page.innerHTML = `<h2>Connect the AI</h2><p class="muted">Keys are encrypted on this computer and only sent to that service. Press Test to check.</p>
-      ${keyRow("oGem", "Gemini API key (needed)", "aistudio.google.com → Get API key. Makes pictures, times lyrics, writes songs.", "gemini", cur.ai.hasGeminiKey)}
-      ${keyRow("oCla", "Claude API key (optional)", "platform.claude.com → API keys. Claude edits your videos and writes the best stories.", "claude", cur.ai.hasClaudeKey)}`;
+    if (step === 2) page.innerHTML = `<h2>Connect the AI (optional)</h2><p class="muted">You can skip this. Without a key the app gives you the request, and you copy and paste it with a free AI chat (Gemini, ChatGPT or Claude). With a key everything runs by itself.</p>
+      ${keyRow("oGem", "Gemini API key", "Free plan for texts: aistudio.google.com → Get API key. Writes, translates, times lyrics and makes pictures.", "gemini", cur.ai.hasGeminiKey)}
+      ${keyRow("oCla", "Claude API key", "platform.claude.com → API keys. Claude edits your videos and writes the best stories. Keys are encrypted on this computer.", "claude", cur.ai.hasClaudeKey)}`;
     if (step === 3) page.innerHTML = `<h2>Your accounts</h2><p class="muted">Clips are made with your own Google Flow account. Flow opens in your own browser: sign in there once, on Google's normal page.</p>
       <div class="okey"><label>Google Flow (Veo)<span class="muted small" id="oFlowSt">Not checked yet</span></label><button id="oFlow" class="primary">${icon("login")} Open Google Flow</button><button id="oFlowDone" class="primary" hidden>I'm signed in</button></div>
       ${keyRow("oYt", "YouTube Data API key (optional)", "For trends in your countries and your channel numbers. Free quota 10,000 a day.", "youtube", cur.grow.hasYoutubeKey)}

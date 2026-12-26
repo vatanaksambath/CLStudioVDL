@@ -1,6 +1,6 @@
 // AI texts without a key: the user copies the request into any free AI chat (Gemini, ChatGPT, Claude) and pastes the answer back.
 import { z } from "zod";
-import type { FreeAsk } from "../../shared/types";
+import type { FreeAsk, FreeSays } from "../../shared/types";
 
 const MARK = "ANSWER FORMAT:";
 export interface FreeOpts<T> { title: string; part?: [number, number]; signal?: AbortSignal; /** What is wrong with a complete answer (null = nothing). */ check?: (v: T) => string | null }
@@ -15,7 +15,10 @@ export const freeChat = {
   /** For a window that was loaded again. */
   open: (): FreeAsk[] => [...waiting.values()].map(w => w.ask),
   /** A pasted answer. Null = it is fine and the work goes on, otherwise what is wrong with it. */
-  answer: (id: number, text: string): string | null => waiting.get(id)?.check(text) ?? null,
+  answer(id: number, text: string): FreeSays | null {
+    const why = waiting.get(id)?.check(text);
+    return why ? { text: why, again: /^(Paste|This is)/.test(why) ? undefined : `${why} Write the whole answer again, complete, as one JSON object in one code block, in the format I asked for.` } : null;
+  },
   stop: (id: number) => waiting.get(id)?.stop(),
 };
 

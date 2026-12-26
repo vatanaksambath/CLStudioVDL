@@ -212,7 +212,7 @@ export class MusicService {
       if (!lines.length) throw new Error("No lyrics. Paste the lyrics you used in Suno (Suno may have changed some words).");
       if (mode === "ai") {
         const key = this.d.keys().geminiKey;
-        if (!key) throw new Error("Auto-timing listens to the song with Gemini: add your Gemini API key in Settings.");
+        if (!key) throw new Error("Auto-timing listens to the song with Gemini: add your Gemini API key in Settings → Connections. Without a key: press \"Spread evenly\", then play the song and tap Space at the start of every line.");
         this.d.log("Gemini is listening to the song to time each line…");
         p.lyrics = await alignWithGemini(p.audio, lines, key, this.d.settings().ai.geminiModel, p.analysis.duration);
       } else {
@@ -315,7 +315,7 @@ export class MusicService {
   async generateImages(id: string, sceneIds?: number[], force = false, variant?: Variant): Promise<MusicProject> {
     return this.task(id, "Making pictures", async signal => {
       const key = this.d.keys().geminiKey;
-      if (!key) throw new Error("Pictures are made with Gemini (Nano Banana Pro): add your Gemini API key in Settings → Connections.");
+      if (!key) throw new Error("Pictures are made with Gemini (Nano Banana Pro): add your Gemini API key in Settings → Connections. Without a key: press \"Animate all\", then Flow makes every clip from the words. Or use your own pictures.");
       const p0 = this.get(id);
       const formats = projectFormats(p0);
       const jobs = this.variants(p0, variant).flatMap(v => p0.scenes
@@ -377,16 +377,19 @@ export class MusicService {
     }
   }
 
+  /** Without a Gemini key the app makes no pictures. Then Flow makes the clips from the words alone. */
+  fromWords(): boolean { return this.d.settings().music.videoProvider === "flow" && !this.d.keys().geminiKey; }
+
   async animate(id: string, sceneIds?: number[], force = false, variant?: Variant): Promise<MusicProject> {
     return this.task(id, "Animating scenes", async signal => {
       const g = this.d.settings().music;
-      const prov = this.provider();
+      const prov = this.provider(), words = this.fromWords();
       const p0 = this.get(id);
       const formats = projectFormats(p0);
       const jobs = this.variants(p0, variant).flatMap(v => p0.scenes
-        .filter(s => mediaOf(s, v).image && (sceneIds ? sceneIds.includes(s.id) : true) && (force || sceneIds || mediaOf(s, v).clipStatus !== "done"))
+        .filter(s => (mediaOf(s, v).image || words) && (sceneIds ? sceneIds.includes(s.id) : true) && (force || sceneIds || mediaOf(s, v).clipStatus !== "done"))
         .map(s => ({ s, v })));
-      if (!jobs.length) throw new Error("Make the pictures first (scenes without a picture are skipped).");
+      if (!jobs.length) throw new Error(words ? "Every scene has its clip." : "Make the pictures first (scenes without a picture are skipped).");
       let done = 0;
       // Flow makes one clip at a time in its window; one shape after the other (fewer shape switches in Flow)
       for (const v of [0, 1] as Variant[]) {
@@ -400,7 +403,7 @@ export class MusicService {
             const s = p.scenes[sc.id], m = mediaOf(s, v);
             const out = path.join(p.dir, "clips", `scene_${String(sc.id + 1).padStart(2, "0")}${tag}_${prov.id}_${Date.now() % 100000}.mp4`);
             let videoId: string | undefined;
-            await prov.animate({ image: m.image!, prompt: s.motionPrompt || s.imagePrompt, seconds: g.clipSeconds, aspect: formats[v], out, signal, log: msg => this.d.log(msg),
+            await prov.animate({ image: m.image ?? "", prompt: m.image ? s.motionPrompt || s.imagePrompt : [s.imagePrompt, s.motionPrompt].filter(Boolean).join("\n"), seconds: g.clipSeconds, aspect: formats[v], out, signal, log: msg => this.d.log(msg),
               sing: !!s.sing, onMeta: meta => { videoId = meta.videoId; } });
             this.markMedia(id, sc.id, v, { clip: out, clipStatus: "done", klingVideoId: videoId, lipsync: undefined, lipsyncStatus: s.sing ? "todo" : undefined });
           } catch (e) {
@@ -539,7 +542,7 @@ export class MusicService {
     const need = vs.reduce((a: number, v) => a + per(v), 0) || p.scenes.length * vs.length || g.maxScenes * vs.length;
     const pics = vs.reduce((a: number, v) => a + p.scenes.filter(s => s.imageOf === undefined && mediaOf(s, v).imageStatus !== "done").length, 0);
     const sing = p.scenes.filter(s => s.sing).length * vs.length;
-    return `${pics} pictures (Gemini) · ${estimateCost(g.videoProvider, need, g.clipSeconds, g.klingMode)}${sing ? ` · ${sing} lip-sync clips` : ""}${vs.length > 1 ? " · 2 shapes" : ""}`;
+    return `${this.fromWords() ? "no pictures: Flow makes the clips from the words" : `${pics} pictures (Gemini)`} · ${estimateCost(g.videoProvider, need, g.clipSeconds, g.klingMode)}${sing ? ` · ${sing} lip-sync clips` : ""}${vs.length > 1 ? " · 2 shapes" : ""}`;
   }
 
   // ------------------------------------------------------------ 6. render
@@ -622,6 +625,12 @@ export class MusicService {
 
   updatePost(postId: string, patch: Partial<Pick<PostItem, "caption" | "title" | "scheduledAt">>): PostItem[] {
     const items = this.posts().map(x => (x.id === postId && (x.status === "pending" || x.status === "failed") ? { ...x, ...patch } : x));
+    this.savePosts(items); return items;
+  }
+
+  /** The user has posted it by hand on the website. */
+  postedByHand(postId: string): PostItem[] {
+    const items = this.posts().map(x => (x.id === postId ? { ...x, status: "posted" as const, byHand: true, error: undefined } : x));
     this.savePosts(items); return items;
   }
 

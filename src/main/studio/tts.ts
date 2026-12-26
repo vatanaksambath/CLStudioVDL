@@ -10,7 +10,8 @@ import { lettersOf, shortCaptions } from "./captions";
 import { StudioError } from "./http";
 
 /** Speaks the text into a sound file (wav). Tests replace it. */
-export type Speaker = (text: string, voice: string, out: string, signal?: AbortSignal) => Promise<void>;
+/** `language` = the wanted language of the texts ("" = of the video), for voices that have to know it. */
+export type Speaker = (text: string, voice: string, out: string, signal?: AbortSignal, language?: string) => Promise<void>;
 
 const known = new Map<string, string>();
 /** Newest voice model of the key: "flash" before "pro", because it is faster and has a free limit. */
@@ -78,11 +79,11 @@ const TRIM = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=
  * Voice that fits into `seconds`: a little too long = spoken up to 25 % faster; much too long = the last sentences are left out and it is made once more.
  * Returns the text that is really spoken.
  */
-export async function voiceThatFits(text: string, voice: string, seconds: number, out: string, speak: Speaker, signal?: AbortSignal): Promise<{ text: string; seconds: number; note: string | null }> {
+export async function voiceThatFits(text: string, voice: string, seconds: number, out: string, speak: Speaker, signal?: AbortSignal, language?: string): Promise<{ text: string; seconds: number; note: string | null }> {
   const raw = `${out}.raw.wav`;
   let t = text.trim(), note: string | null = null;
   for (let n = 0; ; n++) {
-    await speak(t, voice, raw, signal);
+    await speak(t, voice, raw, signal, language);
     await ffmpeg(["-i", raw, "-af", TRIM, "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", out], { signal });
     const d = await mediaDuration(out);
     if (d < 0.4) throw new StudioError("bad_response", "The AI voice is empty.", { hint: "Press Retry, or record your own voice.", retryable: true });

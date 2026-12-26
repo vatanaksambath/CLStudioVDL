@@ -1,7 +1,7 @@
 import { GUIDE_URL, LATEST_API, RELEASES_URL } from "../shared/app";
 import fs from "node:fs";
 import path from "node:path";
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell, systemPreferences } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell, systemPreferences } from "electron";
 import { MusicService, type Variant } from "./music/service";
 import { GrowService, type GrowSource } from "./grow/service";
 import { StudioService, type DownloadRequest } from "./studio/service";
@@ -25,6 +25,7 @@ import { FlowBrowser } from "./flow/browser";
 import { FlowDriver } from "./flow/driver";
 import { loadSelectors } from "./flow/selectors";
 import { BUSY } from "./gemini";
+import { freeChat } from "./ai/free";
 import { getApiKeys, getSecret, getSettings, keysInKeychain, leaveKeychain, setApiKey, updateSettings } from "./settings";
 import { generateStory, planToJobs, type StoryPlan } from "./story/story";
 import { TEMPLATES } from "./story/templates";
@@ -94,6 +95,12 @@ function macMenu(): void {
 }
 
 function registerIpc(): void {
+  // AI texts without a key: the window shows the request, and the user brings the answer of a free AI chat
+  freeChat.start(a => ui?.webContents.send("free:ask", a));
+  ipcMain.handle("free:open", () => freeChat.open());
+  ipcMain.handle("free:answer", (_e, id: number, text: string) => freeChat.answer(id, String(text)));
+  ipcMain.handle("free:stop", (_e, id: number) => freeChat.stop(id));
+  ipcMain.handle("free:paste", () => clipboard.readText());
   ipcMain.handle("app:info", async () => ({
     version: app.getVersion(), machineId: machineId(), templates: TEMPLATES.map(t => ({ id: t.id, name: t.name })),
     license: await verifyLicense(getSettings().licenseKey),
@@ -238,6 +245,7 @@ function registerIpc(): void {
   ipcMain.handle("music:queuePost", (_e, id: string, kind: "full" | "hook" | "alt") => music.queuePost(id, kind));
   ipcMain.handle("conn:test", (_e, which: ConnectionId) => testConnection(which, { music, flow: () => driver.status() }));
   ipcMain.handle("posts:list", () => music.posts());
+  ipcMain.handle("posts:byHand", (_e, id: string) => music.postedByHand(id));
   ipcMain.handle("posts:update", (_e, id: string, patch: Partial<PostItem>) => music.updatePost(id, patch));
   // approve = safety check first; a failed check blocks, warnings need the user's OK (acceptWarnings)
   ipcMain.handle("posts:approve", (_e, id: string, acceptWarnings?: boolean) => grow.approve(id, !!acceptWarnings));
@@ -357,7 +365,7 @@ function registerIpc(): void {
   db("toReview", (id: string) => dub.toReview(id));
   db("toEditor", (id: string) => dub.toEditor(id));
   db("cancel", (id: string) => dub.cancel(id));
-  db("getModel", (m: SpeechModelId) => dub.getModel(m));
+  db("getModel", (m: SpeechModelId) => dub.getModel(m)); db("ear", (language?: string) => dub.ear(language));
   db("stopModel", () => dub.stopModel());
   db("removeModel", (m: SpeechModelId) => dub.removeModel(m));
   ipcMain.handle("dialog:subs", pick("Subtitles", ["srt", "vtt"]));
@@ -381,7 +389,7 @@ app.whenReady().then(async () => {
     dataDir: app.getPath("userData"),
     log, emit: (ch, data) => ui?.webContents.send(ch, data),
   });
-  editor = new EditorService({ settings: getSettings, keys: getApiKeys, fontsDir: FONTS_DIR(), log,
+  editor = new EditorService({ settings: getSettings, keys: getApiKeys, fontsDir: FONTS_DIR(), log, hear: (file, seconds, language, o) => dub.hearFile(file, seconds, language, o),
     emit: (ch, data) => ui?.webContents.send(ch, data) });
   assistant = new EditAssistant({
     editor,
@@ -405,7 +413,7 @@ app.whenReady().then(async () => {
   studio = new StudioService({
     settings: getSettings, updateSettings, keys: getApiKeys, secret: getSecret, setSecret: (n, v) => void setApiKey(n, v),
     dataDir: path.join(app.getPath("userData"), "studio"), fontsDir: FONTS_DIR(), faceFile: path.join(app.getAppPath(), "assets", "vision", "facefinder"), version: app.getVersion(),
-    queueFile: (...a) => music.queueFile(...a), fileInUse: f => music.posts().some(p => path.resolve(p.video) === path.resolve(f)) || editor.uses(f) || dub.uses(f), editor, log, emit: (ch, data) => ui?.webContents.send(ch, data),
+    queueFile: (...a) => music.queueFile(...a), fileInUse: f => music.posts().some(p => path.resolve(p.video) === path.resolve(f)) || editor.uses(f) || dub.uses(f), editor, ear: () => (dub.ear().mb ? null : (sound, seconds) => dub.hearFile(sound, seconds)), freeVoice: names => dub.freeVoice(names), log, emit: (ch, data) => ui?.webContents.send(ch, data),
     ...(fake ? { bases: { youtube: `${fake}/yt`, graph: `${fake}/graph`, bilibili: `${fake}/bili`, bilibiliSearch: `${fake}/bilisearch`, tiktokWeb: `${fake}/ttweb`, youtubeWeb: `${fake}/ytweb`, archive: `${fake}/ia`, commons: `${fake}/wm`, nasa: `${fake}/nasa`, peertube: `${fake}/pt` } } : {}),
   });
   dub = new DubService({

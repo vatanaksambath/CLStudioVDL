@@ -92,3 +92,5 @@ export interface PreviewProgress { file: string; kind: "picture" | "sound"; name
 
 /** AI texts without a key: a request that the user copies into a free AI chat. */
 export interface FreeAsk { id: number; title: string; part?: [number, number]; text: string }
+/** What is wrong with a pasted answer. `again` = a message for the chat, when the chat has to write it again. */
+export interface FreeSays { text: string; again?: string }

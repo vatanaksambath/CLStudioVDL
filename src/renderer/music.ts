@@ -4,7 +4,7 @@ import { openEdit } from "./editor";
 import type { Aspect, LyricLine, MusicProject, MusicRenderSettings, PostItem, Scene, SceneMedia } from "../shared/music";
 import type { SafetyReport } from "../shared/grow";
 import { projectFormats } from "../shared/music";
-import { AUDIO_EXT, IMAGE_EXT, ask as askAny, askAbout, copyText, dropFiles, emptyState, errMsg, flash, icon, redraw, showError, toast } from "./ui";
+import { AUDIO_EXT, IMAGE_EXT, ask as askAny, askAbout, copyText, dropFiles, emptyState, errMsg, flash, icon, modal, redraw, showError, toast } from "./ui";
 
 const api = (window as unknown as { api: Api }).api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -292,7 +292,7 @@ function showScenes() {
   const aspect: Aspect = f[view];
   const shape = aspect === "16:9" ? "wide" : aspect === "1:1" ? "square" : "";
   const st = (s: Scene["imageStatus"], err?: string) => s === "working" ? "⏳" : s === "failed" ? `❌ <span class="err">${esc(err ?? "")}</span>` : s === "done" ? "✅" : "";
-  const maxSing = (settingsCache?.music.clipSeconds ?? 5) + 0.05;
+  const maxSing = (settingsCache?.music.clipSeconds ?? 5) + 0.05, fromWords = () => !!settingsCache && settingsCache.music.videoProvider === "flow" && !settingsCache.ai.hasGeminiKey;          // no key for pictures: Flow makes the clips from the words
   const prev = new Map<string, string>();
   document.querySelectorAll<HTMLTextAreaElement>("#mScenes textarea").forEach(t => prev.set(`${t.dataset.s}:${t.dataset.f}`, t.value));
   $("mScenes").innerHTML = p.scenes.map(s => { const m = media(s, view); return `
@@ -312,7 +312,7 @@ function showScenes() {
       <label>Motion prompt<textarea rows="2" data-s="${s.id}" data-f="motionPrompt">${esc(prev.get(`${s.id}:motionPrompt`) ?? s.motionPrompt)}</textarea></label>
       <div class="btns">
         <button data-act="img" ${s.imageOf !== undefined ? "disabled title='Uses the picture of an earlier scene'" : ""}>🖼 ${m.image ? "Redo" : "Make"} picture</button>
-        <button data-act="anim" ${m.image ? "" : "disabled"}>🎞 ${m.clip ? "Redo" : "Animate"}</button>
+        <button data-act="anim" ${m.image || fromWords() ? "" : "disabled"}>🎞 ${m.clip ? "Redo" : "Animate"}</button>
         <button data-act="ownImg">Use my picture</button>
         <button data-act="ownClip">Use my clip</button>
         <label class="chk small" title="${s.end - s.start > maxSing ? "Too long for one clip: turn on Lip-sync in Settings and re-plan to split it" : "Close-up where she sings this part"}">
@@ -457,6 +457,7 @@ function renderPosts(items: PostItem[]) {
       <div>
         <div class="row wrap"><span class="st ${i.status}">${i.status}</span><b>${esc(i.title)}</b><span class="muted small">${i.kind === "hook" ? "Reel (chorus clip)" : i.kind === "edit" ? (i.from === "short" ? "Short (Grow)" : i.from === "repurpose" ? "Repurpose clip" : i.from === "dub" ? "Dubbing" : "Video Editor") : "Full song"}${i.aspect ? ` ${i.aspect}` : ""} · ${new Date(i.createdAt).toLocaleString()}</span></div>
         ${i.error ? `<div class="err">${esc(i.error)}</div>` : ""}
+        ${i.byHand ? `<div class="small">You posted it yourself.</div>` : ""}
         ${i.postId ? `<div class="small">Facebook id ${esc(i.postId)}${i.scheduledAt ? ` · scheduled ${new Date(i.scheduledAt).toLocaleString()}` : ""}</div>` : ""}
         <label>Caption<textarea rows="6" data-f="caption" ${i.status === "pending" || i.status === "failed" ? "" : "disabled"}>${esc(i.caption)}</textarea></label>
         <label>Title (long videos)<input data-f="title" value="${esc(i.title)}" ${i.status === "pending" || i.status === "failed" ? "" : "disabled"} /></label>
@@ -465,11 +466,34 @@ function renderPosts(items: PostItem[]) {
           <label>Post time (empty = now) <input type="datetime-local" data-f="scheduledAt" value="${toLocalInput(i.scheduledAt)}" /></label>
           <label>Good times to post (your time = there) <select data-times><option value="">choose…</option>${times.map(t => `<option value="${t.iso}">${esc(t.label)}</option>`).join("")}</select></label>
         </div>
-        <div class="row"><button class="primary" data-act="approve">✅ Approve &amp; post</button><button data-act="reject">Reject</button><button data-act="remove">🗑</button></div>` :
+        <div class="row"><button class="primary" data-act="approve">✅ Approve &amp; post</button><button data-act="hand">${icon("upload")} Post it yourself</button><button data-act="reject">Reject</button><button data-act="remove">🗑</button></div>` :
         `<div class="row"><button data-act="remove">🗑 Remove from list</button></div>`}
         ${i.status === "pending" || i.status === "failed" ? safetyHtml(reports[i.id]) : ""}
       </div>
     </div>`).join("") || emptyState("send", "Nothing to review yet", "Render a music video or export an edit and send it here. Each video waits for your OK and gets a monetization check first.", `<button data-go="music">${icon("music")} Go to Music Video</button>`));
+}
+const PAGES = [["Facebook", "https://www.facebook.com/reels/create"], ["YouTube", "https://studio.youtube.com/"], ["TikTok", "https://www.tiktok.com/upload"], ["Instagram", "https://www.instagram.com/"]] as const;
+/** Without a connection to Facebook, and for all other platforms: the user uploads the video on the website, the app gives the file and the texts. */
+async function postByHand(id: string) {
+  const i = (await api.posts.list()).find(x => x.id === id); if (!i) return;
+  const r = await api.posts.safety(id).catch(() => null), bad = r?.items.filter(x => x.level === "fail" || x.level === "warn") ?? [];
+  const w = modal(`<div class="mhead"><h3>${icon("upload")} Post it yourself</h3><button class="ghost icon" data-h="close" title="Close">${icon("x")}</button></div>
+    <p class="mbody">No key and no connection is needed. “${esc(i.title)}”</p>
+    ${bad.map(x => `<div class="hint warn">${icon("warn")}<span><b>${esc(x.label)}:</b> ${esc(x.detail)}</span></div>`).join("")}
+    <ol class="fsteps">
+      <li><b>Open the website and choose "Upload"</b><div class="row wrap">${PAGES.map(([n, url]) => `<button data-url="${url}">${icon("link")} ${n}</button>`).join("")}</div></li>
+      <li><b>Give it the video</b><div class="row wrap"><button data-h="file">${icon("folder")} Show the video file</button></div><small>Drag the file into the upload window.</small></li>
+      <li><b>Paste the text</b><div class="row wrap"><button data-h="caption">${icon("copy")} Copy caption + hashtags</button><button data-h="title">${icon("copy")} Copy title</button></div></li>
+    </ol><div class="mfoot"><button data-h="close">Close</button><button class="primary" data-h="done">${icon("check")} I posted it</button></div>`, "free");
+  w.el.addEventListener("click", async e => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button"), a = b?.dataset.h; if (!b) return;
+    if (b.dataset.url) await api.openUrl(b.dataset.url);
+    if (a === "file") await api.showItem(i.video);
+    if (a === "caption") await copyText(i.caption, b);
+    if (a === "title") await copyText(i.title, b);
+    if (a === "done") { renderPosts(await api.posts.byHand(id)); toast("Marked as posted.", "ok"); }
+    if (a === "done" || a === "close") w.close();
+  });
 }
 async function savePostFields(card: HTMLElement) {
   const id = card.dataset.id!;
@@ -510,6 +534,7 @@ $("rvList").addEventListener("click", async e => {
     b.disabled = false;
   }
   if (b.dataset.act === "check") { b.disabled = true; await savePostFields(card); const r = await run("Check", () => api.posts.safety(id)); if (r) reports[id] = r; renderPosts(await api.posts.list()); }
+  if (b.dataset.act === "hand") { await savePostFields(card); await postByHand(id); }
   if (b.dataset.act === "reject") await api.posts.reject(id);
   if (b.dataset.act === "remove" && (await askAny("Remove from the list?", "The video file is kept.", { ok: "Remove" }))) await api.posts.remove(id);
 });

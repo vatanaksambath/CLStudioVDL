@@ -6,7 +6,7 @@ import path from "node:path";
 import { randomBytes } from "node:crypto";
 import {
   SOURCE_PLATFORMS, cleanOptions, postText, type ClipPatch, type ClipSource, type DiscoveryResult, type QueuePage, type QueueQuery, type RepurposeOptions, type RightsInput,
-  type SourcePlatform, type SourceVideo, type StudioClip, type StudioJob, type StudioSettings, type TrendQuery, type Watch,
+  type SourcePlatform, type SourceVideo, type StudioClip, type StudioJob, type StudioSettings, type TrendQuery, type Watch, VOICES,
 } from "../../shared/studio";
 import type { CheckItem, RepurposeUse } from "../../shared/grow";
 import type { PostItem } from "../../shared/music";
@@ -47,6 +47,10 @@ export interface StudioDeps {
   queueFile(video: string, title: string, caption: string, aspect: string, duration: number, project: string, from: "repurpose"): PostItem;
   fileInUse?(file: string): boolean;            // a post in Review or a Video Editor project needs this file
   editor?: { create(name: string, aspect: "9:16"): { id: string }; importMedia(id: string, files: string[], add: boolean): Promise<unknown> };
+  /** Hears a sound on this computer, for captions without a key. Null = its model has to be downloaded first. */
+  ear?(): Listener | null;
+  /** The free voices of this computer, for an AI voice without a key. Null = they have to be downloaded first. */
+  freeVoice?(names: string[]): Speaker | null;
   log(msg: string, level?: "info" | "warn" | "error"): void;
   emit(channel: string, data: unknown): void;
   // replaced in tests (and by the UI test's local fake services)
@@ -55,7 +59,7 @@ export interface StudioDeps {
 
 export interface SourceStatus { id: string; name: string; kind: SourceAdapter["kind"]; platforms: SourcePlatform[]; missing: string | null }
 export interface PlatformStatus { id: SourcePlatform; name: string; group: string; on: boolean; can: Record<"trending" | "keyword" | "hashtag" | "creator" | "links" | "files", string | null> }    // text = the adapter that does it
-export interface StudioState { sources: SourceStatus[]; platforms: PlatformStatus[]; watches: Watch[]; jobs: StudioJob[]; counts: QueuePage["counts"]; root: string; api: ApiStatus; ai: boolean; hears: boolean; speaks: boolean }
+export interface StudioState { sources: SourceStatus[]; platforms: PlatformStatus[]; watches: Watch[]; jobs: StudioJob[]; counts: QueuePage["counts"]; root: string; api: ApiStatus; ai: boolean; hears: boolean; speaks: boolean; /** The AI voice speaks with the free voices of this computer (no key). */ freeVoices: boolean }
 export interface DownloadRequest { auto_repurpose?: boolean; options?: Partial<RepurposeOptions> & { preset?: string }; concurrency?: number }
 
 export class StudioService {
@@ -104,12 +108,12 @@ export class StudioService {
   private listener(): Listener | undefined {
     if (this.d.listener) return this.d.listener;
     const key = this.d.keys().geminiKey;
-    return key ? (audio, seconds) => transcribeWithGemini(audio, key, this.d.settings().ai.geminiModel, seconds) : undefined;
+    return key ? (audio, seconds) => transcribeWithGemini(audio, key, this.d.settings().ai.geminiModel, seconds) : this.d.ear?.() ?? undefined;
   }
   private speaker(): Speaker | undefined {
     if (this.d.speaker) return this.d.speaker;
     const key = this.d.keys().geminiKey;
-    return key ? geminiSpeaker(key, this.d.settings().studio.ttsModel, "a warm, lively storyteller voice") : undefined;
+    return key ? geminiSpeaker(key, this.d.settings().studio.ttsModel, "a warm, lively storyteller voice") : this.d.freeVoice?.(VOICES.map(v => v.id)) ?? undefined;
   }
 
   // ------------------------------------------------------------ overview
@@ -122,7 +126,7 @@ export class StudioService {
         id: p.id, name: p.name, group: p.group, on: !s.disabled.includes(p.id),
         can: { ...(Object.fromEntries((["trending", "keyword", "hashtag", "creator"] as const).map(m => [m, by(p.id, a => !!a.discover && a.modes(p.id).includes(m))])) as Record<"trending" | "keyword" | "hashtag" | "creator", string | null>), links: by(p.id, a => !!a.byLink), files: givesFiles(c, p.id, list)?.name ?? null },
       })),
-      watches: this.watches.all(), jobs: this.jobs.list(), counts: this.library.query({ per_page: 1 }).counts, root: this.root(), api: this.api.status(), ai: !!this.ai(), hears: !!this.listener(), speaks: !!this.speaker(),
+      watches: this.watches.all(), jobs: this.jobs.list(), counts: this.library.query({ per_page: 1 }).counts, root: this.root(), api: this.api.status(), ai: !!this.ai(), hears: !!this.listener(), speaks: !!this.speaker(), freeVoices: !this.d.speaker && !this.d.keys().geminiKey,
     };
   }
 

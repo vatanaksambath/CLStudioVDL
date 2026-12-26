@@ -2,6 +2,7 @@
 // Every change goes through apply(), which keeps undo/redo history (in memory, 100 steps).
 import fs from "node:fs";
 import path from "node:path";
+import type { EarModel } from "../../shared/dub";
 import type { Settings } from "../../shared/types";
 import { projectFormats } from "../../shared/music";
 import { heightFor } from "../music/service";
@@ -20,6 +21,8 @@ export interface EditorDeps {
   fontsDir: string;
   log(msg: string, level?: "info" | "warn" | "error"): void;
   emit(channel: string, data: unknown): void;
+  /** Hears a sound on this computer, for captions without a key. */
+  hear?(file: string, seconds: number, language: string | undefined, o: { signal?: AbortSignal; onStage(stage: string, share: number): void }): Promise<{ start: number; end: number; text: string }[]>;
 }
 
 const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 40) || "edit";
@@ -216,10 +219,11 @@ export class EditorService {
   cancel(id: string) { this.running.get(id)?.abort(); }
 
   /** `moved`: the clips were changed while the AI was listening, so the captions may not fit any more. */
-  async autoCaptions(id: string, style: CaptionStyle = "bold-pop", maxWords = 4, language?: string): Promise<{ project: EditProject; count: number; moved: boolean }> {
+  async autoCaptions(id: string, style: CaptionStyle = "bold-pop", maxWords = 4, language?: string): Promise<{ project: EditProject; count: number; moved: boolean; needs?: EarModel }> {
     this.free(id);
     return this.task(id, "Making captions", async signal => {
-      const q = this.get(id), count = await this.captionsFor(q, style, maxWords, language, signal);
+      const q = this.get(id), count = await this.captionsFor(q, style, maxWords, language, signal).catch(e => { const ear = (e as { ear?: EarModel }).ear; if (ear) return ear; throw e; });
+      if (typeof count === "object") return { project: q, count: 0, moved: false, needs: count };
       this.free(id);
       const p = this.get(id), before = JSON.stringify(p), moved = JSON.stringify(p.clips) !== JSON.stringify(q.clips);        // with all changes that were made in the meantime
       p.texts = [...p.texts.filter(t => t.kind !== "caption"), ...q.texts.filter(t => t.kind === "caption")].sort((a, b) => a.start - b.start);
@@ -230,10 +234,11 @@ export class EditorService {
   /** Transcribes the timeline's sound and replaces the captions of project `p` (in memory). */
   async captionsFor(p: EditProject, style: CaptionStyle = "bold-pop", maxWords = 4, language?: string, signal?: AbortSignal): Promise<number> {
     const key = this.d.keys().geminiKey;
-    if (!key) throw new Error("Auto captions use Gemini to listen. Add a Gemini API key in Settings.");
+    if (!key && !this.d.hear) throw new Error("Auto captions use Gemini to listen. Add a Gemini API key in Settings.");
     const mp3 = path.join(p.dir, "captions-audio.mp3");
     const dur = await mixdownAudio(p, mp3, signal);
-    const segs = await transcribeWithGemini(mp3, key, this.d.settings().ai.geminiModel, dur, language);
+    const segs = key ? await transcribeWithGemini(mp3, key, this.d.settings().ai.geminiModel, dur, language)
+      : await this.d.hear!(mp3, dur, language, { signal, onStage: (stage, share) => this.d.emit("editor:progress", { id: p.id, stage, done: Math.round(share * 100), total: 100 }) });
     const items = captionsFromSegments(segs, style, maxWords);
     p.texts = p.texts.filter(t => t.kind !== "caption");
     for (const it of items) T.addText(p, it);

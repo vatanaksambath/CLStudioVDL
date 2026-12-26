@@ -1,6 +1,7 @@
 // Shared UI kit: icons, toasts with friendly fixes, confirm dialog, empty states, drag-and-drop,
 // theme (light/dark) and Simple/Pro mode, keyboard-shortcut help.
 import type { Api } from "../preload/preload";
+import type { EarModel, SpeechModelId } from "../shared/dub";
 import { sentence } from "../shared/errors";
 import { cmd, T, t, words } from "./i18n";
 import {
@@ -23,11 +24,11 @@ export const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t 
 export async function copyText(text: string, b?: HTMLElement) {
   try { await navigator.clipboard.writeText(text); }
   catch { const t = document.createElement("textarea"); t.value = text; document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); }
-  if (b) flash(b, "Copied");
+  if (b) flash(b, t("Copied"));
 }
 const looks = new WeakMap<HTMLElement, { html: string; end: number }>();
 /** A button says something for a moment ("Saved") and then looks as before, with its icon, also after several quick clicks. */
-export function flash(b: HTMLElement, text = "Saved") {
+export function flash(b: HTMLElement, text = t("Saved")) {
   const x = looks.get(b) ?? { html: b.innerHTML, end: 0 }; clearTimeout(x.end); looks.set(b, x);
   b.innerHTML = icon("check") + (b.textContent!.trim() ? ` ${esc(text)}` : "");          // a button that is only an icon stays small
   x.end = window.setTimeout(() => { looks.delete(b); b.innerHTML = x.html; }, 1300);
@@ -165,14 +166,14 @@ export function ask(title: string, body = "", o: { ok?: string; cancel?: string;
 /** Questions about the project that is open on a page. When another project was opened before the answer, the answer is no: it was not meant for that one. */
 export const askAbout = (open: () => string | undefined) => async (...q: Parameters<typeof ask>): Promise<boolean> => { const id = open(); return (await ask(...q)) && open() === id; };
 
-/** Window over the page. Closes with Esc, or a click beside it. A field that is still being edited is saved first. */
-export function modal(html: string, cls = "", onClose?: () => void): { el: HTMLElement; close: () => void } {
+/** Window over the page. Closes with Esc, or a click beside it (`stay`: only with its own buttons). A field that is still being edited is saved first. */
+export function modal(html: string, cls = "", onClose?: () => void, stay = false): { el: HTMLElement; close: () => void } {
   const back = document.createElement("div");
   back.className = "modal-back";
   back.innerHTML = `<div class="modal ${cls}" role="dialog" aria-modal="true">${html}</div>`;
   const close = () => { (document.activeElement as HTMLElement | null)?.blur(); back.remove(); document.removeEventListener("keydown", key, true); onClose?.(); };
-  const key = (e: KeyboardEvent) => { if (e.key === "Escape" && [...document.querySelectorAll(".modal-back")].pop() === back) { e.stopPropagation(); close(); } };
-  back.addEventListener("mousedown", e => { if (e.target === back) close(); });
+  const key = (e: KeyboardEvent) => { if (e.key === "Escape" && [...document.querySelectorAll(".modal-back")].pop() === back) { e.stopPropagation(); if (!stay) close(); } };
+  back.addEventListener("mousedown", e => { if (e.target === back && !stay) close(); });
   document.addEventListener("keydown", key, true);
   document.body.append(back);
   return { el: back.firstElementChild as HTMLElement, close };
@@ -233,6 +234,26 @@ export function redraw(el: HTMLElement, html: string) {
 }
 /** Call it when the app has taken over what is typed in a field: the next `redraw` shows the app's own value again (for example 180 after 500 was typed). */
 export const taken = (t: HTMLInputElement) => { if (!/^(checkbox|radio)$/.test(t.type) && t.nodeName !== "SELECT") t.defaultValue = t.value; };
+
+/** Captions without a key: the app listens on this computer. It asks before it downloads the model for it. False = the user does not want that. */
+export async function ears(needs?: EarModel): Promise<boolean> {
+  const m = needs ?? ((await api.getSettings()).ai.hasGeminiKey ? null : await api.dub.ear());
+  if (!m?.mb) return true;
+  if (!(await ask("Let the app listen on this computer?", words(`This works without a key. The app downloads a free speech model once (${m.name}, ${m.mb} MB). After that it also works without internet.`), { ok: `Download ${m.mb} MB` }))) return false;
+  await getModel(m.id, "Getting the speech model"); return true;
+}
+/** An AI voice without a key: the user reads what the free voices are and how they may be used, then they are downloaded once. */
+export async function freeVoices(): Promise<boolean> {
+  const m = (await api.dub.state()).models.find(x => x.id === "voices")!; if (m.ready) return true;
+  if (!(await ask("Get the free voices?", words(`10 voices for 17 languages (not Khmer): ${m.mb} MB, only once. They work without internet and without a key.\n\nYou may use them in videos that earn money too. Their license (OpenRAIL-M) has rules: write in the post that the voices are made with AI, and never use them to cheat people or to copy a real person.`), { ok: `Download ${m.mb} MB` }))) return false;
+  await getModel(m.id, "Getting the free voices"); return true;
+}
+async function getModel(id: SpeechModelId, title: string) {
+  const note = toast("0 %", "info", { title, ms: 3_600_000 }), at = note.querySelector(".tb > div")!;
+  watching ||= (api.dub.onModel(p => { if (now && p.id === now.id) now.at.textContent = p.what === "download" ? `${Math.round(p.share * 100)} %` : "Unpacking…"; }), true); now = { id, at };
+  try { await api.dub.getModel(id); } finally { now = null; note.remove(); }
+}
+let watching = false, now: { id: string; at: Element } | null = null;
 
 // ------------------------------------------------------------ empty states
 export function emptyState(ic: string, title: string, text: string, button = ""): string {
