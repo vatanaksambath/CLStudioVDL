@@ -78,6 +78,7 @@ export async function launch({ tmp, shots, env = {}, args = [], cleanup = () => 
       const c = getComputedStyle(x), r = x.getBoundingClientRect(); if (r.width < 1 || r.height < 1 || c.visibility === "hidden" || c.opacity === "0" || !x.checkVisibility() || x.closest("svg, option")) continue;
       const text = [...x.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()), field = x.matches("input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file])"), select = x.matches("select"), block = c.display !== "inline";
       if (text.length && block && !field && !select && !x.matches("textarea")) {
+        if (x.scrollWidth > x.clientWidth + 1) x.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));          // the app adds the whole text as a tip
         if (x.scrollWidth > x.clientWidth + 1 && !/auto|scroll/.test(c.overflowX) && !(c.textOverflow === "ellipsis" && x.closest("[title]"))) bad.add(`${c.overflowX === "visible" ? "SPILLS" : c.textOverflow === "ellipsis" ? "SHORT" : "CUT"}: ${say(x)}`);
         if (/hidden|clip/.test(c.overflowY) && x.scrollHeight > x.clientHeight + 3 && c.webkitLineClamp === "none") bad.add(`CUT BELOW: ${say(x)}`);
       }

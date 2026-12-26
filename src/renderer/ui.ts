@@ -75,6 +75,13 @@ new MutationObserver(ms => {
   }
 }).observe(document.documentElement, { childList: true, subtree: true });
 
+/** A text that is cut off ("Bamboo house, one we…") shows all of it as a tip. */
+document.addEventListener("pointerover", e => {
+  const x = e.target;
+  if (!(x instanceof HTMLElement) || x.closest("[title]")) return;
+  if (x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).textOverflow === "ellipsis") x.title = (x.textContent ?? "").trim();
+});
+
 // ------------------------------------------------------------ toasts + friendly errors
 type Kind = "ok" | "info" | "warn" | "error";
 interface Action { label: string; run: () => void }

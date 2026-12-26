@@ -12,7 +12,7 @@ Desktop app (Electron) that turns one idea into a batch of videos in **Google Fl
 5. **Inspect Flow**: saves a JSON map + screenshot of the Flow page for remote debugging
 6. **🎵 Music Video**: song kit for Suno → beats → lyric timing → scenes → pictures (**Nano Banana Pro**) → animation (**Google Flow / Veo**) → **lip-sync singing scenes** → render **two videos from one song: portrait 9:16 (TikTok, Reels, Shorts) + landscape 16:9 (YouTube)** → Review & Post
 7. **✂ Video Editor**: a timeline editor for everyday editing, plus **Claude inside the editor**, who can do the whole edit from one message
-8. **📱 Repurpose**: owned, licensed or approved videos → rights check → 1 to 10 clips in 9:16 per video (follow the person, captions, translation, voice, music) → checklist → ZIP, with saved searches and a [local API](docs/API.md) (see below)
+8. **📱 Repurpose**: public videos with an open license (no login), or your own, licensed and approved videos → rights check → 1 to 10 clips in 9:16 per video (follow the person, captions, translation, voice, music) → checklist → ZIP, with saved searches and a [local API](docs/API.md) (see below)
 9. **🗣 Dubbing**: a video gets new voices in another language (Khmer too): the app listens, finds out who speaks, translates, speaks and mixes; music stays, subtitles, colors and logo if you like (see below)
 10. **🚀 Grow**: trends → ideas → post kit (SEO, thumbnails, Shorts, subtitles) → compilations → calendar → analytics, with brand kits and a monetization check before every post (see below)
 11. **⚙ Settings → Connections**: connect your own accounts and keys (Google Flow, Gemini, Claude, Azure Speech, fal.ai, Kling, Facebook Page, YouTube Data API, Google Trends) and press **Test** on each.
@@ -139,7 +139,7 @@ Claude needs a Claude API key (Settings → Connections). For local development 
 
 ## 📱 Repurpose: many 9:16 clips from one video
 
-For **owned, licensed or approved** videos only (wide or portrait). Four steps in the app: find → check rights → make clips → jobs & export. How to use it: [user guide](docs/USER_GUIDE.md#6-repurpose-many-short-clips-from-one-video). For scripts: [local API](docs/API.md).
+For **owned, licensed or approved** videos only (wide or portrait). Public videos with an open license are found without a login: Wikimedia Commons, NASA, Internet Archive, PeerTube (`adapters/open.ts`; only CC BY, CC BY-SA, CC0 and public domain). Four steps in the app: find → check rights → make clips → jobs & export. How to use it: [user guide](docs/USER_GUIDE.md#6-repurpose-many-short-clips-from-one-video). For scripts: [local API](docs/API.md).
 
 ```
 sources (adapters) ─> one list, one format ─> a person confirms the rights ─> download ─> analyze ─> 1-10 clips ─> checklist ─> ZIP
@@ -163,7 +163,7 @@ Each adapter says which platforms it can serve (trending, words, hashtag, creato
 | `tikhub` | Douyin, Kuaishou, Xiaohongshu, Bilibili, TikTok, Instagram | TikHub key | **paid**, on the user's own account |
 | `dtk` | Douyin and TikTok links and creators | address of the user's own [Douyin_TikTok_Download_API](https://github.com/Evil0ctal/Douyin_TikTok_Download_API) server (version 4 or 5; 5 needs its key) | free, self-hosted |
 
-Settings are in **Repurpose → Sources** (`settings.studio`: `disabled`, `prefer`, `tikhubBase`, `dtkBase`, `instagramUserId`, `feeds`, `downloadsAtOnce`, `accounts`, `apiEnabled`, `apiPort`, `ttsModel`). Keys are encrypted with the OS keychain.
+Settings are in **Repurpose → Sources** (`settings.studio`: `disabled`, `prefer`, `tikhubBase`, `dtkBase`, `instagramUserId`, `feeds`, `downloadsAtOnce`, `accounts`, `apiEnabled`, `apiPort`, `ttsModel`). Keys are encrypted (`src/main/vault.ts`).
 
 A JSON feed is a list (or `{ "videos": [ … ] }`) with `media_url` (or `file`, `download_url`, `video_url`) and, if known, `id`, `title`, `source_url`, `author`, `hashtags`, `duration`, `width`, `height`, `views`, `likes`, `published_at`, `thumbnail_url`, `license`.
 

@@ -3,6 +3,22 @@
 Every version is published on the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases): a portable Windows app (no install needed) and, since 1.3.0, a Mac app.
 Read the [User guide](docs/USER_GUIDE.md) to get started.
 
+## v1.4.0 (2026-12-26)
+
+### New
+- **Repurpose finds public videos without a login and without a key.** Write a word, for example *bamboo*, and press **Find videos**. The app searches Wikimedia Commons, NASA, Internet Archive and PeerTube and shows only videos you may change and use on pages that earn money. Press **Use this video**: the app loads the real file, and the line with the creator's name goes into your post by itself.
+- **Videos that cannot be loaded are marked.** Bilibili, YouTube and some other platforms give their videos to no other app. Their cards now say **Idea only, no file**, and **Use the idea** hands the idea to Story Studio, so you make your own video from it.
+
+### Fixed
+- **Mac: no more question for the keychain when the app opens.** Your keys are now in the app's own encrypted file. If you have keys from an older version, the app asks once whether it should move them; then macOS asks one last time.
+- **"This model is currently experiencing high demand":** when Google's Gemini is busy, the app waits a little and tries again by itself, for texts also with other Gemini models. Before, it stopped after the first try.
+- **All pages fit the window again**, also on a small Mac: the menu on the left is always complete, buttons and fields stand in one line, texts are not cut off, and all buttons have clear icons that look the same on every computer.
+
+### Download
+- **Windows**: `CLStudioVDL-1.4.0-portable.exe`: one file, no install. Double-click to start. Or `CLStudioVDL-1.4.0-win-x64.zip`: unzip anywhere, then open `CLStudioVDL.exe` (starts faster than the one-file version). Windows 10 or 11, 64-bit. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app is not code-signed yet).
+- **Mac**: `CLStudioVDL-1.4.0-mac.dmg`: open it and drag CLStudioVDL into Applications. macOS 13 or newer, Apple M chip or Intel.
+- Updating from an older version: use the new file instead of the old one. Your settings, keys and projects stay.
+
 ## v1.3.2 (2026-12-25)
 
 ### Fixed

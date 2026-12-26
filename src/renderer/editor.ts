@@ -31,10 +31,11 @@ const dur = () => (cur ? duration(cur) : 0);
 const ask = askAbout(() => cur?.id);
 
 // ------------------------------------------------------------ projects
+const label = (name: string, seconds: number) => `${name} · ${tc(seconds)}`;
 async function refreshList(select?: string) {
   const list = await api.editor.list();
   const s = $<HTMLSelectElement>("eProject");
-  s.innerHTML = list.length ? list.map(p => `<option value="${esc(p.id)}">${esc(p.name)} · ${p.clips} clips · ${tc(p.duration)}</option>`).join("") : `<option value="">(no edits yet)</option>`;
+  s.innerHTML = list.length ? list.map(p => `<option value="${esc(p.id)}">${esc(label(p.name, p.duration))}</option>`).join("") : `<option value="">(no edits yet)</option>`;
   const id = select ?? cur?.id ?? list[0]?.id;
   if (id) { s.value = id; await load(id); } else { cur = null; show(); }
 }
@@ -58,7 +59,8 @@ async function op(...ops: EditOp[]) {
 function updateListLabel() {
   if (!cur) return;
   const o = [...$<HTMLSelectElement>("eProject").options].find(x => x.value === cur!.id);
-  if (o) o.textContent = `${cur.name} · ${cur.clips.length} clips · ${tc(dur())}`;
+  if (o) o.textContent = label(cur.name, dur());
+  $("eProject").title = `${cur.name} · ${cur.clips.length} clip${cur.clips.length === 1 ? "" : "s"} · ${tc(dur())}`;
 }
 function show() {
   const p = cur;

@@ -350,7 +350,7 @@ main:has(#tab-edit.active) { padding: 10px 12px; overflow: hidden; }
 .etx.sel { outline: 1px dashed var(--accent); }
 .eempty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; color: #9aa3b5; }
 .etransport { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; border-top: 1px solid var(--line); }
-.etransport button { padding: 4px 10px; } @media (max-width: 1080px) { .etransport button { padding: 4px 7px; } .etransport > :is(.sep, .grow) { display: none; } }
+.etransport button { padding: 4px 10px; } @media (max-width: 1080px) { .etransport button { padding: 4px 6px; } .etransport > .grow { display: none; } .etransport > .sep { flex: 0 0 100%; height: 0; margin: 0; } #eTime { font-size: 11px; } .etransport label { flex: 1; font-size: 0; gap: 0; } .etransport input[type=range] { width: 100%; min-width: 0; } }      /* two lines: play, then cut */
 .etransport label { flex-direction: row; align-items: center; gap: 6px; } .etransport input[type=range] { width: 110px; }
 @media (max-width: 1320px) { .etransport button:has(svg) { font-size: 0; gap: 0; } #eProject { max-width: 156px; } #eRes { max-width: 122px; } .ebar { gap: 5px; } .ebar .sep { margin: 0 1px; } }      /* one line: the icons stay, their names are in the tips */
 @media (max-width: 1100px) { .grid3 { grid-template-columns: 1fr 1fr; } }
@@ -418,7 +418,7 @@ main:has(#tab-dub.wide.active) { padding: 10px 12px; overflow: hidden; }
 .dper1 { display: flex; align-items: center; gap: 8px; padding: 5px 4px 5px 9px; cursor: pointer; } .dper1 > div { flex: 1; min-width: 0; } .dper1 b, .dper1 small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dper1 b { font-weight: 600; font-size: 13px; } .dper1 small { color: var(--muted); font-size: 11.5px; }
 .ddot { width: 11px; height: 11px; border-radius: 50%; background: var(--c); flex: none; }
 .dper2 { display: flex; flex-direction: column; gap: 7px; padding: 6px 9px 9px; border-top: 1px solid var(--line); } .dper2 label { font-size: 11px; gap: 3px; } .dper2 :is(select, input:not([type=color], [type=range])) { padding: 5px 7px; width: 100%; font-size: 12.5px; } .dper2 .dtwo select { padding: 5px 0 5px 5px; font-size: 12px; } .dper2 .dtwo { gap: 6px; } .dper2 input[type=color] { height: 31px; width: 40px; }
-.dtwo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; } .dper2 .dtwo:first-child { grid-template-columns: 1fr 40px; } .dtwo > * { min-width: 0; }
+.dtwo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; } .dper2 .dtwo { grid-template-columns: 1fr; } .dper2 .dtwo:first-child { grid-template-columns: 1fr 40px; } .dper1 small { white-space: normal !important; } .dtwo > * { min-width: 0; }
 .dslide { gap: 0; } .dslide > span { display: flex; justify-content: space-between; } .dslide output { color: var(--text); font-variant-numeric: tabular-nums; } .dslide input { width: 100%; height: 18px; margin: 0; }
 .dplay { display: flex; flex-direction: column; container: dplay / inline-size; }
 .dstage { position: relative; flex: 1; min-height: 0; background: var(--stage); display: grid; place-items: center; container-type: size; }
