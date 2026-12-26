@@ -103,7 +103,7 @@ function showTimeline() {
     const badges = [c.speed !== 1 ? `${c.speed}×` : "", c.muted ? "🔇" : "", c.reverse ? "⟲" : "", c.filter !== "none" ? c.filter : ""].filter(Boolean).join(" ");
     return `<div class="eclip ${m?.kind === "image" ? "img" : ""} ${sel?.kind === "clip" && sel.id === c.id ? "sel" : ""}" draggable="true" data-clip="${c.id}"
       style="left:${pl.start * pps}px;width:${Math.max(6, pl.len * pps)}px;${bg}" title="${esc(m?.name ?? "")} · ${tc(pl.len)}">
-      <div class="lb">${esc(m?.name ?? "?")} ${badges}</div><div class="h l" data-trim="in"></div><div class="h r" data-trim="out"></div>
+      <div class="lb" title="${esc(m?.name ?? "?")}">${esc(m?.name ?? "?")} ${badges}</div><div class="h l" data-trim="in"></div><div class="h r" data-trim="out"></div>
       ${c.transition ? `<div class="tr">✨${c.transition.type}</div>` : ""}</div>`;
   }).join("");
   $("eTrackT").innerHTML = lab("T") + p.texts.map(x => `<div class="eclip text ${sel?.kind === "text" && sel.id === x.id ? "sel" : ""}" data-text="${x.id}"
@@ -113,7 +113,7 @@ function showTimeline() {
     const m = p.media.find(x => x.id === a.mediaId);
     return `<div class="eclip aud ${sel?.kind === "audio" && sel.id === a.id ? "sel" : ""}" data-aud="${a.id}"
       style="left:${a.start * pps}px;width:${Math.max(6, (a.out - a.in) * pps)}px;${thumbs[a.mediaId] ? `background-image:url('${fileUrl(thumbs[a.mediaId])}')` : ""}">
-      <div class="lb">${a.role === "voice" ? "🎙" : a.role === "sfx" ? "💥" : "🎵"} ${esc(m?.name ?? "")} ${a.duck ? "· duck" : ""}</div></div>`;
+      <div class="lb" title="${esc(m?.name ?? "")}">${a.role === "voice" ? "🎙" : a.role === "sfx" ? "💥" : "🎵"} ${esc(m?.name ?? "")} ${a.duck ? "· duck" : ""}</div></div>`;
   }).join("");
   placePlayhead();
 }

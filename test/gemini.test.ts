@@ -6,7 +6,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { BAD_KEY, gemini, googleError } from "../src/main/gemini";
+import { BAD_KEY, BUSY, gemini, googleError, otherTextModels } from "../src/main/gemini";
 import { makeAiJson } from "../src/main/grow/ai";
 import { generateImage, pickImageModel } from "../src/main/music/images";
 import { OmniProvider, estimateCost, omniSeconds } from "../src/main/music/videoProviders";
@@ -120,6 +120,25 @@ test("videos: a paid request is never sent twice, and problems are said in plain
   await assert.rejects(run({ signal: stop.signal }), /cancelled/);
   await assert.rejects(new OmniProvider({ apiKey: "", model: OMNI }).animate({ image: png, prompt: "x", seconds: 8, aspect: "9:16", out: "x" }), /Add your Gemini API key/);
   assert.ok(!fs.existsSync(path.join(tmp, "no.mp4")));
+});
+
+test("Gemini is busy (503): the app tries again, and another model writes the text", async () => {
+  const waits = BUSY.waits, said: string[] = []; BUSY.waits = [5, 5, 5, 5, 5]; BUSY.say = t => { said.push(t); };
+  const text = (config = {}) => gemini("key-1").models.generateContent({ model: "gemini-flash-latest", contents: "hi", config }), models = () => seen.filter(x => x.path.includes(":generate")).map(x => /models\/(.*):/.exec(x.path)![1]);
+  const good = { json: { candidates: [{ content: { role: "model", parts: [{ text: "done" }] }, finishReason: "STOP" }] } }, no = (code: number, message = "This model is currently experiencing high demand.") => ({ status: code, json: { error: { code, message, status: "UNAVAILABLE" } } });
+  const list = ["models/gemini-flash-latest", "models/gemini-3.8-flash", "models/gemini-3.10-flash", "models/gemini-3.8-flash-lite", "models/gemini-3.8-flash-tts", "models/gemini-3.1-flash-image", "models/gemini-2.5-flash"];
+  assert.deepEqual(otherTextModels(list, "gemini-flash-latest"), ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-2.5-flash"], "the newest one is the busy one"); assert.equal(otherTextModels(list, "gemini-3.8-flash")[0], "gemini-3.10-flash");
+  try {
+    let n = 0; seen.length = 0; answer = () => (++n < 2 ? no(503) : good); assert.equal((await text()).text, "done"); assert.deepEqual(models(), ["gemini-flash-latest", "gemini-flash-latest"]);
+    MODELS.push("gemini-3.9-flash"); seen.length = 0; answer = p => (/flash-latest|3\.9/.test(p) ? no(503) : good); assert.equal((await text()).text, "done"); assert.equal(models().at(-1), "gemini-3.8-flash"); assert.match(said.at(-1)!, /with gemini-3\.8-flash/);
+    seen.length = 0; answer = p => (/flash-latest/.test(p) ? no(429, "limit") : good); assert.equal((await text()).text, "done"); assert.deepEqual(models(), ["gemini-flash-latest", "gemini-3.8-flash"], "every model has its own limit");
+    seen.length = 0; answer = () => no(503); await assert.rejects(text(), (e: Error & { status?: number }) => e.status === 503 && /tried 5 times, also with gemini-3\.8-flash\. This is a problem of Google/.test(e.message)); assert.equal(models().length, 5);
+    seen.length = 0; answer = () => no(400, "bad picture"); await assert.rejects(text(), /could not do this: bad picture/); assert.equal(models().length, 1, "another problem is said at once");
+    // a picture keeps its model: the model decides the look and the price
+    seen.length = 0; answer = () => no(503); await assert.rejects(gemini("key-1").models.generateContent({ model: "gemini-3-pro-image", contents: "a hut" }), /too much to do/); assert.deepEqual([...new Set(models())], ["gemini-3-pro-image"]);
+    // Stop works while it waits
+    BUSY.waits = [60_000]; const stop = new AbortController(), t = Date.now(), run = text({ abortSignal: stop.signal }); setTimeout(() => stop.abort(), 60); await assert.rejects(run, /abort/i); assert.ok(Date.now() - t < 5000);
+  } finally { BUSY.waits = waits; BUSY.say = () => {}; const i = MODELS.indexOf("gemini-3.9-flash"); if (i >= 0) MODELS.splice(i, 1); }
 });
 
 test("voices: new models get the words and the way to say them apart, older ones together", async () => {

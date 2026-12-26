@@ -65,7 +65,7 @@ export class Library {
       if (!have) { this.items.set(v.id, v); added.push(v); continue; }
       if (updated.includes(have) || added.includes(have)) continue;
       const fresh = <K extends keyof SourceVideo>(k: K) => { if (v[k] !== null && v[k] !== "") have[k] = v[k]; };
-      (["media_url", "duration", "dimensions", "orientation", "region", "published_at", "fetched_at", "thumbnail_url", "license_hint"] as const).forEach(fresh);
+      (["media_url", "duration", "dimensions", "orientation", "region", "published_at", "fetched_at", "thumbnail_url", "license", "license_hint"] as const).forEach(fresh);
       for (const [k, n] of Object.entries(v.engagement) as [keyof SourceVideo["engagement"], number | null][]) if (n !== null) have.engagement[k] = n;
       if (v.hashtags.length) have.hashtags = [...new Set([...have.hashtags, ...v.hashtags])].slice(0, 30);
       if (/ video$/.test(have.title) && v.title.length > have.title.length) have.title = v.title;
@@ -104,9 +104,14 @@ export class Library {
    * A person's answer to "may we use this video?". Without `confirm: true` nothing is saved. "My own video" needs the author to be one of
    * the user's accounts, so somebody else's video is not marked as own by mistake.
    */
-  setRights(id: string, r: RightsInput, now = new Date()): SourceVideo {
+  setRights(id: string, input: RightsInput, now = new Date()): SourceVideo {
     const v = this.get(id);
-    if (r.status === "rejected" || r.status === "unverified") return this.patch(id, { rights_status: r.status, rights: null });
+    if (input.status === "rejected" || input.status === "unverified") return this.patch(id, { rights_status: input.status, rights: null });
+    let r = { ...input, status: input.status };
+    if (r.from_license) {
+      if (!v.license) throw new StudioError("bad_request", `The site shows no open license for "${v.title.slice(0, 60)}".`, { hint: "Choose how you may use it: own, licensed, creator said yes." });
+      r = { ...r, status: v.license.status, proof: `${v.license.name} ${v.license.url} (shown on ${v.source_url}, ${now.toISOString().slice(0, 10)})`, attribution: r.attribution?.trim() || v.license.credit };
+    }
     if (!RIGHTS_OK.includes(r.status)) throw new StudioError("bad_request", "Choose how you got the right to use this video.");
     if (!r.confirm) throw new StudioError("bad_request", "Tick the box to confirm that you have the right to edit and post this video.");
     const proof = (r.proof ?? "").trim(), credit = (r.attribution ?? defaultCredit(v)).trim(), expires = r.expires_on?.trim() || null;
@@ -115,7 +120,7 @@ export class Library {
     if (expires && (!/^\d{4}-\d{2}-\d{2}$/.test(expires) || Number.isNaN(Date.parse(expires)))) throw new StudioError("bad_request", "The end date must look like 2026-12-31.");
     if (expires && Date.parse(`${expires}T23:59:59Z`) < now.getTime()) throw new StudioError("bad_request", "This permission has already ended.");
     if ((r.status === "licensed" || r.status === "approved") && !credit) throw new StudioError("bad_request", "Write who made the video (credit line).");
-    return this.patch(id, { rights_status: r.status, rights: { status: r.status, proof: proof.slice(0, 1000), attribution: credit.slice(0, 200), expires_on: expires, confirmed_at: now.toISOString() } });
+    return this.patch(id, { rights_status: r.status, rights: { status: r.status, proof: proof.slice(0, 1000), attribution: credit.slice(0, 400), expires_on: expires, confirmed_at: now.toISOString() } });
   }
 
   /** Throws when the video may not be used now. The only gate in front of downloads and clips. */

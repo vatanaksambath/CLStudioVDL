@@ -3,7 +3,7 @@ import type { Api } from "../preload/preload";
 import type { Settings } from "../shared/types";
 import { CPM_LABEL, MARKETS, MARKET_PRESETS, acrossMarkets, clock, mainZone, market, marketLanguages, marketsOf } from "../shared/markets";
 import { LANGUAGES } from "../shared/grow";
-import { $, AUDIO_EXT, attempt, dropFiles, emptyState, errMsg, esc, icon, openTab, toast } from "./ui";
+import { $, AUDIO_EXT, ask, attempt, dropFiles, emptyState, errMsg, esc, icon, openTab, toast } from "./ui";
 import { flowSays } from "./flowText";
 import { openMusic } from "./music";
 
@@ -251,6 +251,17 @@ export async function openOnboarding() {
   await draw();
 }
 
+/** Mac: versions up to 1.3.2 put the keys into the keychain, and macOS asked for the password after every update. They move out once, and only after a yes. */
+async function oldKeys() {
+  const n = await api.keysInKeychain().catch(() => 0);
+  if (!n) return;
+  const move = await ask("No more keychain questions", `${n === 1 ? "Your saved key is" : `Your ${n} saved keys are`} still in the keychain of your Mac. The app can move ${n === 1 ? "it" : "them"} into its own encrypted file.\n\nmacOS asks for the password of your Mac now, one last time. Type it and click "Allow".`, { ok: "Move my keys", cancel: "I will paste them again" });
+  const moved = await api.leaveKeychain(move);
+  if (move && moved) toast(moved === 1 ? "Your key is moved. macOS will not ask again." : `Your ${moved} keys are moved. macOS will not ask again.`);
+  else if (move) toast("The keys were not moved. The app asks again at the next start.", "warn");
+  window.dispatchEvent(new Event("settings-saved"));
+}
+
 // ------------------------------------------------------------ boot
 export async function initHome() {
   initSettingsMarkets();
@@ -278,5 +289,6 @@ export async function initHome() {
   // remember a successful Flow sign-in for the checklist
   setInterval(async () => { if (localStorage.getItem("flowOk") === "1") return; const f = await api.flowStatus().catch(() => null); if (f?.loggedIn) localStorage.setItem("flowOk", "1"); }, 8000);
   await renderHome();
+  await oldKeys();
   if (!localStorage.getItem("onboarded")) void openOnboarding();
 }

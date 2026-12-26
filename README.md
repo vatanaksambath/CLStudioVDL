@@ -48,7 +48,7 @@ The app checks the newest release on start and tells users when an update is rea
 | `config/flow-selectors.json` | The Flow map (bundled fallback; remote copy wins) |
 | `src/main/queue.ts` | Job queue: concurrency, retries, delays, cancel |
 | `src/main/story/` | Story Studio prompts, templates, Gemini + Claude calls with JSON schemas |
-| `src/main/settings.ts` | Settings; API keys encrypted with the OS keychain (safeStorage) |
+| `src/main/settings.ts` | Settings. API keys are encrypted (`vault.ts`): by the system on Windows and Linux, with an own key file on a Mac, because macOS asks for the keychain password after every update of an app that Apple did not sign |
 | `src/main/license.ts` | Machine ID + license check (server comes in week 4) |
 | `src/main/music/` | Music video: beats, lyrics, storyboard, pictures, Kling/Veo/Flow animation, lip-sync, render, Facebook |
 | `src/main/editor/` | Video Editor: timeline model + operations, ffmpeg render (long videos), captions, Claude assistant |

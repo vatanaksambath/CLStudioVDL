@@ -8,7 +8,8 @@ import { fakePlatforms } from "./fixtures/fake-platforms.mjs";
 import { makeHttp, RateLimiter, StudioError, backoffMs, errorInfo } from "../src/main/studio/http.ts";
 import { expandShort, findLinks, parseLink } from "../src/main/studio/urls.ts";
 import { count, makeSource, seconds, when } from "../src/main/studio/adapters/normalize.ts";
-import { candidates, givesFiles, type AdapterContext } from "../src/main/studio/adapters/index.ts";
+import { ADAPTERS, candidates, givesFiles, type AdapterContext } from "../src/main/studio/adapters/index.ts";
+import { openLicense } from "../src/main/studio/adapters/open.ts";
 import { tikhub } from "../src/main/studio/adapters/tikhub.ts";
 import { dtk, dtkVersion } from "../src/main/studio/adapters/dtk.ts";
 import { meta } from "../src/main/studio/adapters/meta.ts";
@@ -29,7 +30,7 @@ function ctx(studio: Partial<StudioSettings> = {}, secrets: Record<string, strin
   return {
     http: makeHttp({ wait: waits, limiter: new RateLimiter(waits) }), studio: () => ({ ...DEFAULT_STUDIO, tikhubBase: `${fake.base}/tikhub`, ...studio }), secret: n => secrets[n],
     facebook: () => ({ pageId: "page1", graphVersion: "v25.0" }), fetchImpl: fetch, wait: waits, now: () => Date.now(),
-    base: n => `${fake.base}/${{ youtube: "yt", graph: "graph", bilibili: "bili", bilibiliSearch: "bilisearch", tiktokWeb: "ttweb", youtubeWeb: "ytweb" }[n]}`,
+    base: n => `${fake.base}/${{ youtube: "yt", graph: "graph", bilibili: "bili", bilibiliSearch: "bilisearch", tiktokWeb: "ttweb", youtubeWeb: "ytweb", archive: "ia", commons: "wm", nasa: "nasa", peertube: "pt" }[n]}`,
   };
 }
 const ALL = { tikhub: "tk-good", youtube: "yt-good", facebook: "EAA-good" };
@@ -39,7 +40,7 @@ function studio(c: AdapterContext, ai?: AiJson, accounts: string[] = []) {
   return { dir, library, d: new Discovery({ ctx: c, library, dir, ai: () => ai, log: () => undefined }) };
 }
 
-test("links of all eight platforms, share texts and share links", async () => {
+test("links of all platforms, share texts and share links", async () => {
   const ok: [string, string, string, string][] = [
     ["https://www.douyin.com/video/7412345678901234567?x=1", "douyin", "video", "7412345678901234567"], ["https://www.douyin.com/discover?modal_id=7412345678901234567", "douyin", "video", "7412345678901234567"],
     ["https://www.douyin.com/user/MS4wLjABAAAA-x_y", "douyin", "creator", "MS4wLjABAAAA-x_y"], ["https://www.kuaishou.com/short-video/3xabc99", "kuaishou", "video", "3xabc99"],
@@ -48,6 +49,9 @@ test("links of all eight platforms, share texts and share links", async () => {
     ["https://www.instagram.com/reel/DAbc123/?igsh=1", "instagram", "video", "DAbc123"], ["https://www.instagram.com/forestmaker/", "instagram", "creator", "forestmaker"], ["https://www.facebook.com/reel/1234567890", "facebook", "video", "1234567890"],
     ["https://www.youtube.com/shorts/aaaaaaaaaa1?si=1", "youtube", "video", "aaaaaaaaaa1"], ["https://youtu.be/aaaaaaaaaa1?t=3", "youtube", "video", "aaaaaaaaaa1"], ["https://www.youtube.com/@BambooZara", "youtube", "creator", "@BambooZara"],
     ["https://cdn.example.com/a/Forest%20walk.mp4", "other", "video", "Forest walk"],
+    ["https://archive.org/details/bamboo-workshop-1958?autoplay=1", "archive", "video", "bamboo-workshop-1958"], ["https://commons.wikimedia.org/wiki/File:Bamboo_bridge_(2).webm", "commons", "video", "Bamboo bridge (2).webm"],
+    ["https://commons.m.wikimedia.org/wiki/File:%E1%9E%9F%E1%9F%92%E1%9E%96%E1%9E%B6%E1%9E%93.webm", "commons", "video", "ស្ពាន.webm"], ["https://images.nasa.gov/details/jsc2024m000101", "nasa", "video", "jsc2024m000101"],
+    ["https://videos.example.net/w/kkGMgK9ZtnKfYAgnEtQxbv", "peertube", "video", "kkGMgK9ZtnKfYAgnEtQxbv"], ["https://videos.example.net/videos/watch/9c9de5e8-0a1e-484a-b099-e80766180a6d", "peertube", "video", "9c9de5e8-0a1e-484a-b099-e80766180a6d"],
   ];
   for (const [url, platform, kind, id] of ok) { const r = parseLink(url)!; assert.deepEqual([r.platform, r.kind, r.id], [platform, kind, id], url); }
   assert.equal(parseLink("javascript:alert(1)"), null);
@@ -179,7 +183,7 @@ test("a source that fails is replaced by the next one, and the user reads why", 
 test("trends: all platforms at once, filters, no doubles, numbers refreshed, hidden videos explained", async () => {
   const c = ctx({ instagramUserId: "178", feeds: [{ name: "Stock", url: `${fake.base}/feed.json` }] }, ALL), { d, library } = studio(c);
   const r = await d.trends({ platform: "all", mode: "trending", limit: 10 });
-  assert.deepEqual([...new Set(r.items.map(v => v.platform))].sort(), ["bilibili", "douyin", "instagram", "kuaishou", "other", "tiktok", "xiaohongshu", "youtube"]);
+  assert.deepEqual([...new Set(r.items.map(v => v.platform))].sort(), ["archive", "bilibili", "douyin", "instagram", "kuaishou", "nasa", "other", "peertube", "tiktok", "xiaohongshu", "youtube"]);
   assert.equal(r.items.find(v => v.platform === "bilibili")!.adapter, "bilibili", "the free source goes first");
   const again = await d.trends({ platform: "all", mode: "trending", limit: 10 });
   assert.equal(again.added, 0); assert.equal(again.updated, r.added); assert.equal(library.all().length, r.added);
@@ -190,6 +194,48 @@ test("trends: all platforms at once, filters, no doubles, numbers refreshed, hid
   await assert.rejects(d.links("https://www.bilibili.com/video/BV1zz411c7mZ"), (e: StudioError) => e.code === "private" && /hidden or deleted/.test(e.message));
   const t = await d.topics("all", "");
   assert.ok(t.topics.length >= 5);
+});
+
+test("open licenses: only the ones that allow changes and earning money", () => {
+  const yes: [string, string, string][] = [["https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0", "licensed"], ["http://creativecommons.org/licenses/by-sa/3.0/us/", "CC BY-SA 3.0", "licensed"], ["CC BY 2.0", "CC BY 2.0", "licensed"], ["CC BY-SA 3.0 igo", "CC BY-SA 3.0", "licensed"],
+    ["Attribution", "CC BY", "licensed"], ["Attribution - Share Alike", "CC BY-SA", "licensed"], ["https://creativecommons.org/publicdomain/zero/1.0/", "CC0", "public_domain"], ["CC0", "CC0", "public_domain"], ["Public domain", "Public domain", "public_domain"], ["http://creativecommons.org/licenses/publicdomain/", "Public domain", "public_domain"]];
+  for (const [text, name, status] of yes) { const l = openLicense(text); assert.deepEqual([l?.name, l?.status], [name, status], text); assert.match(l!.url, /^https:\/\/creativecommons\.org\/.+\/$/); }
+  for (const no of ["https://creativecommons.org/licenses/by-nc/4.0/", "https://creativecommons.org/licenses/by-nd/4.0/", "CC BY-NC-SA 4.0", "Attribution - Non Commercial", "Attribution - No Derivatives", "All Rights Reserved", "Fair use", "GFDL", "", null]) assert.equal(openLicense(no), null, String(no));
+});
+
+test("public videos without a login: four sites, only free ones, the credit line, and a file of the right size", async () => {
+  const c = ctx(), { d, library: l } = studio(c), r = await d.trends({ platform: "free", mode: "keyword", keyword: "bamboo", limit: 10 });
+  assert.deepEqual(r.items.map(v => v.id), ["commons_102", "nasa_jsc2024m000101", "archive_bamboo-workshop-1958", "peertube_9c9de5e8-0a1e-484a-b099-e80766180a6d", "commons_101", "archive_bamboo_house_timelapse"], "one from each site in turn; copied films, non-commercial, fair use and all rights reserved are left out");
+  assert.ok(r.items.every(v => v.license && v.rights_status === "unverified" && v.thumbnail_url), "nothing is confirmed by the app itself");
+  const by = (id: string) => r.items.find(v => v.id.startsWith(id))!;
+  assert.equal(by("commons_101").license!.credit, 'Video: "Bamboo bridge in the forest" by Dara & Kim, CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0), changed. https://commons.wikimedia.org/wiki/File:Bamboo_bridge_in_the_forest.webm');
+  assert.deepEqual([by("archive_bamboo-w").duration, by("archive_bamboo-w").engagement.views, by("peertube").orientation, by("commons_102").title], [751, 48210, "portrait", "ស្ពានឫស្សី"]);
+  const link = async (id: string) => { const v = by(id); return ADAPTERS.find(a => a.id === v.platform)!.media!(v, false, c); }, name = (u?: string) => decodeURIComponent(u!.split("/").pop()!);
+  assert.deepEqual([name((await link("commons_101"))!.url), (await link("commons_101"))!.ext], ["wm-101-1080p.vp9.webm", ".webm"], "not the original with 512 MB, and no streaming list");
+  assert.deepEqual([(await link("archive_bamboo-w"))!.url, (await link("archive_bamboo-w"))!.ext], [`${fake.base}/ia/download/bamboo-workshop-1958/Master%20copy.mp4`, ".mp4"]);
+  assert.equal(name((await link("nasa"))!.url), "nasa~large.mp4");
+  assert.equal(name((await link("peertube"))!.url), "pt-1080.mp4");
+  fake.state.apart = true;
+  assert.equal((await link("peertube"))!.url, `${fake.base}/download/videos/generate/9c9de5e8-0a1e-484a-b099-e80766180a6d?videoFileIds=13&videoFileIds=11`, "picture and sound in one file");
+  fake.state.apart = false; fake.state.noDownload = true;
+  await assert.rejects(link("peertube"), (e: StudioError) => e.code === "download_not_allowed");
+  fake.state.noDownload = false;
+  // links of the same sites; the same video is not added twice
+  const again = await d.links(`${by("archive_bamboo_h").source_url} ${by("commons_101").source_url} https://images.nasa.gov/details/jsc2024m000101 ${by("peertube").source_url}`);
+  assert.deepEqual([again.added, again.updated], [0, 4]);
+  // one click takes the license of the site, with the proof; a video without one still needs the usual questions
+  const ok = l.setRights("commons_101", { status: "licensed", from_license: true, confirm: true });
+  assert.ok(rightsOk(ok)); assert.match(ok.rights!.proof, /^CC BY-SA 4\.0 https:\/\/creativecommons\.org.+shown on https:\/\/commons/); assert.equal(ok.rights!.attribution, ok.license!.credit);
+  assert.equal(l.setRights("commons_102", { status: "licensed", from_license: true, confirm: true }).rights_status, "public_domain");
+  assert.throws(() => l.setRights("nasa_jsc2024m000101", { status: "licensed", from_license: true }), /Tick the box|confirm/);
+  l.upsert([V("77")]); assert.throws(() => l.setRights("douyin_77", { status: "licensed", from_license: true, confirm: true }), /no open license/);
+  // popular ones come from checked collections; Khmer words are explained; one site that is down does not stop the others
+  const pop = await d.trends({ platform: "free", mode: "trending" });
+  assert.deepEqual([...new Set(pop.items.map(v => v.platform))], ["nasa", "archive", "peertube"]);
+  assert.ok((await d.trends({ platform: "free", mode: "keyword", keyword: "ឫស្សី" })).notes.some(x => /English words/.test(x.message)));
+  fake.state.down.add("/ia");
+  const rest = await d.trends({ platform: "free", mode: "keyword", keyword: "bamboo" });
+  assert.ok(rest.items.length === 4 && rest.notes.some(x => x.platform === "archive")); fake.state.down.clear();
 });
 
 test("Meta: own Page and own Instagram videos have files; other pages are refused in plain words", async () => {

@@ -230,7 +230,7 @@ $("fbTest").onclick = async () => {
 // ---------- boot ----------
 api.info().then((i: { version: string; machineId: string; templates: { id: string; name: string }[]; license: { plan: string; message: string } }) => {
   $("sTemplate").innerHTML = i.templates.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join("");
-  $("foot").innerHTML = `v${esc(i.version)} · ${esc(i.license.plan)}<br>Machine ${esc(i.machineId)}`;
+  $("foot").textContent = `v${i.version} · Machine ${i.machineId}`; $("foot").title = `Version ${i.version} (${i.license.plan}), machine ${i.machineId}`;
 });
 // theme, Simple / Pro mode, shortcuts help
 applyTheme(); applyMode(); hydrateIcons(); applyLang();

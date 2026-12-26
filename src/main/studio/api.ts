@@ -104,9 +104,10 @@ export class StudioApi {
     if (p.get("cc_only") === "true") f.cc_only = true;
     return f;
   }
-  private platform(v: string | null): SourcePlatform | "all" {
+  private platform<T extends string = never>(v: string | null, also?: T): SourcePlatform | "all" | T {
     if (!v || v === "all") return "all";
-    if (!SOURCE_PLATFORMS.some(p => p.id === v)) throw new StudioError("bad_request", `Unknown platform "${v}". Use one of: ${SOURCE_PLATFORMS.map(p => p.id).join(", ")}, all.`);
+    if (v === also) return also;
+    if (!SOURCE_PLATFORMS.some(p => p.id === v)) throw new StudioError("bad_request", `Unknown platform "${v}". Use one of: ${SOURCE_PLATFORMS.map(p => p.id).join(", ")}, ${also ? `${also}, ` : ""}all.`);
     return v as SourcePlatform;
   }
 
@@ -118,7 +119,7 @@ export class StudioApi {
     if (get && p === "/api/discovery/trends") {
       const keyword = P.get("keyword") ?? "", mode = (P.get("mode") || (keyword ? "keyword" : "trending")) as DiscoveryMode;
       if (!["trending", "keyword", "hashtag", "creator", "niche"].includes(mode)) throw new StudioError("bad_request", "\"mode\" must be trending, keyword, hashtag, creator or niche.");
-      return this.json(r, 200, await s.trends({ platform: this.platform(P.get("platform")), mode, keyword, limit: num(P.get("limit"), "limit"), ...this.filters(P) } as TrendQuery));
+      return this.json(r, 200, await s.trends({ platform: this.platform(P.get("platform"), "free"), mode, keyword, limit: num(P.get("limit"), "limit"), ...this.filters(P) } as TrendQuery));
     }
     if (post && p === "/api/discovery/fetch") {
       const b = await this.body(q);

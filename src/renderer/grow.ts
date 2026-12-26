@@ -310,7 +310,7 @@ function renderComp() {
     <input class="cT" value="${esc(c.title)}" /><span class="muted small">${esc(c.shape)}</span>
     <span><button data-mv="-1">▲</button><button data-mv="1">▼</button></span><button data-rm>✕</button></div>`).join("") || `<p class="muted">No rendered music videos yet. Add video files.</p>`;
   const n = compItems.filter(c => c.on).length;
-  $("cTotal").textContent = `${n} videos ticked`;
+  $("cTotal").textContent = `${n} video${n === 1 ? "" : "s"} ticked`;
 }
 $("cList").addEventListener("change", e => {
   const row = (e.target as HTMLElement).closest<HTMLElement>(".citem"); if (!row) return;

@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { SOURCE_PLATFORMS, isChinese, platformName, type DiscoveryResult, type HotTopic, type SourceFilters, type SourcePlatform, type SourceVideo, type TrendQuery, type Watch } from "../../shared/studio";
+import { SOURCE_PLATFORMS, isChinese, isFree, platformName, type DiscoveryResult, type HotTopic, type SourceFilters, type SourcePlatform, type SourceVideo, type TrendQuery, type Watch } from "../../shared/studio";
 import type { AiJson } from "../grow/ai";
 import { StudioError, errorInfo } from "./http";
 import { ADAPTERS, candidates, firstThatWorks, type AdapterContext, type Note, type SourceAdapter } from "./adapters/index";
@@ -12,7 +12,7 @@ import { passes, readJson, writeJson, type Library } from "./library";
 import { expandShort, findLinks, type LinkRef } from "./urls";
 
 export const WordsSchema = z.object({ words: z.array(z.string()).describe("Search words, best first.") });
-const HAN = /\p{Script=Han}/u;
+const HAN = /\p{Script=Han}/u, KHMER = /\p{Script=Khmer}/u;
 
 export interface DiscoverDeps { ctx: AdapterContext; library: Library; dir: string; ai(): AiJson | undefined; adapters?: SourceAdapter[]; log(msg: string, level?: "info" | "warn" | "error"): void }
 
@@ -22,18 +22,19 @@ export class Discovery {
 
   /** Words to search for. Chinese platforms are searched in Chinese when an AI key can translate; answers are remembered. */
   async searchWords(text: string, p: SourcePlatform, niche: boolean, notes: Note[] = []): Promise<string[]> {
-    const plain = text.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean), chinese = isChinese(p) && !HAN.test(text);
-    if (!niche && !chinese) return [text.trim()];
-    const file = path.join(this.d.dir, "words.json"), known = readJson<Record<string, string[]>>(file, {}), key = `${niche ? "niche" : "word"}|${chinese ? "zh" : "same"}|${text.toLowerCase().trim()}`;
+    const plain = text.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean), chinese = isChinese(p) && !HAN.test(text), english = isFree(p) && KHMER.test(text);
+    if (!niche && !chinese && !english) return [text.trim()];
+    const file = path.join(this.d.dir, "words.json"), known = readJson<Record<string, string[]>>(file, {}), key = `${niche ? "niche" : "word"}|${chinese ? "zh" : english ? "en" : "same"}|${text.toLowerCase().trim()}`;
     if (known[key]) return known[key];
     const ai = this.d.ai();
     if (!ai) {
       if (chinese) notes.push({ platform: p, adapter: "words", code: "tip", message: `${platformName(p)} works best with Chinese words. Add a Gemini key to translate automatically, or type Chinese words.` });
+      if (english) notes.push({ platform: p, adapter: "words", code: "tip", message: `${platformName(p)} is in English. Type English words, or add a Gemini key: then the app translates them.` });
       return niche ? plain.slice(0, 3) : [text.trim()];
     }
     try {
       const r = await ai(WordsSchema, "You choose search words for short-video platforms. Answer with short, common words that people really type. No hashtags signs, no explanations.",
-        niche ? `Niche: "${text}". Give 3 different search phrases${chinese ? " in Simplified Chinese, as people type them on Douyin or Xiaohongshu" : " in the same language as the niche"}.` : `Translate this video search into Simplified Chinese as people type it on ${platformName(p)}: "${text}". Give 1 phrase.`);
+        niche ? `Niche: "${text}". Give 3 different search phrases${chinese ? " in Simplified Chinese, as people type them on Douyin or Xiaohongshu" : english ? " in English" : " in the same language as the niche"}.` : english ? `Translate this video search into English: "${text}". Give 1 phrase.` : `Translate this video search into Simplified Chinese as people type it on ${platformName(p)}: "${text}". Give 1 phrase.`);
       const words = r.words.map(w => w.replace(/^#/, "").trim()).filter(Boolean).slice(0, niche ? 3 : 1);
       if (!words.length) return plain.slice(0, 3);
       writeJson(file, { ...known, [key]: words });
@@ -53,7 +54,7 @@ export class Discovery {
   async trends(q: TrendQuery, signal?: AbortSignal, foundBy?: string): Promise<DiscoveryResult> {
     const mode = q.mode ?? (q.keyword ? "keyword" : "trending"), kw = (q.keyword ?? "").trim();
     if (mode !== "trending" && !kw) throw new StudioError("bad_request", "Write what to look for.");
-    const platforms = q.platform === "all" ? this.readyPlatforms(mode) : [q.platform];
+    const platforms = q.platform === "all" ? this.readyPlatforms(mode) : q.platform === "free" ? this.readyPlatforms(mode).filter(isFree) : [q.platform], per = new Map<SourcePlatform, SourceVideo[]>();
     if (!platforms.length) throw new StudioError("not_ready", "No source is connected for this kind of search yet.", { hint: "Open Repurpose → Sources and connect at least one. YouTube is free." });
     const limit = Math.min(50, Math.max(1, Math.round(q.limit ?? 20))), notes: Note[] = [], found: SourceVideo[] = [], errors: StudioError[] = [];
     const filters: SourceFilters = { min_views: q.min_views, min_likes: q.min_likes, min_duration: q.min_duration, max_duration: q.max_duration, region: q.region?.toUpperCase(), since_days: q.since_days, orientation: q.orientation, cc_only: q.cc_only };
@@ -62,7 +63,7 @@ export class Discovery {
         const words = mode === "trending" || mode === "creator" ? [kw] : await this.searchWords(kw, p, mode === "niche", notes), m = mode === "niche" ? "keyword" as const : mode;
         for (const w of words) {
           const { value, adapter } = await firstThatWorks(this.d.ctx, p, "discover", m, a => a.discover!({ platform: p, mode: m, keyword: w, limit, filters, signal }, this.d.ctx), notes, this.list);
-          found.push(...value.map(v => ({ ...v, adapter: adapter.id, found_by: foundBy ?? (mode === "trending" ? "trending" : `${mode}: ${w}`), region: v.region ?? filters.region ?? null })));
+          per.set(p, [...(per.get(p) ?? []), ...value.map(v => ({ ...v, adapter: adapter.id, found_by: foundBy ?? (mode === "trending" ? "trending" : `${mode}: ${w}`), region: v.region ?? filters.region ?? null }))]);
         }
       } catch (e) {
         const err = e instanceof StudioError ? e : new StudioError("server", errorInfo(e).message);
@@ -71,8 +72,11 @@ export class Discovery {
         if (!notes.some(n => n.platform === p && err.message.startsWith(n.message.slice(0, 40)))) notes.push({ platform: p, adapter: "", code: err.code, message: err.o.hint ? `${err.message} ${err.o.hint}` : err.message });
       }
     }));
+    // one from each platform in turn, so the first page shows all of them
+    const all = platforms.map(p => per.get(p) ?? []);
+    for (let i = 0; all.some(l => i < l.length); i++) for (const l of all) if (l[i]) found.push(l[i]);
     if (!found.length && errors.length === platforms.length) throw errors[0];
-    return this.keep(found, filters, limit * platforms.length, notes);
+    return this.keep(found, filters, q.platform === "free" ? limit : limit * platforms.length, notes);
   }
 
   private keep(found: SourceVideo[], f: SourceFilters, max: number, notes: Note[]): DiscoveryResult {
@@ -147,7 +151,7 @@ export class Discovery {
       while (i < todo.length && !signal?.aborted) {
         const v = todo[i++];
         try {
-          const r = await this.d.ctx.fetchImpl(v.thumbnail_url!, { signal: AbortSignal.timeout(15_000), headers: { Referer: new URL(v.source_url || v.thumbnail_url!).origin + "/" } });
+          const r = await this.d.ctx.fetchImpl(v.thumbnail_url!, { signal: AbortSignal.timeout(15_000), headers: { Referer: new URL(v.source_url || v.thumbnail_url!).origin + "/", ...(isFree(v.platform) ? { "User-Agent": "video-studio/1.0 (desktop video editor)" } : {}) } });
           const type = r.headers.get("content-type") ?? "", ext = /png/.test(type) ? "png" : /webp/.test(type) ? "webp" : /gif/.test(type) ? "gif" : "jpg";
           if (!r.ok || !/^image\//.test(type)) continue;
           const buf = Buffer.from(await r.arrayBuffer());

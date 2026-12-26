@@ -24,7 +24,8 @@ import { PreviewCopies } from "./preview";
 import { FlowBrowser } from "./flow/browser";
 import { FlowDriver } from "./flow/driver";
 import { loadSelectors } from "./flow/selectors";
-import { getApiKeys, getSecret, getSettings, setApiKey, updateSettings } from "./settings";
+import { BUSY } from "./gemini";
+import { getApiKeys, getSecret, getSettings, keysInKeychain, leaveKeychain, setApiKey, updateSettings } from "./settings";
 import { generateStory, planToJobs, type StoryPlan } from "./story/story";
 import { TEMPLATES } from "./story/templates";
 import { machineId, verifyLicense } from "./license";
@@ -53,6 +54,7 @@ function log(msg: string, level: LogLine["level"] = "info"): void {
   ui?.webContents.send("log", line);
   if (process.env.FAS_E2E) console.log(`[${level}] ${msg}`);
 }
+BUSY.say = t => log(t, "warn");
 
 const safeName = (s: string) => s.replace(/[^\p{L}\p{N}_ -]+/gu, "_").trim().slice(0, 80) || "untitled";
 
@@ -106,6 +108,8 @@ function registerIpc(): void {
     queue.opts = s.queue;
     return s;
   });
+  ipcMain.handle("keys:inKeychain", () => keysInKeychain());
+  ipcMain.handle("keys:leaveKeychain", (_e, move: boolean) => leaveKeychain(move));
   ipcMain.handle("settings:setKey", (_e, which: SecretName, value: string) => {
     if (!["gemini", "claude", "klingAccess", "klingSecret", "facebook", "fal", "youtube", "tikhub", "dtk", "azure"].includes(which)) throw new Error("Unknown key");
     return setApiKey(which, value);
@@ -402,7 +406,7 @@ app.whenReady().then(async () => {
     settings: getSettings, updateSettings, keys: getApiKeys, secret: getSecret, setSecret: (n, v) => void setApiKey(n, v),
     dataDir: path.join(app.getPath("userData"), "studio"), fontsDir: FONTS_DIR(), faceFile: path.join(app.getAppPath(), "assets", "vision", "facefinder"), version: app.getVersion(),
     queueFile: (...a) => music.queueFile(...a), fileInUse: f => music.posts().some(p => path.resolve(p.video) === path.resolve(f)) || editor.uses(f) || dub.uses(f), editor, log, emit: (ch, data) => ui?.webContents.send(ch, data),
-    ...(fake ? { bases: { youtube: `${fake}/yt`, graph: `${fake}/graph`, bilibili: `${fake}/bili`, bilibiliSearch: `${fake}/bilisearch`, tiktokWeb: `${fake}/ttweb`, youtubeWeb: `${fake}/ytweb` } } : {}),
+    ...(fake ? { bases: { youtube: `${fake}/yt`, graph: `${fake}/graph`, bilibili: `${fake}/bili`, bilibiliSearch: `${fake}/bilisearch`, tiktokWeb: `${fake}/ttweb`, youtubeWeb: `${fake}/ytweb`, archive: `${fake}/ia`, commons: `${fake}/wm`, nasa: `${fake}/nasa`, peertube: `${fake}/pt` } } : {}),
   });
   dub = new DubService({
     settings: getSettings, keys: getApiKeys, azureKey: () => getSecret("azure"), dataDir: app.getPath("userData"), fontsDir: FONTS_DIR(),

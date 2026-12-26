@@ -582,7 +582,7 @@ The tiers are only a guide: real CPM changes with the niche, the season (higher 
 | "Windows protected your PC" | Click **More info → Run anyway** (the app is not code-signed yet). |
 | Mac: "CLStudioVDL" Not Opened | Click **Done**. Then **System Settings → Privacy & Security → Open Anyway**. See [Mac](#mac). |
 | Mac: the button **Open Anyway** is not there | Open the app once more, click **Done**, and look again. The button is there for about one hour. |
-| Mac: macOS asks for the password of your keychain after an update | Your keys are saved there. Type the password of your Mac and click **Always Allow**. |
+| Mac: macOS asks for the password of your keychain | Versions up to 1.3.2 kept your keys there. Install the newest version: it moves them into its own encrypted file, and macOS asks only one last time. |
 | Mac: the microphone does not work | **System Settings → Privacy & Security → Microphone**: switch on CLStudioVDL, then open the app again. |
 | Antivirus stops the portable `.exe` | Use the `.zip` version instead. |
 | "Google does not accept this Gemini API key" (older versions: `API key not valid`, `ACCESS_TOKEN_TYPE_UNSUPPORTED`) | Google does not know the key: it was not copied completely, it was deleted, or it is too new. Go to aistudio.google.com → **Get API key** → **Create API key**, copy it with the copy button, wait one minute, paste it in Settings → Connections and press **Test**. Still not accepted? Create the key in a **new project** there. |

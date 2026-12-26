@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { _electron } = require("playwright");
@@ -83,7 +83,9 @@ try {
   if (win || mac) await step("keys are saved encrypted", async () => {
     const KEY = "AIza-only-a-test-0123456789", s = await page.evaluate(k => window.api.setKey("gemini", k), KEY), saved = JSON.parse(fs.readFileSync(path.join(data, "settings.json"), "utf8")).secrets.gemini;
     assert.ok(s.ai.hasGeminiKey); assert.ok(saved && !saved.startsWith("plain:") && !Buffer.from(saved, "base64").includes(KEY), "the key can be read in the file");
-    assert.equal(await app.evaluate(({ safeStorage }, x) => safeStorage.decryptString(Buffer.from(x, "base64")), saved), KEY);
+    // a Mac asks for the password of its keychain after every update: so the app must not use it at all
+    if (mac) { assert.match(saved, /^own:/); assert.equal(fs.statSync(path.join(data, "keys.bin")).mode & 0o777, 0o600); assert.notEqual(spawnSync("security", ["find-generic-password", "-s", "CLStudioVDL Safe Storage"]).status, 0, "the app made an entry in the keychain"); }
+    else assert.equal(await app.evaluate(({ safeStorage }, x) => safeStorage.decryptString(Buffer.from(x, "base64")), saved), KEY);
     assert.ok(!(await page.evaluate(() => window.api.setKey("gemini", ""))).ai.hasGeminiKey);
   });
   if (mac) await step("Mac: menu, ⌘ keys, output folder, and the window opens again from the Dock", async () => {

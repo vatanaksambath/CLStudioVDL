@@ -87,11 +87,13 @@ export class ClipMaker implements JobWork {
     if (source.file && fs.existsSync(source.file)) { x.stage("already_downloaded", 100); return paths(source); }
     if (source.platform === "upload") throw new StudioError("no_media_link", "This file is not on the disk any more.", { retryable: true, hint: "Use \"Attach file\" to add it again." });
     x.stage("finding_link", 2);
-    const out = this.place(source.platform, source.video_id), notes: Note[] = [], own = source.rights_status === "owned";
+    const notes: Note[] = [], own = source.rights_status === "owned";
+    let out = this.place(source.platform, source.video_id);
     // the link is asked for right before the download, because these links expire; when one source's file cannot be loaded, the next source is asked
     const { value: m } = await firstThatWorks<MediaItem>(this.d.ctx, source.platform, "media", undefined, async a => {
       const link = await a.media!(source, own, this.d.ctx, x.signal);
       if (!link) return null;
+      out = this.place(source.platform, source.video_id, link.ext);
       return downloadVideo(link, out, { fetchImpl: this.d.ctx.fetchImpl, signal: x.signal, wait: this.d.ctx.wait, onProgress: (done, total) => x.stage("fetching_stream", total ? 4 + (90 * done) / total : 20) });
     }, notes, this.d.adapters);
     x.stage("checking_file", 95);
