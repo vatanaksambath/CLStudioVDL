@@ -3,6 +3,22 @@
 Every version is published on the [Releases page](https://github.com/vatanaksambath/CLStudioVDL/releases): a portable Windows app (no install needed) and, since 1.3.0, a Mac app.
 Read the [User guide](docs/USER_GUIDE.md) to get started.
 
+## v1.5.0 (2026-12-26)
+
+### New: the app works without any key
+- **Texts from a free AI chat.** Story Studio, songs, scene prompts, subtitles and the translation in Dubbing needed a Gemini or Claude key. Now a window opens when you have no key: press **Gemini**, **ChatGPT** or **Claude**, paste the request into the free chat, and bring the answer back with one click. The app checks the answer and tells you when something is missing. Press **Later** when you have no time now: the work waits.
+- **Automatic captions on your computer.** The Video Editor and Repurpose listen without a key and without internet. The app asks first and downloads a free speech model once.
+- **Free AI voices in Repurpose.** 10 voices for 17 languages (not Khmer), on your computer.
+- **Music videos without pictures.** Without a Gemini key, **Animate all** lets Google Flow make the clips from the words.
+- **Post it yourself.** Review & Post opens the upload page of Facebook, YouTube, TikTok or Instagram, shows the video file and copies the caption. No connection is needed.
+
+With a key everything still runs by itself, as before. Only pictures from Nano Banana Pro, lip-sync, Claude in the Video Editor and your YouTube numbers need one.
+
+### Download
+- **Windows**: `CLStudioVDL-1.5.0-portable.exe`: one file, no install. Double-click to start. Or `CLStudioVDL-1.5.0-win-x64.zip`: unzip anywhere, then open `CLStudioVDL.exe` (starts faster than the one-file version). Windows 10 or 11, 64-bit. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app is not code-signed yet).
+- **Mac**: `CLStudioVDL-1.5.0-mac.dmg`: open it and drag CLStudioVDL into Applications. macOS 13 or newer, Apple M chip or Intel.
+- Updating from an older version: use the new file instead of the old one. Your settings, keys and projects stay.
+
 ## v1.4.0 (2026-12-26)
 
 ### New

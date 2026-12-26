@@ -5,27 +5,32 @@ import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import {
-  aiNote, COLORS, DEFAULT_LOOK, DEFAULT_SOUND, DEFAULT_SUBS, dubLangName, dubLanguage, plan, preset, readSubs, ROLES, spoken, subTimes, toSrt, toVtt, voiceService,
+  aiNote, COLORS, DEFAULT_LOOK, DEFAULT_SOUND, DEFAULT_SUBS, dubLangName, dubLanguage, LOCAL_VOICES, plan, preset, readSubs, ROLES, spoken, subTimes, toSrt, toVtt, voiceService,
   type DubCharacter, type DubExport, type DubExportOptions, type DubLine, type DubListenOptions, type DubListItem, type DubProgress, type DubProject, type DubRights, type DubSoundFile, type DubState, type DubView, type Gender, type ModelInfo, type SpeechModelId, type VoiceEngine, type VoiceInfo, type VoiceRef,
+  type EarModel, NEEDS_OMNI, type ListenWith, DUB_LANGUAGES,
 } from "../../shared/dub";
 import type { RepurposeUse } from "../../shared/grow";
 import type { Settings } from "../../shared/types";
 import type { EditorService } from "../editor/service";
 import { facts, probe } from "../editor/media";
-import { hasAi, makeAiJson, type AiJson } from "../grow/ai";
+import { aiWithKey, freeAi, type AiJson } from "../grow/ai";
 import { ffmpeg } from "../music/ffmpeg";
 import { SpeechProcess } from "../speech/client";
-import { joinTexts, languageOf, OWN_LETTERS } from "../speech/lines";
+import { joinTexts, languageOf, OWN_LETTERS, type HeardLine } from "../speech/lines";
 import { SpeechModels } from "../speech/models";
 import { words } from "../studio/captions";
 import { StudioError } from "../studio/http";
 import { cleanTags } from "../studio/localize";
-import { listen, plainSound, speakers, splitSound, type Ears, type ListenRun, type Person } from "./listen";
+import { hear, listen, plainSound, speakers, splitSound, type Ears, type ListenRun, type Person } from "./listen";
 import { makeVideo, mixSound, outSize, subViews } from "./mix";
 import { readWav, type Placed } from "./sound";
 import { shortenLines, translateDub } from "./translate";
 import { azureVoices, chooseVoice, cleanVoice, engineName, finishVoice, say, styleOf, voiceKey, voicesFor, type AzureAccess, type SayWith } from "./voices";
 
+/** Listening without a key needs this model first. */
+export class NeedsEar extends StudioError {
+  constructor(public ear: EarModel) { super("auth", `The app has to download the free speech model first (${ear.name}, ${ear.mb} MB).`, { hint: "Press \"Auto captions\" in the Video Editor: the app asks and then gets it. Or add a Gemini key in Settings → Connections." }); }
+}
 export interface DubDeps {
   settings(): Settings;
   keys(): { geminiKey?: string; claudeKey?: string };
@@ -427,6 +432,33 @@ export class DubService {
   private needVideo(p: DubProject): void { if (!fs.existsSync(p.video)) throw new StudioError("not_found", `The video file is gone: ${p.video}`, { hint: "Press \"Find the video\" and choose it again." }); }
   private needSound(p: DubProject): void { if (!p.media.hasAudio) throw new StudioError("not_supported", "This video has no sound, so there is nothing to hear.", { hint: "Write the lines yourself with \"Add line\", or import an SRT file." }); }
 
+  /** For the captions of the other pages, without a key: the model that hears this language, and what has to be downloaded first. */
+  ear(language = ""): EarModel {
+    const all = ["turbo", "base", "tiny"] as const, want = all.find(m => m === this.d.settings().dub.listen), id = NEEDS_OMNI.includes(language) ? "omni" : want && this.models.ready(want) ? want : all.find(m => this.models.ready(m)) ?? "base";
+    const m = this.models.list().find(x => x.id === id)!;
+    return { id, name: m.name, mb: m.ready ? 0 : m.mb };
+  }
+  /** The free voices of this computer for other pages, with the names of Google's voices (the first of them is the first free voice). Null = they have to be downloaded first. */
+  freeVoice(names: string[]): ((text: string, voice: string, out: string, signal?: AbortSignal, language?: string) => Promise<void>) | null {
+    if (!this.models.ready("voices")) return null;
+    return async (text, voice, out, signal, language) => {
+      const lang = languageOf(text) || language || "en", l = dubLanguage(lang);
+      if (!l?.free) throw new StudioError("not_supported", `The free voices do not speak ${l?.name ?? lang}.`, { hint: "Record your own voice, or add a Gemini key in Settings → Connections.", retryable: false });
+      await say(text, { engine: "local", id: LOCAL_VOICES[Math.max(0, names.indexOf(voice)) % LOCAL_VOICES.length].id }, "", lang, out, this.sayWith(), { signal });
+    };
+  }
+  /** What is said in this file, heard on this computer. Downloads nothing: the window asks the user first (`ear`). */
+  async hearFile(file: string, seconds: number, language = "", o: ListenRun = {}): Promise<HeardLine[]> {
+    const raw = path.join(this.d.dataDir, `hear-${Date.now()}-${Math.round(Math.random() * 1e6)}.raw`), code = DUB_LANGUAGES.find(l => l.code === language || l.name.toLowerCase() === language.toLowerCase())?.code ?? "";
+    const ready = (lang: string) => { const m = this.ear(lang); if (m.mb) throw new NeedsEar(m); return m; }, once = async (lang: string) => { const m = ready(lang); return hear(raw, seconds, { with: m.id as ListenWith, language: lang }, this.ears(), o); };
+    ready(code); fs.mkdirSync(this.d.dataDir, { recursive: true });
+    try {
+      await ffmpeg(["-i", file, "-map", "0:a:0", "-f", "s16le", "-ar", "16000", "-ac", "1", raw], { signal: o.signal });
+      const r = await once(code);
+      return (r.needs ? await once(r.language) : r).lines;
+    } finally { fs.rmSync(raw, { force: true }); }
+  }
+
   /** Listens to the video and makes new lines and characters. `needs` = this language needs another model first. */
   async listen(id: string, want: DubListenOptions): Promise<{ lines: number; language: string; notes: string[]; needs?: "omni" }> {
     return this.task(id, "Listening", async (signal, onStage) => {
@@ -476,11 +508,11 @@ export class DubService {
     });
   }
 
-  private ai(): AiJson {
-    if (this.d.ai) return this.d.ai;
-    const s = this.d.settings().ai, k = this.d.keys(), use = hasAi(s, k) ? s : k.geminiKey ? { ...s, provider: "gemini" as const } : k.claudeKey ? { ...s, provider: "claude" as const } : null;
-    if (!use) throw new StudioError("auth", "Translating needs a Gemini key (free) or a Claude key.", { hint: "Add one in Settings → Connections. Or save the lines as SRT, translate the file somewhere else, and import it again." });
-    return makeAiJson(use, k);
+  /** The AI for texts. Without a key the user takes the request to a free AI chat, when there is a `title` for it. */
+  private ai(title = "", signal?: AbortSignal): AiJson {
+    const ai = this.d.ai ?? aiWithKey(this.d.settings().ai, this.d.keys()) ?? (title ? freeAi(title, signal) : undefined);
+    if (!ai) throw new StudioError("auth", "Translating needs a Gemini key (free) or a Claude key.", { hint: "Add one in Settings → Connections. Or save the lines as SRT, translate the file somewhere else, and import it again." });
+    return ai;
   }
   /** Translates these lines (none given = all without a translation). Returns how many are still missing. */
   async translate(id: string, only?: string[], again = false): Promise<{ done: number; missing: number }> {
@@ -488,7 +520,7 @@ export class DubService {
       const p = this.get(id), ids = p.lines.filter(l => l.text.trim() && (only ? only.includes(l.id) : again || !l.translation.trim())).map(l => l.id);
       if (!p.lines.some(l => l.text.trim())) throw new Error("There is no text to translate yet. Press \"Listen\" first, add lines, or import an SRT file.");
       if (!ids.length) return { done: 0, missing: 0 };
-      const ai = this.ai(), before = this.snapshot(p), was = new Map(p.lines.map(l => [l.id, l.translation]));
+      const ai = this.ai("Translation", signal), before = this.snapshot(p), was = new Map(p.lines.map(l => [l.id, l.translation]));
       let done = 0;
       const missing = await translateDub(p, ids, ai, { signal, onDone: (texts, n, total) => {
         // a translation the user has typed in the meantime stays
@@ -505,7 +537,7 @@ export class DubService {
       const p = this.get(id), long = new Set(plan(p).filter(x => x.fit === "long").map(x => x.id)), ids = only ?? [...long];
       if (!ids.length) return { done: 0, missing: 0, ids: [] as string[] };
       const before = this.snapshot(p), changed: string[] = [];
-      const missing = await shortenLines(p, ids, this.ai(), { signal, onDone: (texts, n, total) => {
+      const missing = await shortenLines(p, ids, this.ai("Shorter lines", signal), { signal, onDone: (texts, n, total) => {
         this.change(id, q => { for (const l of q.lines) { const t = texts.get(l.id); if (t) { if (l.translation.trim()) l.translation = t; else if (q.source === q.target) l.translation = t; changed.push(l.id); } } }, false);
         stage("Making the texts shorter", n / total);
       } }).finally(() => { if (changed.length) this.remember(id, before); });

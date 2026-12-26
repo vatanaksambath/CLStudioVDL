@@ -44,7 +44,7 @@ export async function dubTest(folder, { azureKey = "", geminiKey = "test-gemini"
   const win = new Proxy({}, { get: (_t, k) => { const v = kit.win[k]; return typeof v === "function" ? v.bind(kit.win) : v; } });
   const step = (...a) => kit.step(...a), shot = async (name, sel) => { await kit.win.evaluate(() => document.querySelectorAll(".toast").forEach(t => t.remove())); await kit.shot(name, sel); }, tab = t => kit.tab(t), stubDialog = f => kit.stubDialog(f), clipboard = () => kit.clipboard(), cutOff = () => kit.cutOff(), end = async name => { if (lost) { console.log(`${lost} step(s) failed before the restart`); await kit.finish(1); } await kit.end(name); };
   /** Files that the app opens with other programs are only written down here. */
-  const ready = async () => { kit.win.setDefaultTimeout(12_000 * SLOW); await kit.app.evaluate(({ shell }) => { globalThis.opened = []; shell.openPath = async p => { globalThis.opened.push(["open", p]); return ""; }; shell.showItemInFolder = p => void globalThis.opened.push(["show", p]); }); };
+  const ready = async () => { kit.win.setDefaultTimeout(12_000 * SLOW); await kit.app.evaluate(({ shell }) => { globalThis.opened = []; shell.openPath = async p => { globalThis.opened.push(["open", p]); return ""; }; shell.showItemInFolder = p => void globalThis.opened.push(["show", p]); shell.openExternal = async u => void globalThis.opened.push(["url", u]); }); };
   await ready();
   const opened = () => kit.app.evaluate(() => globalThis.opened.splice(0)), audible = () => kit.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.isCurrentlyAudible());
   /** Closes the app like a user does and opens it again with the same folder. */

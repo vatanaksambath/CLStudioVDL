@@ -6,6 +6,7 @@ import { initEditor } from "./editor";
 import { initGrow } from "./grow";
 import { initStudio } from "./studio";
 import { initDub } from "./dub";
+import { initFree } from "./free";
 import { flowSays } from "./flowText";
 import { initHome, settingsMarkets, showSettingsMarkets } from "./home";
 import { AZURE_REGIONS } from "../shared/dub";
@@ -103,7 +104,7 @@ api.queueList().then(renderJobs);
 let plan: StoryPlan | null = null;
 $("sGen").onclick = async () => {
   const btn = $<HTMLButtonElement>("sGen");
-  btn.disabled = true; $("sMsg").textContent = "Writing… (20–60 seconds)";
+  btn.disabled = true; $("sMsg").textContent = "Writing…";
   try {
     plan = await api.storyGenerate({
       idea: val("sIdea"), template: val("sTemplate"), episodes: num("sEps"), startEpisode: num("sStart"),
@@ -114,7 +115,7 @@ $("sGen").onclick = async () => {
     $("sMsg").textContent = `✅ ${plan.episodes.length} episodes. Edit anything below, then send to the queue.`;
     $<HTMLButtonElement>("sQueue").disabled = false;
   } catch (e) {
-    $("sMsg").textContent = "❌ " + errMsg(e);
+    const m = errMsg(e); $("sMsg").textContent = /^Stopped/.test(m) ? "" : "❌ " + m;
   } finally { btn.disabled = false; }
 };
 
@@ -263,4 +264,5 @@ void initEditor();
 void initGrow();
 void attempt("Repurpose", () => initStudio());
 void attempt("Dubbing", () => initDub());
+void attempt("Free AI chat", () => initFree());
 void attempt("Home", () => initHome());

@@ -71,7 +71,7 @@ The setup guide opens the first time you start the app. It takes about two minut
 
    ![Choose your countries](screenshots/00b-setup-countries.png)
 
-2. **AI keys.** Paste your Gemini key (needed) and your Claude key (optional), then press **Test**. Copy the Gemini key with the copy button on Google's page (its list shows only a part of the key), and give a new key one minute to start. See [Settings and your keys](#11-settings-and-your-keys) for where to get them.
+2. **AI keys (optional).** You can skip this page: [everything important also works without a key](#no-key-it-works-too). With a key the app writes, translates and makes pictures by itself. Paste your Gemini key or your Claude key, then press **Test**. Copy the Gemini key with the copy button on Google's page (its list shows only a part of the key), and give a new key one minute to start. See [Settings and your keys](#11-settings-and-your-keys) for where to get them.
 
    ![AI keys](screenshots/00c-setup-ai-keys.png)
 
@@ -80,6 +80,32 @@ The setup guide opens the first time you start the app. It takes about two minut
    ![Accounts](screenshots/00d-setup-accounts.png)
 
 4. **Ready.** Click **New music video** to start, or **Go to Home**.
+
+### No key? It works too
+
+| You want | Without a key |
+|---|---|
+| Stories, songs, scene prompts, translations | A **free AI chat** writes them. The app gives you the request, you copy and paste (see below) |
+| Automatic captions (Video Editor, Repurpose, Dubbing) | The app listens **on your computer**. It asks first, then downloads a free speech model once |
+| An AI voice (Repurpose, Dubbing) | 10 **free voices** on your computer for 17 languages (129 MB, once). For Khmer record your own voice, or add a key with a free plan: [Azure Speech](#what-you-need) |
+| Clips for a music video | **Google Flow** makes them from the words, without a picture first. You only sign in once |
+| Lyrics timing | **Spread evenly**, then **Tap to sync** |
+| Public videos for clips | [Repurpose](#step-1-find-videos) finds them without a login |
+| Posting | **Post it yourself**: the app gives you the file and the text, you upload it on the website |
+
+Only these need a key: pictures from Nano Banana Pro, lip-sync, Claude in the Video Editor, the numbers of your YouTube channel, and posting from inside the app.
+
+**The free AI chat.** When a text is needed and you have no key, this window opens:
+
+![Free AI chat](screenshots/23a-free-ai-chat.png)
+
+1. Press **Gemini**, **ChatGPT** or **Claude**. The website opens, and the request is already copied. Press `Ctrl + V` there (`⌘ V` on a Mac), then Enter. These chats are free; some want you to sign in.
+2. Wait until the chat has finished, then copy its answer.
+3. Come back and press **Paste the answer**. The app checks it and goes on. If something is missing, it tells you what, and gives you a message for the chat.
+
+A long story comes in parts, so the chat can write it: the window then says *part 1 of 3*.
+
+No time now? Press **Later**. The work waits, and a small note stays at the edge of the window: press **Open** there when you are ready.
 
 ---
 
@@ -162,7 +188,7 @@ Suno sometimes changes words. Fix the lyrics in step 1 first, then time them.
 1. Add 1–3 **character reference pictures** (drag them in, or click **Add picture**). They keep the same face in every scene.
 2. Choose **Videos to make**: Portrait 9:16 (TikTok, Reels, Shorts) and/or Landscape 16:9 (YouTube). With both, you get two videos from the same song, each framed for its screen.
 3. Click **Plan scenes (AI prompts)**. Every scene gets a picture prompt and a motion prompt. You can edit any prompt.
-4. Click **Make all pictures** (Nano Banana Pro, uses your Gemini key), then **Animate all** (your Google Flow / Veo account, or the option chosen in Settings).
+4. Click **Make all pictures** (Nano Banana Pro, uses your Gemini key), then **Animate all** (your Google Flow / Veo account, or the option chosen in Settings). **Without a Gemini key** press **Animate all** right away: Flow makes the clips from the words.
 5. Singing close-ups can get **lip-sync**, so the character's mouth follows the song. Click **Lip-sync singing scenes** (needs a fal.ai key, or Kling for Kling clips). Each lip-sync is a paid job.
 
 ![Scenes](screenshots/04d-music-scenes-lipsync.png)
@@ -187,7 +213,7 @@ Choose the quality, color look and lyric style (karaoke, big bold, minimal, lyri
 - **"This PC cannot show HEVC videos here"**: videos from an iPhone, Douyin or some cameras need a small copy for the preview. The app makes it by itself in a few seconds. Your export uses the original file in full quality.
 - The **timeline** has video, picture, text and music tracks. Drag clips to move them, drag their edges to trim, press `S` to split.
 - Select a clip or a text to change it on the right (**Edit** tab): speed, volume, filter, color, transition, text style and animation. The **Project** tab sets the shape, background and size.
-- Tools: **＋ Text / title**, **Remove silences**, **Auto captions** (Gemini listens and writes timed captions), **Fit music to video**, **Fade between all clips**.
+- Tools: **＋ Text / title**, **Remove silences**, **Auto captions** (the app listens and writes timed captions: with your Gemini key, or free on your computer), **Fit music to video**, **Fade between all clips**.
 - **Export MP4**: Fast draft, Standard or High quality, up to 4K. Long videos are fine. After the export, **Send to Review & Post** puts it in the posting queue.
 
 **Claude in the editor.** Open the **Claude** tab on the right and write what you want in one sentence, for example *"Cut the pauses, add a hook title in the first 3 seconds, warm look, soft fades."* Press **Send** (or `Ctrl + Enter`). Claude looks at your timeline and does the edit. If you do not like it, press **Undo** (or `Ctrl + Z`). (Needs a Claude key.)
@@ -259,7 +285,7 @@ Choose the videos, then the settings. The phone on the right shows how it will l
 - **Voice and sound**: AI voice, your own voice, the sound of the video, music. The music and the video get quieter while somebody speaks. Use only music you may use in videos that earn money.
 - **Extra shots and reaction window**: your own videos, pictures or GIFs in between, and a small window with your face. With "Follow the person", the person in the video moves to the other side, so your window does not cover their face.
 
-Automatic captions, translation, hooks and the AI voice need a **Gemini key** ([Settings](#11-settings-and-your-keys)). Without it, the texts come from the video's title and you can type captions yourself.
+**Without a key:** press **Get the free speech model** for automatic captions, and **Get the free voices** for an AI voice (17 languages, not Khmer); both work on your computer. Hooks and post texts come from the video's title, and you write what the voice should say in **Change clip → Voice**. With a **Gemini key** ([Settings](#11-settings-and-your-keys)) the app also translates the captions and writes the hooks and the voice text by itself.
 
 > **Khmer voice:** listen to the AI voice before you post. If it does not sound right, record your own voice (see below). It is free and people like it more.
 
@@ -352,7 +378,7 @@ Dubbing gives a video **new voices in another language**, for example English to
 | For | What | Cost |
 |---|---|---|
 | Listening | Nothing. It works on your PC. The first time it downloads 285 MB | Free |
-| Translating | A Gemini key or a Claude key ([Settings](#11-settings-and-your-keys)) | Gemini has a free plan |
+| Translating | Nothing: a [free AI chat](#no-key-it-works-too) translates, you copy and paste. With a Gemini key or a Claude key ([Settings](#11-settings-and-your-keys)) it runs by itself | Free. Gemini has a free plan |
 | **Khmer voices** (also Thai, Chinese and many more) | An **Azure Speech** key from Microsoft (best), or a Gemini key | Azure's free plan: 0.5 million letters a month |
 | Voices in 17 languages, for example English, Vietnamese, Indonesian, Japanese, Korean, Hindi, Spanish | Nothing. They work on your PC (129 MB, one time) | Free |
 
@@ -366,7 +392,7 @@ You may use the free voices in videos that earn money too. Their license has rul
 
 ![Key for the Khmer voices](screenshots/21a-dubbing-key.png)
 
-**No key at all?** It still works: write the translation yourself, or save the lines as an SRT file, translate it somewhere else and import it again. And you can speak the lines with your own voice.
+**No key at all?** It still works: a [free AI chat](#no-key-it-works-too) translates the lines, and the free voices speak 17 languages. For Khmer you can speak the lines with your own voice.
 
 ### Step 1: Listen
 
@@ -509,7 +535,9 @@ Every finished video waits here. **Nothing is posted until you click Approve & p
 3. Leave the time empty to post now, or choose a time (the list shows good times for your countries).
 4. Click **Approve & post**. The video goes to your Facebook Page (now, or scheduled).
 
-For YouTube, TikTok and Instagram, use the files and text from the post kit and post them yourself.
+**No connection to Facebook, or a video for YouTube, TikTok or Instagram?** Click **Post it yourself**. The app opens the upload page, shows the video file (drag it into the page) and copies the caption and the title. When the video is online, click **I posted it**.
+
+![Post it yourself](screenshots/23c-post-it-yourself.png)
 
 ![Review & Post](screenshots/17-review-safety-check.png)
 
@@ -533,12 +561,12 @@ For YouTube, TikTok and Instagram, use the files and text from the post kit and 
 
 ![Settings](screenshots/10-settings.png)
 
-**Connections.** Each service uses your own account. Paste a key, press **Test**, then **Save settings**. Keys are encrypted on your computer and only sent to that service.
+**Connections.** All keys are optional: see [No key? It works too](#no-key-it-works-too). Each service uses your own account. Paste a key, press **Test**, then **Save settings**. Keys are encrypted on your computer and only sent to that service.
 
 | Service | What it is for | Where to get it |
 |---|---|---|
 | Google Flow (Veo) | Animates the scenes with your Google AI Pro/Ultra plan | No key: sign in once in your browser |
-| Gemini API | Pictures (Nano Banana Pro), lyric timing, songs, ideas, translations, captions and AI voice in Repurpose, translation and voices in Dubbing | aistudio.google.com → Get API key → Create API key, then the copy button |
+| Gemini API (optional, free plan for texts) | Pictures (Nano Banana Pro), lyric timing, songs, ideas, translations, captions and AI voice in Repurpose, translation and voices in Dubbing | aistudio.google.com → Get API key → Create API key, then the copy button |
 | Claude API (optional) | Claude in the Video Editor, best stories and songs | platform.claude.com → API keys |
 | Azure Speech (optional) | Khmer voices in Dubbing, and voices in 23 other languages | portal.azure.com → Speech service, price F0 (free) → Keys and Endpoint. [Step by step](#what-you-need) |
 | fal.ai (optional) | Lip-sync for Flow / Veo clips | fal.ai → Dashboard → Keys |

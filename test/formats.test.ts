@@ -12,7 +12,7 @@ import { DEFAULT_GROW } from "../src/shared/grow.ts";
 import { DEFAULT_STUDIO } from "../src/shared/studio.ts";
 import { DEFAULT_DUB } from "../src/shared/dub";
 
-function service() {
+function service(more: Partial<ConstructorParameters<typeof MusicService>[0]> = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "fas-fmt Zara's វីដេអូ-"));
   const settings: Settings = {
     outputDir: root, flowUrl: "", selectorsUrl: "", clipSeconds: 8, licenseKey: "",
@@ -25,7 +25,7 @@ function service() {
     studio: { ...DEFAULT_STUDIO, hasTikhubKey: false, hasDtkKey: false },
     dub: { ...DEFAULT_DUB, hasAzureKey: false },
   };
-  return { root, settings, svc: new MusicService({ settings: () => settings, keys: () => ({}), secret: () => undefined, fontsDir: "", dataDir: root, log: () => {}, emit: () => {} }) };
+  return { root, settings, svc: new MusicService({ settings: () => settings, keys: () => ({}), secret: () => undefined, fontsDir: "", dataDir: root, log: () => {}, emit: () => {}, ...more }) };
 }
 
 test("defaults: Flow video, Nano Banana Pro pictures, portrait + landscape, 8 s clips", () => {
@@ -35,6 +35,19 @@ test("defaults: Flow video, Nano Banana Pro pictures, portrait + landscape, 8 s 
   assert.equal(DEFAULT_GEN.clipSeconds, 8);
   assert.equal(heightFor("16:9", { aspect: "9:16", height: 1920 }), 1080);
   assert.equal(heightFor("9:16", { aspect: "16:9", height: 1080 }), 1920);
+});
+
+test("without a key Flow makes the clips from the words; a picture of your own is still used", async () => {
+  const asked: { prompt: string; image?: string; aspect?: string }[] = [];
+  const flow = { generate: async (prompt: string, o: { imagePath?: string; aspect?: string }) => { asked.push({ prompt, image: o.imagePath, aspect: o.aspect }); return "clip"; }, download: async (_: string, to: string) => { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, "clip"); return to; } };
+  const { root, svc } = service({ flow: () => flow }), own = path.join(root, "own.png"); fs.writeFileSync(own, "picture");
+  const p = svc.patch(svc.create("song").id, { formats: ["9:16"] }), scene = { section: "verse", lyric: "", camera: "", imageStatus: "todo", clipStatus: "todo" } as const;
+  svc.save({ ...svc.get(p.id), scenes: [{ ...scene, id: 0, start: 0, end: 4, imagePrompt: "A bamboo house", motionPrompt: "She lifts a pole" }, { ...scene, id: 1, start: 4, end: 8, imagePrompt: "The river", motionPrompt: "Slow push-in", image: own, imageStatus: "done" }] });
+  const done = await svc.animate(p.id);
+  assert.deepEqual(asked, [{ prompt: "A bamboo house\nShe lifts a pole", image: undefined, aspect: "9:16" }, { prompt: "Slow push-in", image: own, aspect: "9:16" }]);
+  assert.ok(done.scenes.every(s => s.clipStatus === "done" && s.clip), "every scene has its clip");
+  const kling = service({ keys: () => ({ geminiKey: "k" }), flow: () => flow }).svc, k = kling.create("with a key"); kling.save({ ...kling.get(k.id), scenes: [{ ...scene, id: 0, start: 0, end: 4, imagePrompt: "a", motionPrompt: "b" }] });
+  await assert.rejects(kling.animate(k.id), /Make the pictures first/);          // with a key the app makes the pictures, so a missing one is a mistake
 });
 
 test("switching shapes swaps the media; dropping the second shape clears it", () => {

@@ -116,6 +116,7 @@ export function currentModels<T extends Pick<MusicGenSettings, "imageModel" | "v
 }
 
 export interface PostItem {
+  byHand?: boolean;       // the user posted it on the website
   id: string;
   project: string;
   kind: "full" | "hook" | "edit";

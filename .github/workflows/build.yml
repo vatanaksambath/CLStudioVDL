@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [ui-all, ui-studio, ui-studio-clips, ui-dub, ui-dub-more]
+        part: [ui-all, ui-studio, ui-studio-clips, ui-dub, ui-dub-more, ui-nokeys]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

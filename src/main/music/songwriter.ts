@@ -4,6 +4,8 @@ import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { gemini } from "../gemini";
+import { freeJson } from "../ai/free";
+import { aiFor } from "../grow/ai";
 import type { SongPlan } from "../../shared/music";
 
 export interface SongRequest {
@@ -64,8 +66,9 @@ export async function writeSong(
   ai: { provider: "gemini" | "claude"; geminiModel: string; claudeModel: string },
   keys: { geminiKey?: string; claudeKey?: string },
 ): Promise<SongPlan> {
-  if (ai.provider === "claude") {
-    if (!keys.claudeKey) throw new Error("Add your Claude API key in Settings.");
+  const use = aiFor(ai, keys);
+  if (!use) return checkSong(await freeJson(SongPlanSchema, SONG_SYSTEM, songUserPrompt(r), { title: "Song" }));
+  if (use.provider === "claude") {
     const client = new Anthropic({ apiKey: keys.claudeKey });
     const res = await client.beta.messages.parse({
       model: ai.claudeModel,
@@ -80,8 +83,7 @@ export async function writeSong(
     if (!res.parsed_output) throw new Error("Claude's answer could not be read as a song.");
     return checkSong(res.parsed_output);
   }
-  if (!keys.geminiKey) throw new Error("Add your Gemini API key in Settings (free at aistudio.google.com).");
-  const g = gemini(keys.geminiKey);
+  const g = gemini(keys.geminiKey!);
   const res = await g.models.generateContent({
     model: ai.geminiModel,
     contents: songUserPrompt(r),

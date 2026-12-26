@@ -225,7 +225,7 @@ function voicePage(): string {
     <fieldset><legend>${icon("mic")} Your own voice</legend><div id="cwRec">${own ? `<audio controls src="${fileUrl(own)}"></audio>` : ""}<div class="row wrap" style="margin:8px 0 0"><button data-c="rec" ${c.outputs.length ? "" : "disabled"}>${icon("mic")} ${own ? "Record again" : "Record"}</button><button data-c="voicefile">${icon("upload")} Choose a sound file</button>${own ? `<button class="ghost" data-c="novoice">${icon("trash")} Remove my voice</button>` : ""}
       <span class="small muted">${room ? `Up to ${Math.floor(room)} seconds. The video plays without sound while you speak.` : ""}</span></div></div></fieldset>
     <label style="margin-top:12px">${own ? "What you say (becomes the captions; empty = automatic)" : "Text for an AI voice"}<textarea data-k="narration_text" data-p="narration_text" rows="5" maxlength="4000" placeholder="${own ? "" : "Write what the voice should say. Empty = no AI voice."}">${esc(c.narration_text)}</textarea></label>
-    <div class="small muted">${own ? "Your recording is used, not the AI voice." : `${room ? `There is time for about ${Math.floor(room)} seconds, that is ${Math.round(room * 2.4)} English words. ` : ""}The AI voice uses your Gemini key, and the clip gets the label "AI voice".`}</div>`;
+    <div class="small muted">${own ? "Your recording is used, not the AI voice." : `${room ? `There is time for about ${Math.floor(room)} seconds, that is ${Math.round(room * 2.4)} English words. ` : ""}The clip gets the label "AI voice".`}</div>`;
 }
 /** Records the microphone while the clip plays without sound. */
 async function record() {

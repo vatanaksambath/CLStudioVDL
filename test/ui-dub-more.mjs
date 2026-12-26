@@ -9,7 +9,7 @@ import { dubTest, must, SECONDS, STORY } from "./dub-kit.mjs";
 import { SLOW } from "./ui-kit.mjs";
 
 const shots = process.argv[2] ?? "test-results/ui-dub-more";
-const { win, step, shot, tab, stubDialog, cutOff, end, audible, expected, newVideo, pane, texts, pick, at, ff, models, story, until, dub, project, idle, steps, seekTo, media } = await dubTest(shots, { geminiKey: "" });
+const chat = ".modal.free", { win, step, shot, tab, stubDialog, clipboard, cutOff, end, audible, expected, newVideo, pane, texts, pick, at, ff, models, story, until, dub, project, idle, steps, seekTo, media } = await dubTest(shots, { geminiKey: "" });
 const same = (a, b, what) => must(JSON.stringify(a) === JSON.stringify(b), `${what}: ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`), whole = async what => same(await cutOff(), [], `${what}: something is cut off`);
 const saved = async (fn, what) => { let p; for (const late = Date.now() + 10_000 * SLOW; Date.now() < late; await win.waitForTimeout(60)) { p = await project(); if (fn(p)) return p; } throw new Error(`${what}: ${JSON.stringify({ ...p, lines: p.lines.slice(0, 4) }).slice(0, 1500)}`); };
 const back = async () => { await win.click('#dHead [data-d="back"]'); await win.waitForSelector("#dDrop"); }, works = () => until(() => document.querySelector(".dprog")), lines = n => until(n => document.querySelectorAll("#dList .dline").length === n, n);
@@ -24,16 +24,19 @@ await step("70 Test videos and subtitles files", async () => {
 });
 
 await step("71 Without any key: the page says what is free and what needs a key", async () => {
-  await tab("dub"); await win.waitForSelector("#dDrop"); await win.waitForTimeout(200); same(await win.$$eval(".dneed .check", l => l.map(x => x.matches(".done"))), [true, false, false, true], "what is ready"); await whole("first page");
+  await tab("dub"); await win.waitForSelector("#dDrop"); await win.waitForTimeout(200); same(await win.$$eval(".dneed .check", l => l.map(x => x.matches(".done"))), [true, true, false, true], "what is ready"); await whole("first page");
   await win.locator('.dneed [data-d="keys"]').first().click(); await until(() => document.querySelector("#tab-settings.active")); must(await win.isVisible("#azKey"), "the button does not lead to the keys"); await tab("dub");
   await newVideo("Zara builds the roof.mp4", false); const p = await project(); same([p.rights.kind, p.rights.note, p.target], ["permission", "Dara, contract of 3 March", "km"], "the permission is written down");
   must(/There is no voice for Khmer yet/.test(await win.textContent("#dPeople .hint")), "no hint about the Khmer voices"); await shot("21r-dubbing-no-key"); await whole("no voice yet");
 });
 
-await step("72 Listening is free; translating says what to do without a key", async () => {
-  await win.click('.dstep[data-d="listen"]'); must(await win.isDisabled("[name=dWith][value=gemini]") && await win.isDisabled("#dThen"), "Gemini or translating can be chosen without a key"); await win.selectOption("#dCount", "2"); await win.click("#dGo"); await works(); await idle();
+await step("72 Listening is free, and a free AI chat translates; Stop keeps everything", async () => {
+  await win.click('.dstep[data-d="listen"]'); must(await win.isDisabled("[name=dWith][value=gemini]") && await win.isChecked("#dThen"), "Gemini can be chosen without a key, or translating cannot"); await win.selectOption("#dCount", "2"); await win.click("#dGo"); await works();
+  await win.waitForSelector(chat); await whole("the free AI chat"); await win.click(`${chat} [data-f="stop"]`); await idle(); must(!(await win.$(".toast.error")), "Stop shows an error");
   same(await texts("text"), STORY.map(l => l.text), "what was heard"); same((await project()).characters.length, 2, "people"); must(/needs a key/.test(await win.locator(".dper1 small").first().textContent()) && await win.isVisible("#dPeople .hint"), "a voice that cannot speak yet looks ready");
-  await win.click('.dstep[data-d="translate"]'); await win.locator(".toast button", { hasText: "Open Settings" }).waitFor(); const said = await expected(/needs a Gemini key \(free\) or a Claude key/); must(/save the lines as SRT/.test(said), said);
+  await win.click('.dstep[data-d="translate"]'); await win.waitForSelector(chat); await win.click(`${chat} [data-f="copy"]`); let ask = ""; for (let i = 0; i < 60 && !/LINES \(10\)/.test(ask); i++) { await win.waitForTimeout(50); ask = await clipboard(); }
+  must(STORY.every(l => ask.includes(l.text)) && /ANSWER FORMAT/.test(ask) && /Khmer/.test(ask), "the request: " + ask.slice(0, 400)); await win.evaluate(t => navigator.clipboard.writeText(t), "```json\n" + JSON.stringify({ lines: STORY.map((l, i) => ({ n: i + 1, text: l.km })) }, null, 1) + "\n```"); await win.click(`${chat} [data-f="paste"]`);
+  await win.waitForSelector(chat, { state: "detached" }); await saved(p => p.lines.every((l, i) => l.translation === STORY[i].km), "the translation of the chat"); await idle(); await win.click('#dHead [data-d="undo"]'); await saved(p => p.lines.every(l => !l.translation), "undo");
   await win.click('.dstep[data-d="voices"]'); await expected(/translat|voice/); await idle();
 });
 
@@ -74,7 +77,8 @@ await step("76 A video with a finished SRT file; the music without the old voice
 await step("77 The work goes on while the user does something else", async () => {
   story.set({ slow: 500 }); await win.click('.dstep[data-d="listen"]'); must(/The 10 lines that are there now are replaced/.test(await win.textContent(".modal")), "no warning that the lines are replaced"); await win.click("#dGo"); await works();
   await back(); await until(() => /%/.test(document.querySelector(".dproj .st.running")?.textContent ?? "")); await win.locator(".dproj .rec").nth(1).click(); await win.waitForSelector("#dWork:not([hidden])"); must(!(await win.isVisible(".dprog")), "the other project is not busy"); await tab("home");
-  story.set({ slow: 0 }); await until(() => /The app has listened/.test(document.querySelector("#toasts").textContent), null, 30_000); await tab("dub"); await back(); await until(() => !document.querySelector(".st.running")); must(/10 lines/.test(await win.locator(".dproj .rec").first().textContent()), "the lines after the work");
+  story.set({ slow: 0 }); await until(() => /Free AI chat: Translation/.test(document.querySelector("#toasts").textContent), null, 30_000); must(!(await win.$(chat)), "the window disturbs the work on another page");
+  const note = async () => { const s = [...document.querySelectorAll(".toast .tact")].find(b => /Free AI chat/.test(b.closest(".toast").textContent)); s.click(); }; await win.evaluate(note); await win.waitForSelector(chat); await win.click(`${chat} [data-f="later"]`); await win.waitForSelector(chat, { state: "detached" }); await until(() => document.querySelectorAll(".toast:not(.out) .tact").length); await win.waitForTimeout(250); await win.evaluate(note); await win.waitForSelector(chat); await win.click(`${chat} [data-f="stop"]`); await until(() => !document.querySelector(".modal-back") && !/Free AI chat/.test(document.querySelector("#toasts").textContent)); await tab("dub"); await back(); await until(() => !document.querySelector(".st.running")); must(/10 lines/.test(await win.locator(".dproj .rec").first().textContent()), "the lines after the work");
 });
 
 await step("78 A portrait video without sound: lines by hand", async () => {
@@ -85,7 +89,7 @@ await step("78 A portrait video without sound: lines by hand", async () => {
 });
 
 await step("79 A Khmer video: the app asks for the model that knows Khmer", async () => {
-  story.set({ language: "km", lines: STORY.map(({ hz, km, who }) => ({ hz, text: km, who })) }); await newVideo("moved.mp4"); await win.click('.dstep[data-d="listen"]'); await win.click("#dGo"); await lines(10); await idle();
+  story.set({ language: "km", lines: STORY.map(({ hz, km, who }) => ({ hz, text: km, who })) }); await newVideo("moved.mp4"); await win.click('.dstep[data-d="listen"]'); await win.uncheck("#dThen"); await win.click("#dGo"); await lines(10); await idle();
   must((await win.evaluate(() => window.__asked)).some(x => /This video is in ខ្មែរ|This video is in Khmer/.test(x)), "it did not ask before the download"); must(models.state.asked.some(x => /omni/i.test(x.url)), "the Khmer model was not loaded"); const p = await project(), bare = t => t.replace(/[.,!?។\s]/g, "");
   same([p.source, p.lines.map(l => bare(l.text))], ["km", STORY.map(l => bare(l.km))], "Khmer texts"); story.set({ language: "en", lines: STORY.map(({ hz, text, who }) => ({ hz, text, who })) });
   await win.click('.dstep[data-d="listen"]'); must(await win.isChecked("[name=dWith][value=omni]") && (await win.inputValue("#dLang")) === "km", "next time the right model should be chosen"); await win.click("#dNo"); await back();
@@ -98,13 +102,13 @@ await step("80 The video was moved: find it again", async () => {
 });
 
 await step("81 The speech engine breaks down: a clear message, and the next try works. Models can be deleted", async () => {
-  story.set({ crash: true }); await win.click('.dstep[data-d="listen"]'); await win.click("#dGo"); await works(); const said = await expected(/speech engine stopped/); must(/close other programs|try again/i.test(said), said); await idle(); story.set({ crash: false }); must((await project()).lines.length === 10, "the lines from before are gone");
-  await win.click('.dstep[data-d="listen"]'); await win.selectOption("#dLang", "en"); await win.click("[name=dWith][value=base]"); await win.click("#dGo"); await works(); await idle(); await saved(p => p.source === "en" && p.lines[1].text === STORY[1].text, "the next try");
+  story.set({ crash: true }); await win.click('.dstep[data-d="listen"]'); await win.uncheck("#dThen"); await win.click("#dGo"); await works(); const said = await expected(/speech engine stopped/); must(/close other programs|try again/i.test(said), said); await idle(); story.set({ crash: false }); must((await project()).lines.length === 10, "the lines from before are gone");
+  await win.click('.dstep[data-d="listen"]'); await win.selectOption("#dLang", "en"); await win.click("[name=dWith][value=base]"); await win.uncheck("#dThen"); await win.click("#dGo"); await works(); await idle(); await saved(p => p.source === "en" && p.lines[1].text === STORY[1].text, "the next try");
   await win.click('.dstep[data-d="listen"]'); await win.click(".modal details summary"); await win.waitForTimeout(150); await whole("models"); await win.click('[data-del="base"]'); await until(() => /208 MB/.test(document.querySelector('[name=dWith][value=base]')?.closest("label").textContent ?? "")); must(!(await dub("state")).models.find(m => m.id === "base").ready, "the model is still there"); await win.click("#dNo");
 });
 
 /** English words that are still there while the window is in Khmer. Names, kinds of files, keys, and what the user has written are fine. */
-const FINE = /\b(CLStudioVDL|MP4|MOV|MKV|WebM|SRT|srt|VTT|vtt|PNG|MB|GB|AI|PC|Ctrl|Esc|Enter|Space|Google|Gemini|Claude|Azure|Speech|Microsoft|Windows|Settings|Connections|Review|Post|Video Editor|Whisper|Browser|Flow|English|Key|Facebook|YouTube|TikTok|OpenRAIL-M)\b/g;
+const FINE = /\b(CLStudioVDL|MP4|MOV|MKV|WebM|SRT|srt|VTT|vtt|PNG|MB|GB|AI|PC|Ctrl|Esc|Enter|Space|Google|Gemini|Claude|Azure|Speech|Microsoft|Windows|Settings|Connections|Review|Post|Video Editor|Whisper|Browser|Flow|English|Key|Facebook|YouTube|TikTok|OpenRAIL-M|ChatGPT)\b/g;
 const stillEnglish = [], english = async where => { const left = await win.evaluate(() => {
   const out = [], skip = "textarea, #dSource, #dTarget, #dLang, #dName, [data-c=name], .rt b, .dout b, #dNote span, .dsub, .dpeek, .seg [data-lang], script, style, .toast, .foot, .brand", see = e => e.offsetParent !== null || getComputedStyle(e).position === "fixed";
   for (const box of document.querySelectorAll("#tab-dub.active, .menu, .modal, aside, nav")) {
@@ -121,7 +125,8 @@ await step("82 The window in Khmer: no English words are left", async () => {
   await win.click(`#dList .dline:nth-child(1) [data-mark]`); await win.click(`#dList .dline:nth-child(2) [data-mark]`); await english("marked lines"); await whole("marked lines in Khmer"); await win.click('[data-d="mnone"]');
   await win.click('.dstep[data-d="listen"]'); await win.waitForSelector("#dGo"); await win.evaluate(() => { document.querySelector(".modal details").open = true; }); await english("listen window"); await whole("listen window in Khmer"); await win.click("#dNo");
   await win.click('[data-d="who"]'); await win.waitForSelector("#dGo"); await english("who speaks"); await win.click("#dNo"); await stubDialog([at("late.srt")]); await win.click('#dTools [data-d="import"]'); await win.waitForSelector("[name=dAs]"); await english("import"); await whole("import in Khmer"); await win.click("#dNo");
-  await win.click('.dstep[data-d="translate"]'); await win.waitForSelector(".toast"); const said = await expected(/[\u1780-\u17FF]/); must(!/[A-Za-z]{3,}/.test(said.replace(FINE, " ")), "the error message is in English: " + said); same(stillEnglish, [], "still in English");
+  await win.click('.dstep[data-d="translate"]'); await win.waitForSelector(chat); await win.fill(`${chat} textarea`, "Sorry, I cannot do that."); await win.waitForSelector(".fsay .hint"); await win.waitForTimeout(150); await english("the free AI chat"); await whole("the free AI chat in Khmer"); await shot("23d-free-ai-chat-khmer"); await win.click(`${chat} [data-f="stop"]`); await win.waitForSelector(chat, { state: "detached" }); await idle();
+  await stubDialog([at("notes.srt")]); await win.click('#dTools [data-d="import"]'); await win.waitForSelector(".toast"); const said = await expected(/[\u1780-\u17FF]/); must(!/[A-Za-z]{3,}/.test(said.replace(FINE, " ")), "the error message is in English: " + said); same(stillEnglish, [], "still in English");
 });
 
 await step("83 Small windows and the light theme, in both languages", async () => {

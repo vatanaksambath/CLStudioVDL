@@ -4,6 +4,8 @@ import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { gemini } from "../gemini";
+import { freeJson } from "../ai/free";
+import { aiFor } from "../grow/ai";
 import type { StoryRequest } from "../../shared/types";
 import { templateById } from "./templates";
 
@@ -108,12 +110,26 @@ export async function generateStory(
   ai: { provider: "gemini" | "claude"; geminiModel: string; claudeModel: string }, keys: StoryKeys,
 ): Promise<StoryPlan> {
   const r: StoryRequest = { ...req, episodes: Math.min(10, Math.max(1, req.episodes)), scenesPerEpisode: Math.min(6, Math.max(1, req.scenesPerEpisode)) };
-  if (ai.provider === "claude") {
-    if (!keys.claudeKey) throw new Error("Add your Claude API key in Settings.");
-    return generateWithClaude(r, clipSeconds, keys.claudeKey, ai.claudeModel);
+  const use = aiFor(ai, keys);
+  if (!use) return generateFree(r, clipSeconds);
+  return use.provider === "claude" ? generateWithClaude(r, clipSeconds, keys.claudeKey!, use.claudeModel) : generateWithGemini(r, clipSeconds, keys.geminiKey!, use.geminiModel);
+}
+
+/** Without a key: a free AI chat. Free chats cut long answers off, so at most 12 shots are asked for at a time. */
+async function generateFree(r: StoryRequest, clipSeconds: number): Promise<StoryPlan> {
+  const per = Math.max(1, Math.floor(12 / r.scenesPerEpisode)), parts = Math.ceil(r.episodes / per);
+  let plan: StoryPlan | undefined;
+  for (let i = 0; i < parts; i++) {
+    const first = r.startEpisode + i * per, episodes = Math.min(per, r.episodes - i * per);
+    const more = plan ? { characterDna: r.characterDna || plan.character.dna, previousSummary: plan.continuitySummary } : {};
+    const p = await freeJson(StoryPlanSchema, SYSTEM_PROMPT, buildUserPrompt({ ...r, ...more, startEpisode: first, episodes }, clipSeconds), {
+      title: "Story", part: parts > 1 ? [i + 1, parts] : undefined,
+      check: v => (v.episodes.length < episodes ? `Episodes are missing: ${episodes} were asked for, ${v.episodes.length} came.` : v.episodes.some(e => !e.scenes.length) ? "An episode has no shots." : null),
+    });
+    const got = p.episodes.slice(0, episodes).map((e, n) => ({ ...e, number: first + n, scenes: e.scenes.map((s, k) => ({ ...s, shot: k + 1 })) }));
+    plan = { ...(plan ?? p), episodes: [...(plan?.episodes ?? []), ...got], continuitySummary: p.continuitySummary };
   }
-  if (!keys.geminiKey) throw new Error("Add your Gemini API key in Settings (free at aistudio.google.com).");
-  return generateWithGemini(r, clipSeconds, keys.geminiKey, ai.geminiModel);
+  return plan!;
 }
 
 /** Turns a plan into queue jobs: one Flow prompt per shot. */

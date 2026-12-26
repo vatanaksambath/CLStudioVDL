@@ -14,7 +14,7 @@ export const KM: Record<string, string> = {
   "Your video in another language: the app listens, translates, speaks with new voices and mixes the sound.": "វីដេអូរបស់អ្នកជាភាសាផ្សេង៖ កម្មវិធីស្តាប់ បកប្រែ និយាយដោយសំឡេងថ្មី ហើយលាយសំឡេងឲ្យ។",
   "Drop a video here": "ទម្លាក់វីដេអូនៅទីនេះ", "Or click to choose one. MP4, MOV, MKV or WebM.": "ឬចុចដើម្បីជ្រើសរើស។ MP4, MOV, MKV ឬ WebM។", "Drop a video first.": "សូមទម្លាក់វីដេអូជាមុនសិន។",
   "What you need": "អ្វីដែលអ្នកត្រូវការ", "Works on this PC, free. The first time it downloads 285 MB.": "ដំណើរការលើកុំព្យូទ័រនេះ ឥតគិតថ្លៃ។ លើកដំបូងត្រូវទាញយក 285 MB។",
-  "Ready: your AI key is saved.": "រួចរាល់៖ Key AI របស់អ្នកបានរក្សាទុកហើយ។", "Needs a Gemini key (free plan) or a Claude key.": "ត្រូវការ Key របស់ Gemini (មានគម្រោងឥតគិតថ្លៃ) ឬ Claude។",
+  "Ready: your AI key is saved.": "រួចរាល់៖ Key AI របស់អ្នកបានរក្សាទុកហើយ។",
   "Khmer voices": "សំឡេងខ្មែរ", "Ready: your key is saved.": "រួចរាល់៖ Key របស់អ្នកបានរក្សាទុកហើយ។",
   "Needs an Azure Speech key (free plan: 0.5 million letters a month) or a Gemini key.": "ត្រូវការ Key របស់ Azure Speech (ឥតគិតថ្លៃ៖ 5 សែនតួអក្សរក្នុងមួយខែ) ឬ Key របស់ Gemini។",
   "Voices for {n} other languages": "សំឡេងសម្រាប់ {n} ភាសាផ្សេងទៀត", "Free, on this PC: English, Vietnamese, Indonesian, Japanese, Korean, Hindi, Spanish and more.": "ឥតគិតថ្លៃ លើកុំព្យូទ័រនេះ៖ អង់គ្លេស វៀតណាម ឥណ្ឌូនេស៊ី ជប៉ុន កូរ៉េ ហិណ្ឌី អេស្ប៉ាញ និងភាសាផ្សេងទៀត។",
@@ -73,7 +73,7 @@ export const KM: Record<string, string> = {
   // listen
   "Listen to the video": "ស្តាប់វីដេអូ", "The app writes down what is said, when, and who speaks. This happens on your PC, free.": "កម្មវិធីសរសេរអ្វីដែលគេនិយាយ ពេលណា និងអ្នកណានិយាយ។ វាធ្វើការលើកុំព្យូទ័ររបស់អ្នក ឥតគិតថ្លៃ។", "Fast": "លឿន", "Quick, but makes more mistakes.": "លឿន ប៉ុន្តែមានកំហុសច្រើនជាង។", "Balanced": "មធ្យម", "Good for most videos.": "ល្អសម្រាប់វីដេអូភាគច្រើន។", "Best": "ល្អបំផុត",
   "Fewest mistakes, but slow. Needs a PC with 8 GB memory.": "មានកំហុសតិចបំផុត ប៉ុន្តែយឺត។ ត្រូវការកុំព្យូទ័រដែលមានមេម៉ូរី 8 GB។", "Khmer, Lao, Burmese and small languages": "ខ្មែរ ឡាវ ភូមា និងភាសាតូចៗ", "Writes no full stops and commas.": "មិនសរសេរសញ្ញាខណ្ឌ និងក្បៀសទេ។", "Over the internet with your own key. Also good for Khmer.": "តាមអ៊ីនធឺណិត ដោយប្រើ Key របស់អ្នកផ្ទាល់។ ល្អសម្រាប់ភាសាខ្មែរដែរ។", "Needs a Gemini key (Settings → Connections).": "ត្រូវការ Key របស់ Gemini (Settings → Connections)។",
-  "How many people speak?": "មានមនុស្សប៉ុន្មាននាក់និយាយ?", "Then translate it and make the voices too": "បន្ទាប់មក បកប្រែ និងបង្កើតសំឡេងតែម្តង", "needs a Gemini or Claude key": "ត្រូវការ Key របស់ Gemini ឬ Claude", "The line that is there now is replaced. Undo brings it back.": "ប្រយោគដែលមានឥឡូវនេះ នឹងត្រូវជំនួស។ «ត្រឡប់វិញ» យកវាមកវិញបាន។", "The {n} lines that are there now are replaced. Undo brings them back.": "ប្រយោគទាំង {n} ដែលមានឥឡូវនេះ នឹងត្រូវជំនួស។ «ត្រឡប់វិញ» យកវាមកវិញបាន។",
+  "How many people speak?": "មានមនុស្សប៉ុន្មាននាក់និយាយ?", "Then translate it and make the voices too": "បន្ទាប់មក បកប្រែ និងបង្កើតសំឡេងតែម្តង", "The line that is there now is replaced. Undo brings it back.": "ប្រយោគដែលមានឥឡូវនេះ នឹងត្រូវជំនួស។ «ត្រឡប់វិញ» យកវាមកវិញបាន។", "The {n} lines that are there now are replaced. Undo brings them back.": "ប្រយោគទាំង {n} ដែលមានឥឡូវនេះ នឹងត្រូវជំនួស។ «ត្រឡប់វិញ» យកវាមកវិញបាន។",
   "The first time it downloads {n} MB. After that it works without internet.": "លើកដំបូងវាទាញយក {n} MB។ បន្ទាប់មក វាដំណើរការដោយមិនត្រូវការអ៊ីនធឺណិត។", "Downloaded models": "ម៉ូដែលដែលបានទាញយក", "Tiny": "Tiny (លឿន)", "Base": "Base (មធ្យម)", "Large turbo": "Large turbo (ល្អបំផុត)", "Khmer and 1,600 languages": "ខ្មែរ និង 1,600 ភាសា", "Speaker finder": "ម៉ូដែលរកអ្នកនិយាយ", "Voice remover": "ម៉ូដែលដកសំឡេងនិយាយ", "Free voices": "សំឡេងឥតគិតថ្លៃ",
   "This video is in {lang}": "វីដេអូនេះជាភាសា{lang}", "For this language the app needs another model: {mb} MB, only once. Get it and listen again?": "សម្រាប់ភាសានេះ កម្មវិធីត្រូវការម៉ូដែលមួយទៀត៖ {mb} MB តែម្តងប៉ុណ្ណោះ។ ទាញយកវា ហើយស្តាប់ម្តងទៀតឬ?", "The app has listened": "កម្មវិធីបានស្តាប់រួចហើយ", "Language not known": "មិនស្គាល់ភាសា", "There are no lines yet.": "មិនទាន់មានប្រយោគទេ។",
   // translate, voices, shorten
@@ -91,6 +91,17 @@ export const KM: Record<string, string> = {
   // languages
   "Khmer": "ខ្មែរ", "English": "អង់គ្លេស", "Chinese": "ចិន", "Thai": "ថៃ", "Vietnamese": "វៀតណាម", "Lao": "ឡាវ", "Burmese": "ភូមា", "Indonesian": "ឥណ្ឌូនេស៊ី", "Malay": "ម៉ាឡេ", "Filipino (Tagalog)": "ហ្វីលីពីន", "Japanese": "ជប៉ុន", "Korean": "កូរ៉េ", "Hindi": "ហិណ្ឌី", "Arabic": "អារ៉ាប់", "Spanish": "អេស្ប៉ាញ", "Portuguese (Brazil)": "ព័រទុយហ្គាល់ (ប្រេស៊ីល)",
   "French": "បារាំង", "German": "អាល្លឺម៉ង់", "Italian": "អ៊ីតាលី", "Russian": "រុស្ស៊ី", "Turkish": "តួកគី", "Dutch": "ហូឡង់", "Polish": "ប៉ូឡូញ", "Ukrainian": "អ៊ុយក្រែន",
+  // AI texts without a key (free.ts)
+  "Works without a key: you copy and paste between the app and a free AI chat. With a Gemini key (free plan) it runs by itself.": "ដំណើរការបានដោយគ្មាន Key៖ អ្នកចម្លង និងបិទភ្ជាប់រវាងកម្មវិធី និង AI ឥតគិតថ្លៃ។ បើមាន Key Gemini (គម្រោងឥតគិតថ្លៃ) វាដំណើរការដោយខ្លួនឯង។",
+  "with a free AI chat": "ជាមួយ AI ឥតគិតថ្លៃ", "Copied": "បានចម្លង", "Free AI chat: {what}": "AI ឥតគិតថ្លៃ៖ {what}", "part {n} of {all}": "ផ្នែកទី {n} ក្នុងចំណោម {all}",
+  "You have no AI key, so a free AI chat writes this for you. You only copy and paste.": "អ្នកមិនមាន Key AI ទេ ដូច្នេះ AI ឥតគិតថ្លៃនៅលើអ៊ីនធឺណិតសរសេរជូនអ្នក។ អ្នកគ្រាន់តែចម្លង និងបិទភ្ជាប់។",
+  "Open a chat. The request is copied at the same time.": "បើក AI មួយ។ សំណើត្រូវបានចម្លងក្នុងពេលតែមួយ។", "Copy only": "ចម្លងប៉ុណ្ណោះ", "In the chat press Ctrl + V, then Enter.": "ក្នុងទំព័រ AI ចុច Ctrl + V រួចចុច Enter។",
+  "Wait until the chat has finished, then copy its answer.": "រង់ចាំឲ្យ AI សរសេរចប់ រួចចម្លងចម្លើយ។", "Use the copy button at the top of the code block.": "ប្រើប៊ូតុងចម្លង នៅខាងលើប្រអប់កូដ។",
+  "Bring the answer back to the app.": "យកចម្លើយត្រឡប់មកកម្មវិធីវិញ។", "Paste the answer": "បិទភ្ជាប់ចម្លើយ", "or paste it here": "ឬបិទភ្ជាប់នៅទីនេះ",
+  "Copy this message for the chat": "ចម្លងសារនេះសម្រាប់ AI", "Send it in the same chat. Then copy the new answer.": "ផ្ញើវាក្នុងការជជែកដដែល។ រួចចម្លងចម្លើយថ្មី។",
+  "Later": "ពេលក្រោយ", "The work waits for a text from a free AI chat.": "ការងាររង់ចាំអត្ថបទពីជជែក AI ឥតគិតថ្លៃ។",
+  "With a Gemini key (free plan) the app does this by itself.": "បើមាន Key Gemini (គម្រោងឥតគិតថ្លៃ) កម្មវិធីធ្វើការនេះដោយខ្លួនឯង។", "Add a key": "បន្ថែម Key",
+  "Story": "រឿង", "Song": "ចម្រៀង", "Scenes": "ឈុត", "Shorter lines": "ប្រយោគខ្លីជាងមុន",
 };
 
 /** Messages of the main process, sentence by sentence. {x} stands for any text. "Settings → Connections" stays English, because that page is English. */
@@ -122,4 +133,8 @@ export const KM_SAID: Record<string, string> = {
   "Not enough free space: the export needs about {mb} MB.": "ទំហំផ្ទុកមិនគ្រប់គ្រាន់៖ ការនាំចេញត្រូវការប្រហែល {mb} MB។", "Not enough free space: this step needs {mb} MB for a moment.": "ទំហំផ្ទុកមិនគ្រប់គ្រាន់៖ ជំហាននេះត្រូវការ {mb} MB មួយភ្លែត។", "Free some space, or choose another folder in Settings.": "សូមលុបឯកសារខ្លះ ឬជ្រើសថតផ្សេងក្នុងការកំណត់។",
   "\"{name}\" could not be downloaded:": "មិនអាចទាញយក «{name}» បានទេ៖", "Check your internet connection and try again; it goes on where it stopped.": "សូមពិនិត្យអ៊ីនធឺណិតរបស់អ្នក រួចសាកម្តងទៀត វានឹងបន្តពីកន្លែងដែលឈប់។", "The download of \"{name}\" is damaged. Please try again.": "ឯកសារ «{name}» ដែលបានទាញយកខូច។ សូមសាកម្តងទៀត។",
   "A download is running. Wait until it is done.": "កំពុងទាញយក។ សូមរង់ចាំឲ្យចប់។", "Export the video first.": "សូមនាំចេញវីដេអូជាមុនសិន។", "A finished video of this project is still in {page}. Remove it there first.": "វីដេអូដែលរួចរាល់របស់គម្រោងនេះនៅក្នុង {page} នៅឡើយ។ សូមដកវាចេញពីទីនោះជាមុនសិន។",
+  "Paste the answer of the chat first.": "សូមបិទភ្ជាប់ចម្លើយរបស់ AI ជាមុនសិន។", "This is the request, not the answer. Send it to the chat, then copy what the chat writes.": "នេះជាសំណើ មិនមែនចម្លើយទេ។ សូមផ្ញើវាទៅ AI រួចចម្លងអ្វីដែល AI សរសេរ។",
+  "This is not the answer the app needs. Copy it with the copy button at the code block of the chat.": "នេះមិនមែនជាចម្លើយដែលកម្មវិធីត្រូវការទេ។ សូមចម្លងដោយប្រើប៊ូតុងចម្លងនៅប្រអប់កូដរបស់ AI។",
+  "The answer stops in the middle. A part of it is missing.": "ចម្លើយដាច់ពាក់កណ្តាល។ ខ្វះមួយផ្នែក។", "The answer has a mistake in its form, so the app cannot read it.": "ទម្រង់ចម្លើយមានកំហុស ដូច្នេះកម្មវិធីអានមិនបានទេ។",
+  "Something in the answer is missing or wrong: {what}.": "មានអ្វីមួយក្នុងចម្លើយខ្វះ ឬខុស៖ {what}។",
 };

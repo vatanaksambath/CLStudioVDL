@@ -17,6 +17,8 @@ Desktop app (Electron) that turns one idea into a batch of videos in **Google Fl
 10. **🚀 Grow**: trends → ideas → post kit (SEO, thumbnails, Shorts, subtitles) → compilations → calendar → analytics, with brand kits and a monetization check before every post (see below)
 11. **⚙ Settings → Connections**: connect your own accounts and keys (Google Flow, Gemini, Claude, Azure Speech, fal.ai, Kling, Facebook Page, YouTube Data API, Google Trends) and press **Test** on each.
 
+**No key is needed to start.** `src/main/ai/free.ts` + `src/renderer/free.ts`: when a text is needed and there is no key, the app writes the request, the user takes it to a free AI chat (Gemini, ChatGPT or Claude website) and pastes the answer back; the app checks it against the same schema as an API answer. Captions and AI voices use the speech engine of Dubbing (`hearFile`, `freeVoice`), Flow makes clips from the words when there are no pictures (`fromWords`), and Review & Post has **Post it yourself**. Test: `npm run test:ui -- nokeys`.
+
 Screenshots of every screen: [`docs/screenshots/`](docs/screenshots) (made by `npm run test:ui`).
 
 ## Develop
@@ -197,7 +199,7 @@ There is no extra server, database or worker queue: jobs and schedules run insid
 | No sound track | a silent track is added, because the apps expect one |
 | Black bars, HDR, 50/60 fps, rotated phone videos | cropped, converted, halved, turned |
 | Permission with an end date | after that day the video cannot be used or exported any more |
-| No AI key, or the AI does not answer | texts from the title, no captions, a note; the clips are still made |
+| No AI key, or the AI does not answer | texts from the title; captions and an AI voice work on this computer after a download that the user agrees to; the clips are always made |
 | Disk full, app closed while working | clear message; **Retry** makes only the missing parts |
 
 Not tested with real accounts yet: TikHub, the self-hosted server, Meta and YouTube are coded from their public docs and tested against `test/fixtures/fake-platforms.mjs`. The safe zones of the apps are measured values from the community, not official numbers. Test picture: NASA portrait of Eileen Collins (public domain).
@@ -233,7 +235,7 @@ video ─> listen ─────────────> translate ───�
 | Spleeter, 2 stems (download 49 MB) | takes the voices out, keeps the music | MIT |
 | Supertonic 3 (download 129 MB) | 10 free voices | code MIT, model OpenRAIL-M (`assets/speech/LICENSE-free-voices.txt`) |
 | Azure Speech key (optional) | the Khmer voices Sreymom and Piseth, and 23 other languages | the user's own account; free plan F0: 0.5 million letters a month |
-| Gemini or Claude key (optional) | translation; Gemini also speaks and listens | the user's own account |
+| Gemini or Claude key (optional) | translation; Gemini also speaks and listens. Without a key a free AI chat translates (copy and paste) | the user's own account |
 
 The free voices may be used in videos that earn money. Their license has rules: people must be told that the voices are made with AI, and nobody may be harmed, cheated or copied with them. So the app shows these rules before it downloads the voices. Every dubbed video with AI voices gets the line "🤖 Voices made with AI" in its own language in Review & Post (`aiNote` in `src/shared/dub.ts`) and a note in the file.
 
@@ -242,7 +244,7 @@ There is no official free voice service without a key for Khmer. The app does no
 ### Edge cases that are handled
 | Case | What happens |
 |---|---|
-| No keys at all | listening, 17 languages of free voices, own translation, SRT import and own recordings still work |
+| No keys at all | listening, 17 languages of free voices, translation with a free AI chat, SRT import and own recordings still work |
 | Key wrong, free amount used up, no internet | clear message with the way out; finished voices stay, the next click makes only the missing ones |
 | Wrong model for the language (Khmer with Whisper) | the app says so and offers the right one |
 | Too little memory, the engine breaks down | clear message, the app stays open, the next try works |
@@ -263,7 +265,7 @@ Everything a faceless music / story page needs after the video is made. **Nothin
 | 📦 **Post kit** | For any music video (either shape) or any video file: **3 titles to A/B test**, YouTube description with **chapters** from the song parts, tags (fit to YouTube's 500-character limit), hashtags (#Shorts added for Shorts), pinned comment, Facebook and TikTok captions, the AI line. Saved as `kit/post-kit.txt`. | Gemini or Claude key for AI (templates without) |
 | 🖼 **Thumbnails** | 2-3 variants in different layouts: YouTube 1280×720 (under 2 MB) and Reels/Shorts cover 1080×1920, from the scene pictures, the best video frames, or a new Nano Banana Pro picture (asks first: paid). Big text, brand logo and handle. | – |
 | ✂ **Auto Shorts** | Finds the best 15-60 s moments (the choruses with their build-up, or the loudest parts of any video), cuts them **1080×1920** with lyric captions, a hook title and fades, and sends them to Review. | – |
-| 🌍 **Subtitles** | `.srt` in English + Spanish, Portuguese, French, German, Khmer, Thai… for YouTube, and a copy of the video with **two-language lyrics** burned in (Latin-script languages). | Gemini or Claude key |
+| 🌍 **Subtitles** | `.srt` in English + Spanish, Portuguese, French, German, Khmer, Thai… for YouTube, and a copy of the video with **two-language lyrics** burned in (Latin-script languages). | – (free AI chat), or a Gemini or Claude key |
 | 🎞 **Compilation** | 30-60 min playlist videos from your songs and clips: any shapes mixed (blurred fill), loudness matched, fades, "♪ title" at each song, repeat the list, brand logo/intro/outro, **chapters** in the file and as text for the description. | – |
 | 🗓 **Calendar** | Plans days × videos per day at US Eastern prime times (Settings) per platform, then in batches: ① music projects (+ song text for Suno) ② the videos (asks first: uses paid credits / your Flow account) ③ Facebook videos to Review with their planned time. YouTube/TikTok/Instagram: post yourself with the Post kit. | – |
 | 📊 **Analytics** | Followers and views from YouTube (Data API) and your Facebook Page (video insights: views, average watch time), progress to 1,000 subscribers / 10,000 followers, top videos by views per day, gains since the last refresh, and **what works** (Shorts vs long, post time, weekday, titles with questions…). Earnings are not in these APIs: YouTube Studio → Earn, Meta Business Suite → Monetization. | YouTube key + channel ID, Facebook Page token |

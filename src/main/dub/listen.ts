@@ -95,7 +95,7 @@ const WHISPER: Partial<Record<ListenWith, string>> = { tiny: "tiny", base: "base
 export const listenModel = (o: Pick<DubListenOptions, "with" | "language">): ListenWith => (WHISPER[o.with] && NEEDS_OMNI.includes(o.language) ? "omni" : o.with);
 
 /** `sound16` = the voices alone or the whole sound: one track, 16,000 values per second, 16 bit. */
-export async function listen(sound16: string, seconds: number, want: DubListenOptions, w: Ears, o: ListenRun = {}): Promise<Found> {
+export async function hear(sound16: string, seconds: number, want: Pick<DubListenOptions, "with" | "language">, w: Ears, o: ListenRun = {}): Promise<{ language: string; lines: HeardLine[]; notes: string[]; needs?: "omni" }> {
   const notes: string[] = [], how = listenModel(want);
   let r: { language: string; lines: HeardLine[] };
   if (how === "gemini") {
@@ -107,13 +107,17 @@ export async function listen(sound16: string, seconds: number, want: DubListenOp
     const dir = await modelFor(how, w, o), letters = how === "omni";
     o.onStage?.("Listening", 0);
     const x = await w.engine.run("listen", { sound: sound16, vad: w.vad, kind: letters ? "letters" : "whisper", dir, name: WHISPER[how] ?? "", language: letters ? "" : whisperCode(want.language), threads: threads(), skip: want.language ? [] : NEEDS_OMNI }, { signal: o.signal, onProgress: s => o.onStage?.("Listening", s) });
-    if (!want.language && NEEDS_OMNI.includes(x.language) && !letters) return { language: x.language, lines: [], people: [], notes, needs: "omni" };
+    if (!want.language && NEEDS_OMNI.includes(x.language) && !letters) return { language: x.language, lines: [], notes, needs: "omni" };
     if (x.unclear) notes.push(`${x.unclear} ${x.unclear === 1 ? "part" : "parts"} could not be understood. Listen to the video and add the missing lines yourself.`);
     r = { language: letters ? want.language || languageOf(x.lines.map(l => l.text).join(" ")) : x.language, lines: x.lines };
   }
   stopped(o);
-  const language = sameCode(want.language || r.language);
-  if (!r.lines.length) return { language, lines: [], people: [], notes };
+  return { language: sameCode(want.language || r.language), lines: r.lines, notes };
+}
+/** Hears what is said, and finds out who speaks. */
+export async function listen(sound16: string, seconds: number, want: DubListenOptions, w: Ears, o: ListenRun = {}): Promise<Found> {
+  const r = await hear(sound16, seconds, want, w, o), { language, notes } = r;
+  if (r.needs || !r.lines.length) return { ...r, lines: [], people: [] };
   const s = await speakers(sound16, r.lines, want.speakers, w, o).catch(e => { stopped(o); w.log?.(`Finding the speakers did not work: ${(e as Error).message}`, "warn"); notes.push("The app could not find out who speaks. All lines have the same speaker; you can change it in the list."); return null; });
   return { language, notes, lines: s?.lines ?? r.lines.map(l => ({ ...l, speaker: 0 })), people: s?.people ?? [{ gender: "unknown", pitch: 0 }] };
 }
